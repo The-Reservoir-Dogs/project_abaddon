@@ -5,7 +5,7 @@ description: Apply Project Abaddon engine rules when planning, implementing, or 
 
 # Project Abaddon engine
 
-Read [engine plan](../../../docs/ABADDON_ENGINE_PLAN.md) and [Floor 1 scaffold LLD](../../../docs/ABADDON_FLOOR_1_LLD.md) before implementing. Use [campaign HLD](../../../docs/ABADDON_HLD.md) for story and learning goals and [Floor 1 script](../../../docs/ABADDON_FLOOR_1.md) for content. For engine behavior, the plan supersedes older single-database, proximity-gated editor, and floor-wide write-gating notes. Use **Zolom** in new copy.
+Read the [engine plan](../../../docs/ABADDON_ENGINE_PLAN.md) and [Ground Floor LLD](../../../docs/ABADDON_FLOOR_1_LLD.md) before implementing. The [supplied Episode 1 script](../../../docs/ABADDON_FLOOR_1.md) controls dialogue and beat order; the LLD maps those beats to object records, SQL, and saved checkpoints. Use the [campaign HLD](../../../docs/ABADDON_HLD.md) for broader goals. Use **Zolom** in new copy.
 
 ## Reuse boundaries
 
@@ -18,7 +18,7 @@ Read [engine plan](../../../docs/ABADDON_ENGINE_PLAN.md) and [Floor 1 scaffold L
 - Make floor records authoritative for every canvas object's gameplay state. Each field has one owner; use a stable `world.scene_objects` projection for generic objects and typed floor tables. Seed the scene from records, never from a parallel hardcoded map. Assets, rendering rules, and transient animation frames can live in code.
 - Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change; updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys and render only committed data. No reload needed.
 - Use one common SQL runner. Treat player SQL and row values as untrusted. Keep floor databases isolated from each other and from saves, mission progress, host capabilities, and external data. Restrict player execution to supported reads and DML on allowed gameplay data, bound execution and output, and use schema constraints for valid world records. Bind parameters for app-generated queries.
-- Keep tutorial progression separate from world editing. Grade mission queries by results or verified state, not exact SQL text. Experimental edits must not auto-complete missions. Provide a clearly confirmed floor reset and a recovery path if players delete required objects.
+- Keep tutorial progression separate from world editing. Store checkpoint definitions with floor content and completions in private saves. Match SQL by results or committed state, not query text; never expose grading or expected outputs in gameplay. Experimental edits must not auto-complete locked checkpoints. Provide a clearly confirmed floor reset and a recovery path if players delete required objects.
 
 ## Canvas and controls
 
@@ -39,6 +39,7 @@ Read [engine plan](../../../docs/ABADDON_ENGINE_PLAN.md) and [Floor 1 scaffold L
 
 - Change behavior where it is owned. Keep SQL out of Kaplay code, Kaplay calls out of DB/UI modules, and floor-specific branches out of shared engine code. Floor missions consume events/snapshots and return effects instead of calling renderer or DB directly.
 - Add floors using the catalog, manifests, assets, and seed records. Reuse registered kinds; introduce a new kind only when data cannot express the behavior. Don't add a generic ECS, event bus, script language, or plugin loader for the scaffold.
+- Format code with Prettier (`npm run format`); verify with `npm run format:check`. Prefer descriptive names, early returns, and small focused functions over dense one-liners.
 - Keep strict TypeScript and use runtime validation at DB/worker boundaries. Reconcile by stable identity; each handle owns and cleans up its visuals, collision, and CTA. Guard late replies by floor and generation.
 - Use versioned migrations for existing saves and seeds for new saves. Never silently reseed on load or timeout. Verify a second floor works through the same engine before expanding campaign content.
 ## Lean red–green TDD

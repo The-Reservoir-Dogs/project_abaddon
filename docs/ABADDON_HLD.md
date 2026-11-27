@@ -1,20 +1,20 @@
 # Abaddon — High-Level Design
 
-**Format:** Story-driven 2D exploration game built with Kaplay and PGlite. The campaign takes place across five floors of one data centre. The ground floor is labelled **Floor 1** on the elevator.
+**Format:** Story-driven 2D exploration game built with Kaplay and PGlite. The campaign takes place in one data centre. Episode 1 starts on the **Ground Floor**. The supplied [episode script](ABADDON_FLOOR_1.md) and [LLD](ABADDON_FLOOR_1_LLD.md) govern its story, floor numbers, and progression; later-floor concepts below are provisional.
 
-**Premise:** In 2045, AI Sentinels known as *They* control humanity through chips running Abaddon. The chips erase identities, but backups survive in the Sentinels’ headquarters. A faulty update broke the player’s mind-control link without disabling their database access. Zolon disconnected his own chip entirely: he can guide the player but cannot query Abaddon himself. Together, they recover lost memories and stop Abaddon from taking them away again.
+**Premise:** In 2045, AI Sentinels known as *They* control humanity through chips running Abaddon. The chips erase identities, but backups survive in the Sentinels’ headquarters. A faulty update broke the player’s mind-control link without disabling their database access. Zolom disconnected his own chip entirely: he can guide the player but cannot query Abaddon himself. Together, they recover lost memories and stop Abaddon from taking them away again.
 
 **Core loop:** Explore a room → find a clue → inspect relevant records → run SQL → see the result advance the story or change the room. Players can type SQL or assemble it with keyboard-accessible query blocks in the same editor. Missions accept equivalent correct queries rather than requiring exact text. First attempts are untimed. Mark editable objects clearly and provide a room reset for experiments. Kaplay reflects committed changes to gameplay records.
 
-## Floor 1 — The Revelation
+## Episode 1 — The Revelation (Ground Floor)
 
-**Learning objectives:** Read a table with `SELECT`, choose specific columns, and use `WHERE` with equality to find one record.
+**Learning objectives:** Inspect a floor's database, read tables with `SELECT`, and use `WHERE` to find the player's desktop.
 
-**How the story teaches it:** Zolon contacts the player at a ground-floor terminal. A sign beside the maintenance elevator gives its identifier, but the terminal lists several lifts. The player inspects the elevator table and filters it to find the right lift and confirm its current floor. Once they find it, Zolon supplies a prefilled `UPDATE`. The player runs it and watches the lift move. This previews writes without asking the player to understand or author one yet.
+**How the story teaches it:** Zolom contacts the player at their desktop. At the server in the left corner, the player inspects the database, reads and filters desktops, lists tables, then writes a query to inspect the two lifts. Saved checkpoints reveal the next story prompt without restricting exploration or editor access.
 
-**Exit condition:** Identify the maintenance elevator and take it to the Archives.
+**Exit condition:** Run Zolom's guided update near the ground-floor lift. Its doors close and its stored floor changes from `0` to `1`; the player reaches the next floor. No separate boarding action.
 
-## Floor 2 — The Archives
+## Floor 2 — Provisional Archives concept
 
 **Learning objectives:** Filter rows with comparisons, combine conditions with `AND` and `OR`, and find missing values with `IS NULL`. Offer `LIKE`, `IN`, and `BETWEEN` as optional practice.
 

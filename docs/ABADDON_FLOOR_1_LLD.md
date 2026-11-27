@@ -1,154 +1,192 @@
-# Abaddon — Floor 1 scaffold LLD
+# Episode 1 — The Revelation: Ground Floor LLD
 
-Implement one reusable Kaplay engine, not a Kaplay scene per floor. A floor is a database plus a manifest and seed data. Opening it renders its records. Editing those records updates the live canvas. Floor 1 proves this with Zolom's desktop, a terminal, signs, lifts, and a movable player. A minimal Archives fixture proves the same engine can load another floor without changing renderer, editor, or SQL runner code.
+## 1. Scope and source of truth
 
-Design authority: [engine plan](ABADDON_ENGINE_PLAN.md) for project-wide decisions; [Floor 1 script](ABADDON_FLOOR_1.md) for story beats and example queries. This LLD specifies implementation, not files already present.
+Episode 1 includes **both** Scene 1 at the desktop and Scene 2 at the database server and lift. Between those beats, the player can explore and edit a furnished Ground Floor. End when the lift closes and takes the player to the next floor. A minimal destination can prove the transition; Episode 2 dialogue, characters, and puzzles are out of scope.
 
-## 1. Proposed folder structure
+The [supplied Episode 1 script](ABADDON_FLOOR_1.md) controls dialogue, actions, and order. The transcript is unchanged. When implementing spoken text, fix only spelling, grammar, and punctuation; keep meaning, speaker, sequence, and player actions intact. Parentheticals describing queries are author notes, not dialogue. Use **Zolom**, as named in Episode 1. The [engine plan](ABADDON_ENGINE_PLAN.md) governs shared internals where compatible. Do not bring over the older draft's sign clue, separate lift-ID puzzle, boarding action, or `1 → 2` update.
 
-```text
-project_abaddon/
-├── .agents/skills/abaddon-engine/SKILL.md
-├── docs/
-│   ├── ABADDON_HLD.md
-│   ├── ABADDON_ENGINE_PLAN.md
-│   ├── ABADDON_FLOOR_1.md
-│   └── ABADDON_FLOOR_1_LLD.md
-├── package.json / package-lock.json
-├── index.html / vite.config.ts / tsconfig.json / playwright.config.ts
-├── public/assets/                 # registered original/cleared sprites, no baked props
-├── src/
-│   ├── main.ts                    # wires layers and starts game
-│   ├── game/
-│   │   ├── session.ts              # enter floor, route runs, reset, teardown
-│   │   └── progress.ts             # private save/progress, not queryable by players
-│   ├── engine/
-│   │   ├── world.ts                # snapshot types and runtime decoder
-│   │   ├── reconcile.ts            # compare snapshots, emit add/update/remove
-│   │   ├── canvas.ts               # Kaplay setup, object handles, camera/anchor coords
-│   │   ├── object-kinds.ts         # renderer + behavior registration by kind
-│   │   └── input.ts                # movement and gameplay/editor input routing
-│   ├── db/
-│   │   ├── protocol.ts             # typed worker messages and SQL results
-│   │   ├── floor-client.ts         # worker lifecycle, request IDs, deadlines
-│   │   ├── sql.worker.ts           # reused PGlite runner; transactions/snapshot reads
-│   │   ├── sql-policy.ts           # supported statement rules and execution limits
-│   │   └── migrations/001_world.sql
-│   ├── floors/
-│   │   ├── catalog.ts              # registers floor manifests; no renderer branching
-│   │   ├── floor-01/
-│   │   │   ├── manifest.ts         # ID, title, asset keys, SQL files, optional mission
-│   │   │   ├── 001_ground_floor.sql # tables, scene projection, grants
-│   │   │   ├── seed.sql            # initial objects and typed gameplay rows
-│   │   │   ├── dialogue.ts         # opening text and named action IDs
-│   │   │   └── mission.ts          # Floor 1 rules and guided queries
-│   │   └── floor-02/
-│   │       ├── manifest.ts         # minimal Archives fixture
-│   │       └── seed.sql            # uses shared world tables and projection
-│   └── ui/
-│       ├── sql-editor.ts            # accessible overlay, focus, result and error view
-│       ├── dialogue.ts              # CTA-anchored DOM bubble
-│       └── game.css                # canvas shell and overlays
-└── tests/
-    ├── unit/                       # reconcile, input, mission rules
-    ├── integration/                # real DB migration, SQL, isolation, recovery
-    └── e2e/                        # Playwright keyboard/canvas/story flows
-```
+**Numbering:** Call the starting room **Ground Floor** and store it as `current_floor = 0`. The next room is called **Second Floor** in the draft and the scripted write stores `current_floor = 1`. Keep human-facing names, stable game floor IDs, and lift database values separate; don't derive one from another. The other lift is shown on the **Third Floor** and is not moved by the lesson.
 
-Use TypeScript strict mode and Vite. Start with a native textarea and positional result grid; Monaco is an editor implementation detail, not an engine dependency. Reuse the worker/protocol from `../sql_engine` as described in the engine plan, not its App or sample seed. No game POC code. Use original player art and separate sprites or simple shapes for objects.
+## 2. Screen, room, and anchors
 
-**Dependency rules:** `game/` coordinates `db/`, `engine/`, `ui/` and floor definitions. `db/` and `ui/` use typed contracts, not Kaplay internals. `engine/` does not import `floors/`, DOM UI, or database code. Floor missions consume snapshots and events, return effects, and do not directly mutate canvas or run DB calls. SQL migrations are trusted app assets; they are not player queries.
+Use the supplied sketch as a layout for the screen, not a floor map. The Kaplay canvas fills the browser viewport edge to edge at every supported size. No page header, footer, margins, or reserved space for UI. Resize the viewport and camera without stretching the art or adding letterbox bars. The character moves in the room; the opening spawn is at the working desktop, the server is in the left corner, and the ground-floor lift must be reachable from the server. The sketch's top-right dialogue position is illustrative, not fixed.
 
-## 2. Data model and scene contract
+- **World:** Give the player a compact floor with connected spaces: the left-corner server bay, central workstations, north-east lift lobby, and south break and meeting areas. Leave a clear cross-floor aisle between the server and lift plus a loop through the south wing. No locked doors or one-way barriers between these areas. Start at the working desktop; show the ground-floor lift open and the other lift away. Render all editable furniture and lift doors from floor records, never baked into the background.
+- **Dialogue:** Use one HTML bubble over the canvas. Anchor the anonymous message, Zolom's opening, and **Help Zolom** to the player's desktop. Keep the next line there while it directs the player toward the server. Anchor SQL tutoring and the instruction to go to the lift to the server. Once the player reaches the correct lift, anchor the guided command to that lift. The other lift never hosts this CTA.
+- **Placement:** Project the active object's world anchor through the Kaplay camera into CSS pixels relative to the overlay root. Reposition on camera or object movement, canvas resize, and editor layout changes. Prefer above the object, then flip or shift to stay on screen and clear of the editor; keep the pointer aimed at its object. If the anchor is offscreen, hide the bubble without advancing the beat. Restore it when the anchor is visible again; remove it on object deletion or floor change. No screen-corner fallback.
+- **Editor:** A bottom-centered HTML overlay, as in the sketch, not a footer. Open it from the server's **Open DB Editor** CTA for the scripted lesson. Show active floor, editable SQL, **Run**, results/errors, and Close. On smaller screens, constrain the panel to the viewport and scroll results inside it. Preserve the canvas behind it. Keep the shared `E` shortcut; opening the editor away from the server does not start or advance the lesson. Editor keystrokes stay in the editor, and closing it restores gameplay focus. CTAs are keyboard-operable.
 
-### Floor identity and setup
+## 3. Script beats and completion rules
 
-- `FloorManifest` has stable `id`, display `title`, registered asset definitions, ordered SQL migrations, seed SQL, and optional mission. Use `catalog.ts` as the only registration point. Floor ID plus save slot selects a distinct PGlite store; never take either value from player SQL. Camera/UI preferences and private mission progress live outside floor databases.
-- On first open, apply shared then floor-specific migrations, install approved asset keys, and seed in a transaction. Bind the chosen player name in the trusted setup path. Record applied migration versions and seed completion in protected metadata. On reopen, apply only pending migrations; never rerun the seed over edits. A failed migration leaves the previous save intact and blocks entry with an error.
+This table maps the script to game state; it is not replacement dialogue. Authored hints and SQL appear only at their scripted beat. A failed or incorrect query keeps the current beat. Don't add confirmations or quizzes between beats.
 
-### Tables and ownership
-
-| Owner | Fields and rules | What it draws |
+| Beat | Object | Player action and completion signal |
 | --- | --- | --- |
-| `world.objects` | `id` stable text primary key; `kind` restricted to `player`, `terminal`, `sign`, `wall`, or `prop`; desktops and lifts use their typed tables; `x`, `y`, `width`, `height`, `layer` bounded integers; `asset_key` from the floor asset catalog (nullable for shapes); `label`; `solid` defaults to `false`; optional `cta_key` from registered actions | Player, console, sign, wall, and generic props. Seed pickable objects, collisions and CTA sources here, not in map code. |
-| `ground_floor.desktops` | `desktop_id` PK, common placement/presentation columns, `operator_name` unique, desktop-specific defaults | Desktop plus label and interaction anchor. |
-| `ground_floor.elevators` | `elevator_id` PK, common placement/presentation columns, `current_floor` constrained to campaign range | Lift and floor indicator; registered behavior uses `current_floor`. |
-| `world.scene_objects` | Trusted view projecting all object tables to the **same** scene row shape. Default view reads `world.objects`; Floor 1 extends it with `UNION ALL` branches for desktops and lifts. | The only scene read query. No copies, triggers or manual synchronization between lesson tables and world rows. |
+| `desktop-message` | Working desktop | Start at the desktop with the anonymous message. Clicking **Run** starts the scripted contact via a built-in game action, not a SQL run or arbitrary code execution. |
+| `zolom-contact` | Working desktop | Present the script's Zolom lines in order. **Help Zolom** advances to server guidance. |
+| `find-server` | Working desktop → left-corner server | Deliver the line asking whether the player can find a server. Near the server, show **Open DB Editor**. Using that CTA opens the editor and starts the lesson. A prior `E` press does not count. |
+| `inspect-database` | Server | Zolom introduces SQL and supplies one query. Its result identifies the connected database and lists Ground Floor tables and their columns. No extra database-discovery run. |
+| `list-desktops` | Server | Zolom supplies `SELECT *` from desktops. The result shows all desktop records; it is not another catalog query. |
+| `find-own-desktop` | Server | Zolom supplies the `WHERE` lookup by player name. Results contain exactly the player's desktop row. |
+| `list-tables` | Server | Zolom asks to list the tables. The result reveals `elevators`. Keep this beat despite the earlier catalog output. |
+| `inspect-elevators` | Server | Zolom asks what columns the elevator table has. The player writes the query; its result shows the relevant columns and both lifts, one at Ground Floor and one at Third Floor. Don't prefill the solution or add a separate lift-ID query. Then deliver the instruction to go near the lift. |
+| `operate-lift` | Ground-floor lift | When the player is near the correct lift, show the supplied update in the editor. The player runs it. On commit, verify that this lift changed from open at `0` to closed at `1`, animate closure, and transition to the next floor. No separate boarding input. |
 
-Each object has **one owning row**. The typed Floor 1 tables keep the lesson's readable `SELECT` and `UPDATE` queries; the engine never needs to know those table names. Use a constant `source` for each view branch. Identity is `(source, id)` within a floor, so duplicate IDs in different tables or floors do not collide. IDs are not updateable via player grants; deleting and inserting creates/removes an object. Shared SQL checks cover geometry, label length, and approved asset/action keys. Validate the entire projected snapshot for a candidate write before commit, so no accepted write leaves an unrenderable scene. Null CTA means no interaction. Limit player avatar count to one per floor (partial unique index on player kind); deletion is valid.
+### Checkpoints and unlocks
 
-World columns represent editable gameplay state; art files and animation frames are not records. Visible props and structural geometry that players can change must not be painted into the background. `current_floor` drives the lift indicator immediately; mission success depends on a separate check. Read model examples:
+Declare beats as floor content records in `src/floors/ground-floor/checkpoints.ts`, not `if` chains in the editor, renderer, or session. Each record has a stable `id` (table above), `requires` (previous row's ID; none for `desktop-message`), `anchorId`, `dialogueKey`, and a completion rule: `cta(actionId)`, `result(expectationId)`, or `committedChange(expectationId, proximityAnchorId)`. Store hints as optional `offeredQueryId` references. The eight records form this episode's authored sequence; the shared evaluator only knows these rule types. `operate-lift` completion unlocks the next floor and queues the scripted transition.
 
-```ts
-// Conceptual contracts; identifiers and attrs are runtime-validated, not casts.
-type ObjectKind = 'player' | 'desktop' | 'elevator' | 'terminal' | 'sign' | 'wall' | 'prop';
+Example checkpoint record (references to floor-owned data, not executable script):
 
-type SceneObject = {
-  source: string;
-  id: string;
-  x: number; y: number; width: number; height: number; layer: number;
-  assetKey: string | null;
-  label: string;
-  solid: boolean;
-  ctaKey: string | null;
-} & (
-  | { kind: 'elevator'; attrs: { currentFloor: number } }
-  | { kind: Exclude<ObjectKind, 'elevator'>; attrs: null }
-);
-
-type FloorSnapshot = {
-  floorId: string;
-  generation: number; // changes on switch/reset/reopen
-  revision: number;   // monotonic within generation
-  objects: readonly SceneObject[];
-};
+```json
+{
+  "id": "find-own-desktop",
+  "requires": ["list-desktops"],
+  "anchorId": "server-01",
+  "dialogueKey": "find-own-desktop",
+  "offeredQueryId": "find-own-desktop",
+  "completion": { "type": "result", "expectationId": "own-desktop-by-player-name" }
+}
 ```
 
-Validate kind-specific attributes at the storage boundary. Decode worker messages and snapshots once, before rendering. Fail visibly on incompatible data rather than silently dropping rows. Project `null` attributes for simple kinds; do not add a general-purpose JSON behavior interpreter. A floor can add descriptive columns with no renderer changes; a new attribute that changes behavior needs an explicit mapping and test.
+That expectation binds the saved player name and uses the private desktop lookup below. Completing the record makes `list-tables` eligible because it names `find-own-desktop` as a prerequisite. The lift record declares `second-floor` as its unlock target; the runner never chooses a floor from a returned value.
 
-### Examples: data-only changes
+The player can move, explore, and run SQL without following the prompts. Unlocks affect available dialogue and story actions, not walkability or the SQL editor. Only evidence from the active, unlocked beat counts; don't retroactively award later checkpoints from exploratory queries. Show normal results, errors, and the script's next dialogue when earned. Never show expected outputs, pass/fail badges, scores, or “test case” language in gameplay.
+
+Persist completed checkpoint IDs in app-private IndexedDB by `(saveId, floorId)`, with a save format version. Save completion before revealing the next beat. On reload, derive the next unlocked beat from completed IDs and restore its dialogue when the anchor is visible; don't replay cleared beats or remember transient UI state. Capture floor, generation, active beat, and lift proximity at Run; ignore replies that no longer match. For the final write, commit a small protected receipt with the verified transition in the same floor transaction (run ID, floor-save generation, checkpoint ID). After commit, update the private save with completion, next-floor unlock, and pending arrival together. If the tab closes between stores, replay the receipt idempotently on reopen; never rerun the player's SQL. Resume pending arrival without requiring another write. An already-closed lift at `1` without a qualifying receipt does not complete the beat. A confirmed floor reset must clear that floor's checkpoints and pending departure, invalidate old receipts/replies, and restore its seed without altering other floors' world records or checkpoints.
+
+## 4. Database and seed records
+
+Use one IndexedDB-backed PGlite database per save and floor (`idb://abaddon/<saveId>/ground-floor`). The catalog maps `ground-floor` and `second-floor` to distinct stores; SQL result text never selects a store. Apply versioned shared and Ground Floor migrations and seed once in a transaction. Use app-bound parameters for the player's name in setup and guided queries. Keep seed IDs stable regardless of UI labels. The player role can inspect and edit allowed world/lesson data, but cannot reach `abaddon_internal` (migration state and departure receipts) or the separate IndexedDB progress store.
+
+| Owner | Ground Floor records and fields |
+| --- | --- |
+| `world.objects` | Player spawn, left-corner server, and other generic objects. Shared presentation fields define position, size, layer, asset, label, solidity, and CTA. |
+| `ground_floor.desktops` | `desktop_id`, `label`, unique `operator_name`, plus placement/presentation fields. Seed the player's working desktop and at least one other desktop with a different operator. Use the same player name in the seed and the guided lookup. |
+| `ground_floor.elevators` | `elevator_id`, `label`, `door_state` (`open` / `closed`), `current_floor`, plus placement/presentation fields. Example stable lesson ID: `lift-01`, open at `0`. Put the other lift at Third Floor (example stored value `3`); do not use that value for routing. |
+| `world.scene_objects` | Project generic objects, desktops, and lifts into the shared scene shape. Lift attributes carry `door_state` and `current_floor` from the owning row. Identity is `(source, id)` within one floor. No second mutable copy of lift or desktop state. |
+
+Use the existing shared geometry bounds for all three object tables; restrict `kind`, `asset_key`, and `cta_key` to registered values. Desktop and lift IDs are nonempty text primary keys; `operator_name` is nonempty, unique text; `door_state` is constrained text; `current_floor` is a nonnegative integer bounded by the campaign's supported lift values. Carry `doorState` and `currentFloor` as typed lift attributes in the scene projection. Keep the view and stable identity read-only to the player role; editable records remain the source of truth.
+
+### Initial object records
+
+The **1792 × 1120** room expands east and south with the Records Annex, Power Bay, and Staff Concourse. The floor and props use the steel-gray palette sampled from the running POC, not its unused bright map PNG. Default furniture footprints are smaller; a smooth camera follows the player instead of fitting the whole room. No POC code or gameplay is reused. Clamp at room edges; snap on spawn, SQL teleport, and in reduced-motion mode. Dialogue and object CTAs project through that same camera.
+
+| Owner | Seeded records |
+| --- | --- |
+| `world.objects` | Player, database server at the left, six racks, desk chairs, plants, sofa and coffee table, stools, meeting table and chairs, and noticeboard. Exact bounds and CTA keys: [original wing seed](../src/floors/ground-floor/seed.sql) and [new wing seed](../src/floors/ground-floor/seed-annex.sql). |
+| `ground_floor.desktops` | Six visible desks match the six workstation sprites. `desk-01` is the player's Intake Desk and starts the scripted contact. The other five provide real rows for the lesson. |
+| `ground_floor.elevators` | `lift-01` starts open at `0`; `lift-02` starts closed at `3`. Positions and visual bounds follow the original art. |
+| `world.npcs` | Mara (Floor Technician), Rowan (Records Clerk), and Ivo (Facilities Attendant). Sana (Records Archivist) and Elliot (Power Technician) roam the new wing. Their seed rows specify their home and movement settings. |
+
+Keep a clear approach to story objects and allow detours through the break and meeting areas. Approach a prop and press `F` or click **Inspect** to read its current row and see which table owns it. **Browse table** runs a wider read; either query remains editable. Automatic inspection and browsing don't advance story. Relabel, move, or delete props with SQL; sprites, collision and interaction targets update together. Rack LEDs animate locally and stop when removed; reduced-motion mode uses a static light. Architecture alone is baked into the background.
+
+### NPC behavior and state ownership
+
+| State | Owner | Effect |
+| --- | --- | --- |
+| `id`, `name`, `job`, `avatar`, `x`, `y` | `world.npcs` | Stable ID; editable identity, avatar, and home position. Changing home relocates the NPC immediately. |
+| `behavior`, `wander_radius`, `speed` | `world.npcs` | `idle` holds position; `wander` chooses random destinations around home within a radius of 16–192 units at 16–96 units/sec. Committed edits apply without a reload. |
+| Current position, destination, facing, rest timer | Canvas runtime | Choose a random heading and distance, walk toward the destination, briefly rest, and choose another. Discard blocked targets. Avoid solids and stay inside the floor. No per-frame database writes. |
+| Player in range (52 units measured between footprints) | Derived each frame | Pause movement so **Inspect <name>** can be used. It opens a prefilled lookup by ID; walking away resumes the previous destination. This never unlocks a checkpoint. |
+
+`world.scene_objects` projects NPC rows into the renderer. `INSERT` spawns a new NPC, `DELETE` removes its motion and CTA, and reset restores seeds. Reload preserves settings but starts live positions at their saved homes. Moving temporarily is not a SQL edit. Example freeform edit:
 
 ```sql
-INSERT INTO world.objects (id, kind, x, y, width, height, label)
-VALUES ('notice-01', 'sign', 480, 320, 80, 24, 'Archives upstairs');
-
-UPDATE world.objects SET x = 520, label = 'Lobby closed'
-WHERE id = 'notice-01';
-
-DELETE FROM world.objects WHERE id = 'notice-01';
+UPDATE world.npcs SET behavior = 'idle', job = 'Console Operator' WHERE id = 'mara';
 ```
 
-Run each statement separately. The scene gains, changes, and loses the same object without reloading. To add a floor using existing kinds: register a manifest, approved assets, and seed data. Reuse the default scene view if the floor has only generic objects; add a floor-owned migration/view branch if it introduces a typed table. No changes to the shared canvas, editor, runner, or router.
+### Art sourcing
 
-## 3. Runtime lifecycle
+The documented original art in `../game_poc/public/assets/episode-01` supplies the architecture and individual prop sprites split from the composite. The original player sprite also supplies color-tinted NPC avatars until Gather avatars are cleared. No POC gameplay code, seeds, or scripts were used.
 
-### Boot, enter, and reconcile
+[Gather Town Assets Community listing](https://www.figma.com/community/file/1040459190315264917/gather-town-assets) displays CC BY 4.0 and points to upstream Gather mapmaking, which did not resolve. The design key is `lkywvI90DGmBSXtGekcdlw`; the previous POC export inventory identifies avatar nodes `2:126673` and `2:126709`. Figma MCP's Starter limit blocked new exports. Verify upstream rights and document source, node, author, license, and modifications before replacing the original placeholders with Gather avatars.
 
-1. `main.ts` wires the session, DB client, canvas, and overlays. Session opens Floor 1; controls show loading until the worker returns a valid snapshot.
-2. `reconcile.ts` compares snapshots by `(source, id)`. Emit removals, updates, then additions. `canvas.ts` owns one handle per object, including sprite, collider, interaction target, and cleanup. Update changed fields only. If kind changes, destroy and recreate the handle under that key. Render by layer with a stable key tie-breaker.
-3. For the scaffold, read a full bounded snapshot after each successful write, not each animation frame. A successful read alone never rebuilds the scene. Snapshot changes update visuals, collisions, labels and CTA anchors together. Deleting the active anchor closes its bubble; deleting a collider removes its blocker in the same reconciliation.
-4. Player row owns authored position/appearance. Walking uses transient runtime position, not per-frame DB writes. Unchanged player coordinates in a fresh snapshot do not reset movement. For writes, compare previous and committed player row coordinates; if coordinates differ, snap to the committed coordinates and clear velocity. For scaffold re-entry/reload use the stored position as spawn, not the last walk position. If player row is deleted, disable movement, keep camera/editor/reset usable, and resume when a valid player is inserted.
+## 5. SQL offered by Zolom and private expectations
 
-### Run SQL, failure, transition
+### Authored queries
 
-1. `session.run(sql, params?)` captures the active floor and generation, allows one in-flight query at a time, and sends a request ID. Display the captured floor in the editor. Route editor, query blocks when added, and authored lesson queries through the same runner and permissions. Only app-authored parameter values come from trusted game state.
-2. Worker enforces one supported `SELECT`, `INSERT`, `UPDATE`, or `DELETE`, checks statement shape with a supported parser, and runs under a restricted role. Allowed inputs include required lesson reads of schema metadata; migrations, engine metadata, session control, and host access aren't player features. Bound time, output bytes/rows and scene size; result slicing after materialization is not enforcement. Prove guardrails on actual PGlite before enabling arbitrary editor writes.
-3. Write path: execute in a worker-owned transaction, validate the candidate scene projection (including row budget), commit, then read back the persisted scene snapshot on the same worker. Return either `result` with snapshot, `error` for a rejected/rolled-back statement, or `committed-refresh-failed` if a committed write can't be read back. Session keeps last known scene and offers Refresh in that last case. Worker loss near commit means unknown outcome: reopen persisted store and refresh, never retry automatically or reseed.
-4. Only apply results from the active request's floor and generation; ignore stale replies. Pass applicable committed snapshots to missions after reconciliation. Floor switch disposes old scene and anchors, then mounts the new snapshot. Confirm reset separately, serialize against pending edits, restore only that floor's seed and dependent mission state, and invalidate old responses. If reset and private progress cannot be committed together, record pending reset in private storage and finish or recover it on reopen before accepting queries.
+These fill the script's SQL placeholders, with no extra query step. Zolom offers the first four reads and the lift update. For `inspect-elevators`, Zolom asks the player to write the query; the example below is implementation reference only. `current_database()` reports PGlite's actual database name; **Ground Floor** is the editor's app-owned label.
 
-## 4. Input and Floor 1 mission
+```sql
+-- inspect-database: connection, tables, and columns in one run
+SELECT current_database() AS connected_database, table_name, column_name
+FROM information_schema.columns
+WHERE table_schema = 'ground_floor'
+ORDER BY table_name, ordinal_position;
 
-- **Input:** `E` opens bottom editor anywhere in gameplay; terminal CTA may open/prefill but never grants access. Don't catch `E` in editable controls or while repeating. Editor captures typing, pauses movement input, supports Run and Ctrl/Cmd+Enter, and returns focus on close. Add visible open/close controls, floor label, status and readable results/errors. Don't inject SQL output or row labels as HTML.
-- **Dialogue:** Render a DOM bubble from a named CTA and live object key. `canvas.ts` provides world-to-overlay anchor coordinates, taking camera, viewport scaling and canvas offsets into account. Reposition on object/camera/viewport changes, clamp or flip near edges without losing pointer, and dismiss if source goes away or offscreen. First CTA is the intake desktop; later anchors are terminal and maintenance lift. Dialogue actions are registered commands, never executable code from rows or text.
-- **Mission:** `mission.ts` advances on typed events: opening CTA → help accepted → desk found → correct lift identified → boarded → lift update verified → Floor 2. Keep the confirmation steps outside editable rows. Result checks compare required values to trusted current floor facts, not text or hardcoded labels; descriptive metadata reads need not be progression gates. Use bound player name for guided desk lookup. Only assess lift departure after a committed state change from `1` to `2` on the boarded maintenance lift in the ready state; pre-existing edits do not qualify. Invalidate boarding if the lift is removed or no longer present and offer recovery/reset if required state was changed. Other lifts stay independent. Adapt the old proximity/write-gating story lines during implementation; general DML stays available throughout.
+-- list-desktops
+SELECT * FROM ground_floor.desktops;
 
-## 5. Build order and verification
+-- find-own-desktop: editor shows a bound player-name parameter
+SELECT desktop_id, label
+FROM ground_floor.desktops
+WHERE operator_name = $1;
 
-| Mergeable slice | Evidence required |
-| --- | --- |
-| Scaffold + DB spike | Typecheck/build. Two persistent PGlite stores with same IDs but different values; permissions, results bounds and timeout behavior verified. No player write UI until this passes. |
-| Shared world + Floor 1 data | Migration idempotence on reopen, snapshot decoder, stable identity; seeded player, desk, terminal, sign and lifts render from records. Real DB tests verify typed table updates project correctly. |
-| Editor + reconciliation | `E` away from terminal, focus round trip, live insert/update/delete of a solid prop and CTA, no reset on harmless write, failed query leaves old scene. Recovery tests cover commit with failed refresh and stale results after switch/reset. |
-| Story + minimal Archives | Desktop bubble moves with camera/resize and closes on deletion; equivalent lesson queries work; early edits don't trigger transition; clean guided lift moves to the Archives, freight data stays intact. Reload preserves edits; resetting one floor doesn't touch another. |
+-- list-tables
+SELECT table_name
+FROM information_schema.tables
+WHERE table_schema = 'ground_floor' AND table_type = 'BASE TABLE'
+ORDER BY table_name;
 
-Keep modules grouped by what changes together. To change dialogue, edit `floors/floor-01/dialogue.ts`. To change floor layout, edit its seed (new saves) or add a migration for existing saves. To change a shared affordance, edit its one owning module (`ui/sql-editor.ts` for editor layout, `engine/input.ts` for hotkeys). To add a new reusable object kind, update its storage validation, scene contract, registry and tests; don't branch on a floor ID. Avoid generic ECS, plugin loader, event bus, or script language until actual requirements justify them.
+-- inspect-elevators: example correct answer for tests, not prefilled
+SELECT * FROM ground_floor.elevators;
+
+-- operate-lift: one write sets both scripted fields
+UPDATE ground_floor.elevators
+SET door_state = 'closed', current_floor = 1
+WHERE elevator_id = 'lift-01'
+  AND door_state = 'open' AND current_floor = 0;
+```
+
+### Private SQL for expected results
+
+Keep these reference queries in floor-owned content, never in the editor or dialogue. For reads, execute the relevant app-owned reference query under the same read permissions and transaction snapshot as the player's query, so catalog visibility and values agree. Compare typed values as an unordered multiset of rows on the expected fields. Use column labels (order-independent), ignore extra unambiguous columns, and reject missing or duplicate required labels, missing rows, or extra rows. A match uses values, not identical SQL. Bind trusted parameters independently of editor input. A reference failure leaves the beat pending; the player's successful query still shows its normal result.
+
+```sql
+-- inspect-database: expected connected database, Ground Floor tables and columns
+SELECT current_database() AS connected_database, table_name, column_name
+FROM information_schema.columns
+WHERE table_schema = 'ground_floor' AND table_name IN ('desktops', 'elevators');
+
+-- list-desktops: core fields for every desktop (not cosmetic placement)
+SELECT desktop_id, label, operator_name FROM ground_floor.desktops;
+
+-- find-own-desktop: exactly one row for the chosen player name
+SELECT desktop_id, label FROM ground_floor.desktops WHERE operator_name = $1;
+
+-- list-tables: all Ground Floor base tables
+SELECT table_name FROM information_schema.tables
+WHERE table_schema = 'ground_floor' AND table_type = 'BASE TABLE';
+
+-- inspect-elevators: required fields for every lift
+SELECT elevator_id, label, door_state, current_floor FROM ground_floor.elevators;
+
+-- operate-lift: app reads before and after the candidate write; no lesson SQL is replayed
+SELECT * FROM ground_floor.elevators ORDER BY elevator_id;
+```
+
+On a fresh save named Riley, the own-desktop expectation is one tuple: `('desk-01', 'Intake Desk')`. The table-list expectation is two rows: `('desktops')` and `('elevators')`. For `inspect-elevators`, the reference rows must include `lift-01` at `0` and `lift-02` at `3`; reading an edited floor with those clues missing is not evidence for that beat. For `operate-lift`, verify that only `lift-01` changed among lift rows and that its only changes were `door_state: open → closed` and `current_floor: 0 → 1`. The final expectation and receipt are evaluated with the candidate state inside the write transaction, but completion is applied only after commit. An exploratory write can succeed without awarding the checkpoint. Missing required rows or lift state can be repaired with SQL or a confirmed reset; don't add a new story beat.
+
+**Run lifecycle:** Use one worker runner for editor and authored queries. Constrain statement shape, permissions, execution time, result size, and scene size before exposing arbitrary SQL. Allow lesson metadata reads and keep engine metadata and mission state inaccessible. Execute writes in a worker-owned transaction; validate the candidate projection before commit, then read back the committed snapshot and reconcile handles. Update visuals, collisions, and anchors from committed state only. On rollback, keep the old scene; on worker loss or refresh failure near commit, reload persisted state rather than retrying the write or reseeding. If departure was not verified, do not claim it completed. Guard late replies by floor and generation. The lesson checks gate departure, not access to shared SQL editing.
+
+## 6. Module ownership and build slices
+
+| Slice | Path and change | Done when |
+| --- | --- | --- |
+| Room and viewport | `src/floors/` owns catalog, Ground Floor migration and seed. `src/engine/` owns Kaplay movement, object handles, collisions, and screen projection. `src/main.ts` and `src/ui/game.css` mount the viewport-filling shell. | Seeded room renders and is walkable. Movement, resize, and reload don't require a parallel map in code. |
+| Furnish and explore | Extend the Ground Floor seed and approved asset manifest. Reuse the scene reconciler and add the generic inspect action. | All zones are walkable before the lesson; a live edit affects a prop's appearance, collision, or inspect CTA without altering progression. |
+| Desk and server flow | `src/floors/ground-floor/` owns the transcript mapping, checkpoint records, and authored/reference SQL. `src/game/` owns the shared evaluator, floor lifecycle, and private progress. `src/ui/dialogue.ts` renders anchored text and actions. | **Run → Help Zolom → Open DB Editor** follows the transcript, with working keyboard controls and no new story gates. |
+| SQL lesson | `src/db/` extends existing snapshot worker and client with bounded execution. `src/ui/sql-editor.ts` owns focus, draft, Run, and result display. | Real PGlite tests prove policy and limits before enabling editor SQL. All scripted reads work; equivalent correct queries advance. |
+| Lift and exit | Ground Floor mission verifies the committed transition; engine projects door state and plays closure; session opens a minimal next-floor fixture using the same engine. | The near-lift run closes the correct lift and lands at the next floor. The other lift stays unchanged; no Episode 2 content is required. |
+
+Keep floor-specific choices in the floor definition, not in the renderer, editor, or worker. Extend the existing snapshot decoder and reconciler; don't add a second scene engine.
+
+## 7. Acceptance checks
+
+- **Transcript:** Compare shipped text and event order against the supplied script. Only spelling, grammar, and punctuation may differ. No sign clue, identification exercise, boarding action, bonus dialogue, or extra SQL beat.
+- **Viewport and focus:** Canvas touches all viewport edges at desktop and narrow sizes. Editor overlays the canvas without changing its size. Dialogue follows desktop, server, and lift through camera movement and resize; it does not overlap the editor when there's room, and disappears when its anchor is gone. Keyboard users can complete the same flow; typing `e` in the editor works normally.
+- **Exploration:** Walk the loop from the desk to the server bay, break area, meeting area, and lift lobby before completing any SQL beat. Inspect the meeting board, relabel it, then delete it; its CTA updates and disappears with the row. Move the coffee table and verify the old route clears and the new collider blocks movement. Reload to confirm edits persist and no story checkpoint was awarded.
+- **Real DB:** Verify seeds, catalog results, both elevator rows, bound operator lookup, allowed reads/writes and denied access outside the permitted data. Committed lift updates appear in the scene; failed writes do not. Reopen preserves edits and does not reseed.
+- **Progress and exit:** Equivalent SQL (reordered rows/columns or an extra column) earns the same checkpoint; partial results and early, distant, or stale runs don't. Reload resumes the next unlocked beat. The scripted near-lift write changes `open / 0` to `closed / 1` in one commit and triggers one transition after closure. The third-floor lift remains unchanged. Verify interruption after world commit but before progress save recovers from the receipt without replaying SQL. Confirmed Ground Floor reset restores only that floor and its progress.

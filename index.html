@@ -1,15 +1,87 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Project Abaddon</title>
   </head>
   <body>
     <main>
-      <h1>Project Abaddon</h1>
+      <canvas
+        id="world"
+        role="img"
+        aria-label="Game world"
+        tabindex="0"
+      ></canvas>
       <p id="status" role="status">Starting engine…</p>
-      <canvas id="world" aria-label="Game world"></canvas>
+      <div id="controls">
+        <button id="open-editor" type="button" disabled>SQL editor (E)</button>
+        <button id="reset" type="button" disabled>Reset Ground Floor</button>
+      </div>
+      <section id="dialogue" aria-labelledby="speaker" hidden>
+        <header class="speaker-card">
+          <svg
+            viewBox="0 0 16 16"
+            shape-rendering="crispEdges"
+            aria-hidden="true"
+          >
+            <path fill="#172329" d="M0 0h16v16H0z" />
+            <path
+              class="anonymous-portrait"
+              fill="#adbec1"
+              d="M5 3h6v1h1v4h-1v1H9v2H7V8h3V5H6v2H4V4h1zM7 12h2v2H7z"
+            />
+            <g class="zolom-portrait">
+              <path fill="#4e6b65" d="M5 2h6v1h2v3h1v6h1v4H1v-4h1V6h1V3h2z" />
+              <path fill="#243b3c" d="M5 5h6v1h1v5h-1v2H5v-2H4V6h1z" />
+              <path fill="#9de8c5" d="M5 7h2v2H5zm4 0h2v2H9z" />
+              <path fill="#678f85" d="M6 11h4v1H6z" />
+            </g>
+          </svg>
+          <strong id="speaker">Anonymous</strong>
+        </header>
+        <div id="lines" aria-live="polite" tabindex="0"></div>
+        <button id="story-action" type="button" hidden></button>
+      </section>
+      <button id="world-action" type="button" hidden></button>
+      <form id="editor" aria-label="Database editor" hidden>
+        <div class="editor-toolbar">
+          <strong id="floor-title"></strong>
+          <button id="close-editor" type="button">Close editor</button>
+        </div>
+        <div id="object-inspector" class="editor-toolbar" hidden>
+          <p id="object-source"></p>
+          <button id="browse-table" type="button">Browse table</button>
+        </div>
+        <label for="sql">SQL</label>
+        <textarea
+          id="sql"
+          rows="8"
+          maxlength="8000"
+          spellcheck="false"
+        ></textarea>
+        <div class="editor-toolbar">
+          <button id="run-query" type="submit">Run SQL</button>
+          <span id="parameter" hidden></span>
+          <span id="query-status" role="status"></span>
+        </div>
+        <div
+          id="results"
+          role="region"
+          aria-label="Query results"
+          tabindex="0"
+        ></div>
+      </form>
+      <dialog id="reset-dialog">
+        <form method="dialog">
+          <p>
+            Return to the start of the Ground Floor? This erases Ground Floor
+            SQL edits and story progress. Second Floor edits are kept.
+          </p>
+          <button autofocus value="cancel">Cancel</button>
+          <button value="reset">Reset floor</button>
+        </form>
+      </dialog>
     </main>
     <script type="module" src="/src/main.ts"></script>
   </body>
