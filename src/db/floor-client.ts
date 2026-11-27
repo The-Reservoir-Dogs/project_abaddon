@@ -1,24 +1,69 @@
-import { isSceneObject, type SceneObject } from '../engine/world.ts'
-import type { RunnerReply, SnapshotRequest } from './protocol.ts'
+import { isSceneObject } from '../engine/world.ts'
+import type { RunnerReply, RunnerRequest } from './protocol.ts'
 
-export async function loadFloorSnapshot(saveId: string, floorId: string): Promise<SceneObject[]> {
-  const worker = new Worker(new URL('./sql.worker.ts', import.meta.url), { type: 'module' })
+function isReply(
+  data: unknown,
+): data is Extract<RunnerReply, { type: 'result' }> {
+  if (!data || typeof data !== 'object') return false
+  const { type, objects, departed, query, matched, refreshFailed } =
+    data as Record<string, unknown>
+  return (
+    type === 'result' &&
+    typeof departed === 'boolean' &&
+    (objects === undefined ||
+      (Array.isArray(objects) && objects.every(isSceneObject))) &&
+    (matched === undefined || typeof matched === 'boolean') &&
+    (refreshFailed === undefined || typeof refreshFailed === 'boolean') &&
+    (query === undefined || validQuery(query))
+  )
+}
+
+function validQuery(query: unknown) {
+  if (!query || typeof query !== 'object') return false
+  const { columns, rows, affectedRows } = query as Record<string, unknown>
+  return (
+    Array.isArray(columns) &&
+    columns.every((value) => typeof value === 'string') &&
+    Array.isArray(rows) &&
+    rows.every((row) => Array.isArray(row) && row.length === columns.length) &&
+    (affectedRows === undefined || typeof affectedRows === 'number')
+  )
+}
+
+export async function requestFloor(request: RunnerRequest) {
+  const worker = new Worker(new URL('./sql.worker.ts', import.meta.url), {
+    type: 'module',
+  })
   let timer: ReturnType<typeof setTimeout> | undefined
-
   try {
-    return await new Promise((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error('Floor startup timed out')), 15_000)
-      worker.onerror = () => reject(new Error('Floor worker failed'))
-      worker.onmessageerror = () => reject(new Error('Could not read floor worker reply'))
-      worker.onmessage = ({ data }: MessageEvent<RunnerReply>) => {
-        if (data?.type === 'error' && typeof data.message === 'string') reject(new Error(data.message))
-        else if (data?.type === 'result' && Array.isArray(data.objects) && data.objects.every(isSceneObject)) resolve(data.objects)
-        else reject(new Error('Invalid floor worker reply'))
-      }
-      worker.postMessage({ type: 'snapshot', saveId, floorId } satisfies SnapshotRequest)
-    })
+    return await new Promise<Extract<RunnerReply, { type: 'result' }>>(
+      (resolve, reject) => {
+        const disconnected = () =>
+          reject(
+            new Error(
+              'Floor worker disconnected. Reload the floor before retrying.',
+            ),
+          )
+        timer = setTimeout(disconnected, 20_000)
+        worker.onerror = disconnected
+        worker.onmessageerror = disconnected
+        worker.onmessage = ({ data }: MessageEvent<RunnerReply>) => {
+          if (data?.type === 'error' && typeof data.message === 'string')
+            reject(new Error(data.message))
+          else if (isReply(data)) resolve(data)
+          else disconnected()
+        }
+        worker.postMessage(request)
+      },
+    )
   } finally {
     clearTimeout(timer)
     worker.terminate()
   }
+}
+
+export async function loadFloorSnapshot(saveId: string, floorId: string) {
+  const { objects } = await requestFloor({ type: 'snapshot', saveId, floorId })
+  if (!objects) throw new Error('Missing floor snapshot')
+  return objects
 }

@@ -1,0 +1,56 @@
+import type { NpcAttributes } from './world.ts'
+
+type Point = { x: number; y: number }
+export type NpcMotion = Point & {
+  target?: Point
+  direction?: number
+  rest?: number
+}
+export const interactionRadius = 52
+
+export function walkNpc(
+  motion: NpcMotion,
+  home: Point,
+  settings: NpcAttributes,
+  dt: number,
+  nearPlayer: boolean,
+  clear: (x: number, y: number) => boolean,
+  random = Math.random,
+) {
+  if (nearPlayer || settings.behavior === 'idle') return false
+  if (motion.rest && motion.rest > 0) {
+    motion.rest = Math.max(0, motion.rest - dt)
+    return false
+  }
+  if (!motion.target) {
+    const angle = random() * 2 * Math.PI
+    const distance = (0.35 + random() * 0.65) * settings.wanderRadius
+    const x = home.x + Math.cos(angle) * distance
+    const y = home.y + Math.sin(angle) * distance
+    if (clear(x, y)) motion.target = { x, y }
+    return false
+  }
+  const dx = motion.target.x - motion.x
+  const dy = motion.target.y - motion.y
+  const distance = Math.hypot(dx, dy)
+  const step = Math.min(distance, settings.speed * dt)
+  if (step === 0) {
+    motion.target = undefined
+    return false
+  }
+  const x = motion.x + (dx * step) / distance
+  const y = motion.y + (dy * step) / distance
+  if (!clear(x, y)) {
+    motion.target = undefined
+    return false
+  }
+  motion.x = x
+  motion.y = y
+  if (step === distance) {
+    motion.target = undefined
+    motion.rest = 0.3 + random() * 0.9
+  }
+  motion.direction =
+    Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0
+  return true
+}

@@ -3,7 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
@@ -11,15 +13,19 @@
     "test": "npm run test:unit && playwright test",
     "test:unit": "node --test 'tests/unit/**/*.test.ts'",
     "test:integration": "playwright test --project integration",
-    "test:e2e": "playwright test --project e2e"
+    "test:e2e": "playwright test --project e2e",
+    "format": "prettier --write src tests index.html vite.config.ts",
+    "format:check": "prettier --check src tests index.html vite.config.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "0.6.0",
-    "kaplay": "3001.0.19"
+    "kaplay": "3001.0.19",
+    "libpg-query": "18.3.0"
   },
   "devDependencies": {
     "@playwright/test": "1.65.1",
     "@types/node": "24",
+    "prettier": "3.10.1",
     "typescript": "7.0.2",
     "vite": "8.4.0"
   }
