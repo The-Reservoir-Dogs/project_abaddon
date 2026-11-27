@@ -17,7 +17,7 @@ The app boots a blank canvas and reads the shared world projection through a PGl
 
 ## Firebase Hosting
 
-[Live site](https://project-abaddon-9f8c8.web.app). Pull requests run tests and build checks. Successful pushes to `main` deploy the verified `dist/` artifact to Hosting; SPA routes fall back to `index.html`. GitHub Actions authenticates with Google Workload Identity Federation using the repository variables `FIREBASE_WIF_PROVIDER` and `FIREBASE_DEPLOY_SERVICE_ACCOUNT`. No service-account key is required.
+[Live site](https://project-abaddon-9f8c8.web.app). Pull requests into `main` run tests and build checks. Merging a PR into `main` rebuilds and verifies the merged commit, then deploys its `dist/` artifact to Hosting. Direct pushes and unmerged PR closures do not deploy. SPA routes fall back to `index.html`. GitHub Actions authenticates with Google Workload Identity Federation using the repository variables `FIREBASE_WIF_PROVIDER` and `FIREBASE_DEPLOY_SERVICE_ACCOUNT`. No service-account key is required.
 
 For manual deployment, authenticate Firebase CLI (or use Google Application Default Credentials), then run:
 

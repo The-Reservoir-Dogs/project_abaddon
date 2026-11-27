@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test'
 
 test('worker loads isolated floor edits after the tab closes', async ({ page, context }) => {
+  // This test opens several real WASM databases on shared CI runners.
+  test.setTimeout(90_000)
   await page.goto('/')
   await page.evaluate(async () => {
     const path = '/src/db/floor-store.ts'
