@@ -97,6 +97,89 @@ test('Reset Ground Floor is available after departure and returns to the opening
   })
 })
 
+test('failed reset blocks writes until reload finishes recovery', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  for (const afterCommit of [false, true]) {
+    await page.goto('/')
+    const reset = page.getByRole('button', { name: 'Reset Ground Floor' })
+    await expect(reset).toBeEnabled({ timeout: 15_000 })
+    await page.evaluate((afterCommit) => {
+      if (afterCommit) {
+        const put = IDBObjectStore.prototype.put
+        IDBObjectStore.prototype.put = function (value, key) {
+          if (this.name === 'floors' && value.resetPending === false)
+            this.transaction.abort()
+          return put.call(this, value, key)
+        }
+      } else {
+        const post = Worker.prototype.postMessage
+        Worker.prototype.postMessage = function (message: unknown) {
+          if ((message as { type: string }).type === 'reset')
+            this.dispatchEvent(new Event('error'))
+          else Reflect.apply(post, this, [message])
+        }
+      }
+    }, afterCommit)
+    await reset.click()
+    await page.getByRole('button', { name: 'Reset floor', exact: true }).click()
+    await expect(
+      page.getByRole('status').filter({ hasText: /reload/i }),
+    ).toBeVisible({ timeout: 15_000 })
+    await expect(
+      page.getByRole('button', { name: 'SQL editor (E)' }),
+    ).toBeDisabled()
+    await expect(
+      page.getByRole('button', { name: 'Run', exact: true }),
+    ).toBeDisabled()
+  }
+  await page.reload()
+  await expect(
+    page.getByRole('button', { name: 'SQL editor (E)' }),
+  ).toBeEnabled({ timeout: 15_000 })
+  await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()
+  const sql = page.getByRole('textbox', { name: 'SQL' })
+  await expect(
+    page.getByRole('cell', { name: 'Riley', exact: true }),
+  ).toBeVisible()
+  await sql.fill(
+    "UPDATE world.objects SET label = 'After recovery' WHERE id = 'board-01'",
+  )
+  await page.getByRole('button', { name: 'Run SQL' }).click()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await page.reload()
+  await expect(
+    page.getByRole('button', { name: 'SQL editor (E)' }),
+  ).toBeEnabled({ timeout: 15_000 })
+  await page.keyboard.press('e')
+  await sql.fill("SELECT label FROM world.objects WHERE id = 'board-01'")
+  await page.getByRole('button', { name: 'Run SQL' }).click()
+  await expect(page.getByRole('cell', { name: 'After recovery' })).toBeVisible()
+})
+
+test('dialogue and inspection keep their owning table when IDs overlap', async ({
+  page,
+}) => {
+  await page.goto('/')
+  const open = page.getByRole('button', { name: 'SQL editor (E)' })
+  await expect(open).toBeEnabled({ timeout: 15_000 })
+  await open.click()
+  await page
+    .getByRole('textbox', { name: 'SQL' })
+    .fill(
+      "INSERT INTO world.objects (id, x, y, width, height) VALUES ('desk-01', 1700, 1050, 24, 24)",
+    )
+  await page.getByRole('button', { name: 'Run SQL' }).click()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await page.getByRole('button', { name: 'Close editor' }).click()
+  await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible()
+  await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()
+  await expect(
+    page.getByRole('cell', { name: 'Riley', exact: true }),
+  ).toBeVisible()
+})
+
 test('standard gamepad opens the nearby inspector and navigates editor controls', async ({
   page,
 }) => {

@@ -6,9 +6,13 @@ const tables = `SELECT table_name FROM information_schema.tables
 WHERE table_schema = 'ground_floor' AND table_type = 'BASE TABLE'`
 const lifts = 'SELECT * FROM ground_floor.elevators'
 
+const desktopAnchor = { source: 'desktops', id: 'desk-01' }
+export const serverAnchor = { source: 'objects', id: 'server-01' }
+export const liftAnchor = { source: 'elevators', id: 'lift-01' }
+
 type Beat = {
   id: string
-  anchor: string
+  anchor: { source: string; id: string }
   text: string[]
   action?: string
   sql?: string
@@ -18,13 +22,13 @@ type Beat = {
 export const checkpoints: Beat[] = [
   {
     id: 'desktop-message',
-    anchor: 'desk-01',
+    anchor: desktopAnchor,
     text: ['Anonymous message: Run this script.'],
     action: 'Run',
   },
   {
     id: 'zolom-contact',
-    anchor: 'desk-01',
+    anchor: desktopAnchor,
     text: [
       'Hey, don’t panic. I hacked your system. Listen carefully. The entire world is under the control of They through the chip you have.',
       'I got rid of that chip because of an update that had a vulnerability. Only you and I received that update. I hacked this data centre’s external database to fetch your data. However, I cannot access any database inside this data centre.',
@@ -34,14 +38,14 @@ export const checkpoints: Beat[] = [
   },
   {
     id: 'find-server',
-    anchor: 'desk-01',
+    anchor: desktopAnchor,
     text: [
       'Great! Let me teach you how to inspect a database. Can you find any server in your place?',
     ],
   },
   {
     id: 'inspect-database',
-    anchor: 'server-01',
+    anchor: serverAnchor,
     text: [
       'What you’re seeing is the editor that runs queries to access the database. The database understands its own language, called SQL. Let’s try running some SQL commands. Run this:',
     ],
@@ -50,7 +54,7 @@ export const checkpoints: Beat[] = [
   },
   {
     id: 'list-desktops',
-    anchor: 'server-01',
+    anchor: serverAnchor,
     text: [
       'What you’re seeing are the tables and columns in a database. The entire first floor’s state is managed by this one database. Let’s find your desktop by running this query:',
     ],
@@ -60,7 +64,7 @@ export const checkpoints: Beat[] = [
   },
   {
     id: 'find-own-desktop',
-    anchor: 'server-01',
+    anchor: serverAnchor,
     text: [
       'What you’re seeing is the list of all the desktops on the first floor. Let’s find just your desktop. For that, we need a WHERE clause. Run this query:',
     ],
@@ -69,14 +73,14 @@ export const checkpoints: Beat[] = [
   },
   {
     id: 'list-tables',
-    anchor: 'server-01',
+    anchor: serverAnchor,
     text: ['OK, let’s explore more of this floor. Could you run this query?'],
     sql: tables + ' ORDER BY table_name',
     expectation: tables,
   },
   {
     id: 'inspect-elevators',
-    anchor: 'server-01',
+    anchor: serverAnchor,
     text: [
       'Hey, I found an elevator table. Could you query it and find all the columns it has?',
     ],
@@ -85,7 +89,7 @@ export const checkpoints: Beat[] = [
   },
   {
     id: 'operate-lift',
-    anchor: 'lift-01',
+    anchor: liftAnchor,
     text: [
       'We’ve found an elevator in the room. Go near the elevator and run this command, which I’ll explain to you later.',
     ],

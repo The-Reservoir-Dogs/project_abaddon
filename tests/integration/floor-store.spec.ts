@@ -1,5 +1,44 @@
 import { expect, test } from '@playwright/test'
 
+test('version-one floor upgrades preserve legacy objects and their geometry', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await page.goto('/')
+  const rows = await page.evaluate(async () => {
+    const vite = '/src/db/floor-store.ts'
+    const { openFloorStore } = (await import(
+      vite
+    )) as typeof import('../../src/db/floor-store.ts')
+    const fixture = '/tests/integration/legacy-floor.ts'
+    const { seedLegacyFloor } = (await import(
+      fixture
+    )) as typeof import('./legacy-floor.ts')
+    await seedLegacyFloor()
+    const copies = []
+    for (let i = 0; i < 2; i++) {
+      const store = await openFloorStore('legacy', 'fixture')
+      try {
+        copies.push(
+          (
+            await store.query(
+              'SELECT id, x, y, asset_key, cta_key FROM world.objects',
+            )
+          ).rows,
+        )
+      } finally {
+        await store.close()
+      }
+    }
+    return copies
+  })
+  expect(rows).toEqual(
+    Array.from({ length: 2 }, () => [
+      { id: 'legacy', x: 12, y: 34, asset_key: null, cta_key: null },
+    ]),
+  )
+})
+
 test('worker loads isolated floor edits after the tab closes', async ({
   page,
   context,

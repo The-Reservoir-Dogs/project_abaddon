@@ -7,7 +7,11 @@ import {
   playerName,
   secondFloor,
 } from './floors/catalog.ts'
-import { checkpoints } from './floors/ground-floor/checkpoints.ts'
+import {
+  checkpoints,
+  liftAnchor,
+  serverAnchor,
+} from './floors/ground-floor/checkpoints.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
 import { element, place, showResult } from './ui/overlays.ts'
 import './ui/game.css'
@@ -113,9 +117,9 @@ function updateOverlays() {
   if (!ready || disposed) return
   const current = beat()
   const lift =
-    current?.id === 'operate-lift' && engine.nearest('operate-lift', 'lift-01')
+    current?.id === 'operate-lift' && engine.nearest('operate-lift', liftAnchor)
   const storyAnchor =
-    current?.id === 'operate-lift' && !lift ? 'server-01' : current?.anchor
+    current?.id === 'operate-lift' && !lift ? serverAnchor : current?.anchor
   const storyPoint =
     !waitingForLift && storyAnchor ? engine.anchor(storyAnchor) : undefined
   const showStory =
@@ -147,7 +151,7 @@ function updateOverlays() {
   place(dialogue, storyPoint, ceiling)
   const terminal =
     current?.id === 'find-server' &&
-    engine.nearest('open-db-editor', 'server-01')
+    engine.nearest('open-db-editor', serverAnchor)
   const prop = engine.nearest(
     'inspect',
     current?.action ? current.anchor : undefined,
@@ -165,7 +169,7 @@ function updateOverlays() {
   }
   const point =
     action && editor.hidden && !waitingForLift
-      ? engine.anchor(action.id, 'bottom')
+      ? engine.anchor(action, 'bottom')
       : undefined
   place(worldAction, point && { x: point.x, y: point.y + 44 }, ceiling)
   if (!worldAction.hidden && !dialogue.hidden) {
@@ -184,8 +188,12 @@ function updateOverlays() {
   }
 }
 
+function controlsLocked() {
+  return !ready || busy || progress.resetPending
+}
+
 function refreshControls() {
-  const locked = !ready || busy
+  const locked = controlsLocked()
   openButton.disabled = locked
   runButton.disabled = locked
   browseTable.disabled = locked
@@ -195,7 +203,7 @@ function refreshControls() {
 }
 
 function showEditor(prefill = false) {
-  if (!ready || busy) return
+  if (controlsLocked()) return
   if (prefill) sql.value = beat()?.sql ?? ''
   else if (!sql.value && beat()?.id !== 'operate-lift')
     sql.value = beat()?.sql ?? ''
@@ -240,13 +248,17 @@ async function enterSecondFloor() {
 }
 
 async function perform(task: () => Promise<void>, output = status) {
-  if (!ready || busy) return
+  if (controlsLocked()) return
   busy = true
   refreshControls()
   try {
     await task()
   } catch (error) {
-    output.textContent = error instanceof Error ? error.message : String(error)
+    output.textContent = progress.resetPending
+      ? 'Ground Floor reset pending. Reload to finish recovery.'
+      : error instanceof Error
+        ? error.message
+        : String(error)
   } finally {
     busy = false
     refreshControls()
@@ -312,7 +324,7 @@ editor.onsubmit = (event) => {
       type: 'run',
       sql: sql.value,
       checkpoint: current?.id ?? '',
-      nearLift: Boolean(engine.nearest('operate-lift', 'lift-01')),
+      nearLift: Boolean(engine.nearest('operate-lift', liftAnchor)),
     })
     if (reply.query) showResult(results, reply.query)
     if (reply.departed) {
@@ -409,7 +421,7 @@ window.addEventListener(
       showEditor(
         Boolean(
           beat()?.id === 'operate-lift' &&
-          engine.nearest('operate-lift', 'lift-01'),
+          engine.nearest('operate-lift', liftAnchor),
         ),
       )
     }

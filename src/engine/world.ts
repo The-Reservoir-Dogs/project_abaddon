@@ -35,10 +35,9 @@ export type SceneObject = Readonly<{
     | null
 }>
 
-export function objectKey({
-  source,
-  id,
-}: Pick<SceneObject, 'source' | 'id'>): string {
+export type ObjectRef = Pick<SceneObject, 'source' | 'id'>
+
+export function objectKey({ source, id }: ObjectRef): string {
   return JSON.stringify([source, id])
 }
 

@@ -1,5 +1,12 @@
 ALTER TABLE world.objects DROP CONSTRAINT objects_kind_check;
 ALTER TABLE world.objects ADD CHECK (kind IN ('player', 'terminal', 'prop', 'sign'));
+-- Version 1 allowed arbitrary presentation keys. Keep the object and use its default presentation.
+UPDATE world.objects SET asset_key = NULL WHERE asset_key NOT IN (
+    'player', 'server-rack', 'lockers', 'crate', 'chair', 'bench', 'plant',
+    'vending', 'cooler', 'sofa', 'meeting-table', 'board', 'server', 'coffee-table', 'stool'
+);
+UPDATE world.objects SET cta_key = NULL WHERE cta_key NOT IN ('open-db-editor', 'inspect-prop');
+
 ALTER TABLE world.objects ADD CHECK (asset_key IS NULL OR asset_key IN (
     'player', 'server-rack', 'lockers', 'crate', 'chair', 'bench', 'plant',
     'vending', 'cooler', 'sofa', 'meeting-table', 'board', 'server', 'coffee-table', 'stool'

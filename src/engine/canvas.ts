@@ -1,7 +1,7 @@
 import kaplay from 'kaplay'
 import { diffScene } from './reconcile.ts'
 import { interactionRadius, walkNpc, type NpcMotion } from './wander.ts'
-import { objectKey, type SceneObject } from './world.ts'
+import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 
 const room = { width: 1792, height: 1120 }
 const cameraView = { width: 850, height: 480 }
@@ -393,12 +393,16 @@ export function createCanvas(
       }
       player = next
     },
-    nearest(action: string, id?: string) {
+    nearest(action: string, target?: ObjectRef) {
       if (!player) return undefined
       let closest: SceneObject | undefined
       let distance = interactionRadius
       for (const object of previous) {
-        if (id !== undefined && id !== object.id) continue
+        if (
+          target &&
+          (target.id !== object.id || target.source !== object.source)
+        )
+          continue
         if (
           action === 'inspect'
             ? object.kind === 'player'
@@ -416,11 +420,9 @@ export function createCanvas(
       }
       return closest
     },
-    anchor(id: string, edge: 'top' | 'bottom' = 'top') {
-      const object = previous.find(
-        (object) => object.id === id && object.kind !== 'player',
-      )
-      if (!object) return undefined
+    anchor(target: ObjectRef, edge: 'top' | 'bottom' = 'top') {
+      const object = handles.get(objectKey(target))
+      if (!object || object.kind === 'player') return undefined
       const at = npcs.get(objectKey(object)) ?? object
       const y = edge === 'bottom' ? at.y + object.height : at.y
       const point = game.toScreen(game.vec2(at.x + object.width / 2, y))

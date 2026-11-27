@@ -10,7 +10,7 @@ The planned loop: **explore → find a clue → query the floor database → see
 
 - **Kaplay + TypeScript** render the scene. Each floor supplies records through the shared `world.scene_objects` view, so floors can reuse the same renderer.
 - **PGlite** runs PostgreSQL in a browser worker. The worker supports one statement per run: lesson reads and floor-local edits using a restricted SQL subset and role.
-- **IndexedDB** stores world data separately per save slot and floor. Data survives closing the tab on the same browser profile and site. Local and hosted builds have separate saves; there is no cloud sync.
+- **IndexedDB** stores world data separately per save slot and floor. Data survives closing the tab on the same browser profile and site. Local and hosted builds have separate saves; there is no cloud sync. Upgrading a version-1 save keeps its objects and geometry, but unsupported asset and action keys revert to defaults. Older builds may not read upgraded saves.
 - **Checkpoints** are floor-owned content records, saved outside player SQL. Equivalent query results or verified changes unlock the next dialogue or story action. Players can explore and run SQL between beats; they see ordinary results, not a grading screen.
 
 ## Local setup
