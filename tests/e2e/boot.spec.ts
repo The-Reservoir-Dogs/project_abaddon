@@ -185,12 +185,16 @@ test('standard gamepad opens the nearby inspector and navigates editor controls'
 }) => {
   await page.addInitScript(() => {
     const buttons = Array.from({ length: 16 }, () => ({ pressed: false }))
+    const axes = [0, 0, 0, 0]
     Object.defineProperty(navigator, 'getGamepads', {
-      value: () => [{ mapping: 'standard', buttons, axes: [0, 0] }],
+      value: () => [{ mapping: 'standard', buttons, axes }],
     })
     document.hasFocus = () => true
     document.addEventListener('pad-press', (event) => {
       buttons[(event as CustomEvent<number>).detail].pressed = true
+    })
+    document.addEventListener('pad-tilt', () => {
+      axes[3] = 1
     })
   })
   const press = (index: number) =>
@@ -205,8 +209,10 @@ test('standard gamepad opens the nearby inspector and navigates editor controls'
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
   ).toBeVisible()
-  await press(13)
+  await press(12)
   await expect(page.getByRole('button', { name: 'Browse table' })).toBeFocused()
+  await page.evaluate(() => document.dispatchEvent(new Event('pad-tilt')))
+  await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
   await press(1)
   await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
 })

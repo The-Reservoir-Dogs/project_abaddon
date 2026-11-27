@@ -12,6 +12,8 @@ import {
   liftAnchor,
   serverAnchor,
 } from './floors/ground-floor/checkpoints.ts'
+import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
+import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
 import { element, place, showResult } from './ui/overlays.ts'
 import './ui/game.css'
@@ -24,17 +26,16 @@ const lines = element('lines')
 const objectSource = element('object-source')
 const inspector = element('object-inspector')
 const browseTable = element<HTMLButtonElement>('browse-table')
-const objectTables: Record<string, [string, string]> = {
-  objects: ['world.objects', 'id'],
-  npcs: ['world.npcs', 'id'],
-  desktops: ['ground_floor.desktops', 'desktop_id'],
-  elevators: ['ground_floor.elevators', 'elevator_id'],
-}
 const listeners = new AbortController()
 const storyAction = element<HTMLButtonElement>('story-action')
 const worldAction = element<HTMLButtonElement>('world-action')
 const editor = element<HTMLFormElement>('editor')
 const sql = element<HTMLTextAreaElement>('sql')
+const predictions = sqlTokens(element('sql-tokens'), sql)
+element('clear-sql').onclick = () => {
+  sql.value = ''
+  predictions.refresh()
+}
 const openButton = element<HTMLButtonElement>('open-editor')
 const runButton = element<HTMLButtonElement>('run-query')
 const resetButton = element<HTMLButtonElement>('reset')
@@ -66,6 +67,7 @@ const request = (
 ) => requestFloor({ ...data, floorId, saveId })
 const closeButton = element<HTMLButtonElement>('close-editor')
 let heldButtons: boolean[] = []
+let stickTilted = false
 const engine = createCanvas(canvas, (pad) => {
   updateOverlays()
   updateGamepad(pad)
@@ -73,32 +75,32 @@ const engine = createCanvas(canvas, (pad) => {
 
 function updateGamepad(pad: Gamepad | undefined) {
   const buttons = pad?.buttons.map((button) => button.pressed) ?? []
-  const pressed = (index: number) => buttons[index] && !heldButtons[index]
+  const pressed = (index: number) =>
+    Boolean(buttons[index] && !heldButtons[index])
   const [confirm, back, story, open] = [
     pressed(0),
     pressed(1),
     pressed(2),
     pressed(3),
   ]
-  const direction =
-    pressed(12) || pressed(14) ? -1 : pressed(13) || pressed(15) ? 1 : 0
+  const [, , x = 0, y = 0] = pad?.axes ?? []
+  const tilt = Math.max(Math.abs(x), Math.abs(y))
+  const stickMove = !stickTilted && tilt >= 0.6
+  if (stickMove || tilt <= 0.3) stickTilted = stickMove
+  const [dx, dy] = stickMove
+    ? Math.abs(x) > Math.abs(y)
+      ? [Math.sign(x), 0]
+      : [0, Math.sign(y)]
+    : [
+        Number(pressed(15)) - Number(pressed(14)),
+        Number(pressed(13)) - Number(pressed(12)),
+      ]
   heldButtons = buttons
   if (!ready || disposed || resetDialog.open) return
   if (!editor.hidden) {
     if (back || open) closeEditor()
-    else if (direction) {
-      const targets = [
-        sql,
-        browseTable,
-        runButton,
-        results,
-        closeButton,
-      ].filter(
-        (node) => node.getClientRects().length && !node.matches(':disabled'),
-      )
-      const index = targets.findIndex((node) => node === document.activeElement)
-      targets[(index + direction + targets.length) % targets.length]?.focus()
-    } else if (
+    else if (dx || dy) moveEditorFocus(editor, dx, dy)
+    else if (
       confirm &&
       editor.contains(document.activeElement) &&
       document.activeElement instanceof HTMLButtonElement
@@ -152,10 +154,9 @@ function updateOverlays() {
   const terminal =
     current?.id === 'find-server' &&
     engine.nearest('open-db-editor', serverAnchor)
-  const prop = engine.nearest(
-    'inspect',
-    current?.action ? current.anchor : undefined,
-  )
+  const prop =
+    (current?.action && engine.nearest('inspect', current.anchor)) ||
+    engine.nearest('inspect')
   const candidate = terminal || lift || prop
   const keyForAction = terminal ? 'server' : lift ? 'lift' : 'inspect'
   action = candidate ? { ...candidate, key: keyForAction } : undefined
@@ -207,6 +208,25 @@ function showEditor(prefill = false) {
   if (prefill) sql.value = beat()?.sql ?? ''
   else if (!sql.value && beat()?.id !== 'operate-lift')
     sql.value = beat()?.sql ?? ''
+  const table = objectTable(action?.source)
+  predictions.setContext(
+    table && action
+      ? {
+          table: table.name,
+          columns: table.columns.split(' '),
+          key: table.key,
+          values: {
+            ...Object.fromEntries(
+              Object.entries(table.choices).map(([column, choices]) => [
+                column,
+                choices.split(' '),
+              ]),
+            ),
+            [table.key]: [sqlLiteral(action.id)],
+          },
+        }
+      : undefined,
+  )
   editor.hidden = false
   floorTitle.textContent = floorCatalog[floorId].title
   parameter.hidden = beat()?.id !== 'find-own-desktop'
@@ -274,6 +294,7 @@ storyAction.onclick = () =>
 
 function inspectQuery(query: string) {
   sql.value = query
+  predictions.refresh()
   void perform(async () => {
     queryStatus.textContent = 'Reading…'
     results.replaceChildren()
@@ -293,17 +314,16 @@ worldAction.onclick = () => {
   if (!selected || busy) return
   if (selected.key === 'lift') showEditor(true)
   if (selected.key === 'inspect') {
-    const table = Object.hasOwn(objectTables, selected.source)
-      ? objectTables[selected.source]
-      : undefined
+    const table = objectTable(selected.source)
     if (!table) return
-    const [name, key] = table
+    const { name, key } = table
     showEditor()
     objectSource.textContent = `${selected.label || selected.id} · ${name}`
     inspector.hidden = false
     parameter.hidden = true
-    const id = selected.id.replaceAll("'", "''")
-    inspectQuery(`SELECT * FROM ${name} WHERE ${key} = '${id}';`)
+    inspectQuery(
+      `SELECT * FROM ${name} WHERE ${key} = ${sqlLiteral(selected.id)};`,
+    )
     browseTable.onclick = () => inspectQuery(`SELECT * FROM ${name};`)
   }
   if (selected.key === 'server')
@@ -348,6 +368,7 @@ editor.onsubmit = (event) => {
         await complete(current.id)
         const next = beat()
         sql.value = next?.id === 'operate-lift' ? '' : (next?.sql ?? '')
+        predictions.refresh()
         parameter.hidden = next?.id !== 'find-own-desktop'
         if (next?.id === 'operate-lift') closeEditor()
       }

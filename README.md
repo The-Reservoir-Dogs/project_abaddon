@@ -26,7 +26,7 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`). Start at the Intake Desk. Use arrow keys or WASD to walk, `Enter` or `F` for the nearby action, and `E` to open the editor. **Inspect** shows the object's live row; **Browse table** shows its neighbors and leaves the query editable. Use **Reset Ground Floor** from either floor to restart Episode 1 without deleting Second Floor edits.
 
-A standard-mapped gamepad also works: left stick or D-pad to walk, south face button (A / Cross) for nearby actions, west (X / Square) for story dialogue, and north (Y / Triangle) to open the SQL editor. In the editor, D-pad changes focus, south activates the focused button, and east (B / Circle) closes. SQL text still needs a keyboard.
+A standard-mapped gamepad also works: left stick or D-pad to walk, south face button (A / Cross) for nearby actions, west (X / Square) for story dialogue, and north (Y / Triangle) to open the SQL editor. In the editor, flick the right stick toward a control (or use the D-pad), press south to activate it, and press east (B / Circle) to close. The prediction strip suggests the next SQL token or completes a partially typed word. Select a suggestion with the controller, click it, or drag it into the textarea to insert it at the caret. Near an inspectable object, predictions use its table, columns, row ID, and allowed choices. You can still type or edit SQL directly.
 
 ### Tests and production build
 

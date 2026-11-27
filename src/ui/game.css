@@ -252,7 +252,7 @@ label[for='sql'] {
 #sql {
   box-sizing: border-box;
   width: 100%;
-  height: clamp(7rem, 28dvh, 19rem);
+  height: clamp(5rem, 15dvh, 12rem);
   padding: 0.55rem;
   border: 2px solid var(--edge);
   border-radius: 0;
@@ -260,6 +260,23 @@ label[for='sql'] {
   color: inherit;
   font: 1rem/1.45 var(--mono);
   resize: vertical;
+}
+
+#sql-tokens {
+  min-width: 0;
+}
+
+.sql-predictions {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  padding: 0.25rem;
+}
+
+.sql-predictions button {
+  flex: none;
+  white-space: nowrap;
+  padding: 0.25rem 0.55rem;
 }
 
 #results:not(:empty) {

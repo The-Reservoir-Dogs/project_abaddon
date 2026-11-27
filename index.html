@@ -60,8 +60,17 @@
           maxlength="8000"
           spellcheck="false"
         ></textarea>
+        <section id="sql-tokens" aria-label="SQL predictions">
+          <div
+            class="sql-predictions"
+            title="Click or drag a suggestion. Controller: right stick to move, A / Cross to select."
+          ></div>
+        </section>
         <div class="editor-toolbar">
-          <button id="run-query" type="submit">Run SQL</button>
+          <div class="editor-toolbar">
+            <button id="run-query" type="submit">Run SQL</button>
+            <button id="clear-sql" type="button">Clear SQL</button>
+          </div>
           <span id="parameter" hidden></span>
           <span id="query-status" role="status"></span>
         </div>
