@@ -1,0 +1,9 @@
+node_modules/
+dist/
+playwright-report/
+test-results/
+.firebase/
+firebase-debug*.log
+.env
+.env.*
+gha-creds-*.json

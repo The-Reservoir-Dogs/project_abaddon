@@ -1,0 +1,49 @@
+---
+name: abaddon-engine
+description: Apply Project Abaddon engine rules when planning, implementing, or reviewing Kaplay gameplay, floor databases, SQL editing, world objects, Zolom dialogue, or mission content.
+---
+
+# Project Abaddon engine
+
+Read [engine plan](../../../docs/ABADDON_ENGINE_PLAN.md) and [Floor 1 scaffold LLD](../../../docs/ABADDON_FLOOR_1_LLD.md) before implementing. Use [campaign HLD](../../../docs/ABADDON_HLD.md) for story and learning goals and [Floor 1 script](../../../docs/ABADDON_FLOOR_1.md) for content. For engine behavior, the plan supersedes older single-database, proximity-gated editor, and floor-wide write-gating notes. Use **Zolom** in new copy.
+
+## Reuse boundaries
+
+- Reuse the worker runner and protocol from `../sql_engine`; adapt its in-memory execution, result limits, and destructive timeout reset before allowing player writes. See the engine plan for integration requirements.
+- Use `../game_poc/public/assets` for art only. Do not reference or port POC game code, tests, or seeds. Keep mutable objects out of baked backgrounds; confirm rights before importing third-party art.
+
+## World and SQL
+
+- Build the 2D game in Kaplay. Use a separate game database per floor, not one campaign database partitioned by schema. Bind player queries to the floor occupied when Run is pressed; never let SQL select another game's or floor's database.
+- Make floor records authoritative for every canvas object's gameplay state. Each field has one owner; use a stable `world.scene_objects` projection for generic objects and typed floor tables. Seed the scene from records, never from a parallel hardcoded map. Assets, rendering rules, and transient animation frames can live in code.
+- Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change; updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys and render only committed data. No reload needed.
+- Use one common SQL runner. Treat player SQL and row values as untrusted. Keep floor databases isolated from each other and from saves, mission progress, host capabilities, and external data. Restrict player execution to supported reads and DML on allowed gameplay data, bound execution and output, and use schema constraints for valid world records. Bind parameters for app-generated queries.
+- Keep tutorial progression separate from world editing. Grade mission queries by results or verified state, not exact SQL text. Experimental edits must not auto-complete missions. Provide a clearly confirmed floor reset and a recovery path if players delete required objects.
+
+## Canvas and controls
+
+- World canvas is primary. Show SQL editor as a bottom overlay; `E` opens it from anywhere in gameplay, independent of distance to a terminal. Do not intercept typing in focused controls. Restore gameplay focus on close. Keep a keyboard-accessible open button.
+- Anchor Zolom dialogue to the active in-world CTA. First scene anchors to the player desktop; later scenes use the active terminal, lift, or other CTA. Track camera and resize; keep the bubble readable and pointing at its source. Dismiss it when its source disappears or the floor changes. Never pin dialogue to the top right.
+
+## Folder structure and maintenance rules
+
+| Location | Owns |
+| --- | --- |
+| `docs/` | Engine plan, design documents, and floor scripts |
+| `src/main.ts`, `src/game/` | App wiring; floor lifecycle, routing and private progress |
+| `src/engine/` | Scene contract, reconciliation, Kaplay handles, kind registry, and input routing |
+| `src/db/` | Worker, typed protocol, SQL policy, storage and shared migrations |
+| `src/floors/` | Catalog and per-floor manifest, migrations, seed, dialogue, and mission |
+| `src/ui/` | SQL editor and DOM dialogue overlays |
+| `public/assets/`, `tests/` | Cleared art; unit, real DB integration, and browser tests |
+
+- Change behavior where it is owned. Keep SQL out of Kaplay code, Kaplay calls out of DB/UI modules, and floor-specific branches out of shared engine code. Floor missions consume events/snapshots and return effects instead of calling renderer or DB directly.
+- Add floors using the catalog, manifests, assets, and seed records. Reuse registered kinds; introduce a new kind only when data cannot express the behavior. Don't add a generic ECS, event bus, script language, or plugin loader for the scaffold.
+- Keep strict TypeScript and use runtime validation at DB/worker boundaries. Reconcile by stable identity; each handle owns and cleans up its visuals, collision, and CTA. Guard late replies by floor and generation.
+- Use versioned migrations for existing saves and seeds for new saves. Never silently reseed on load or timeout. Verify a second floor works through the same engine before expanding campaign content.
+## Lean red–green TDD
+
+- For new behavior or a bug fix, add the smallest test that demonstrates it. Run it and confirm it fails for the intended reason (**red**), implement the minimum fix and rerun (**green**), then refactor with tests passing.
+- Put pure rules in `tests/unit/`, real database/worker and persistence contracts in `tests/integration/`, and only critical player flows in `tests/e2e/`. Name files after the feature or contract they protect. Test at the lowest layer that proves the behavior; don't repeat lower-layer assertions in browser tests.
+- Test observable behavior, failure paths that matter, and known regressions. Skip tests for wiring, constants, styling details, and framework behavior. Keep fixtures small and next to their tests unless genuinely shared.
+- When removing a feature or code path, delete tests, assertions, fixtures, and helpers that only supported it in the same change. Keep tests for surviving contracts; don't rewrite obsolete tests just to preserve test count.
