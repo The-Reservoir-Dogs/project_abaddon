@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-const baseURL = 'http://127.0.0.1:4173'
+const baseURL = `http://127.0.0.1:4173${process.env.PAGES_BASE ?? '/'}`
 
 export default defineConfig({
   timeout: 30_000,
