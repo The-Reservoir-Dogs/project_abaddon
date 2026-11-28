@@ -4,7 +4,7 @@ Project Abaddon is a story-driven 2D exploration game where SQL changes the worl
 
 The planned loop: **explore → find a clue → query the floor database → see the room change**. Lessons progress from `SELECT` and `WHERE` to joins and `INSERT`, `UPDATE`, and `DELETE`. The editor opens with `E` anywhere on a floor; Zolom's dialogue appears by the object you're interacting with. `E`, dialogue, and the campaign are planned, not playable yet.
 
-**Current status:** The [live build](https://project-abaddon-9f8c8.web.app) boots a blank canvas and loads a scene snapshot. No campaign floors, player SQL editor, or mission checkpoints are implemented yet.
+**Current status:** The [live build](https://abrahamjeron.github.io/project_abaddon/) boots a blank canvas and loads a scene snapshot. No campaign floors, player SQL editor, or mission checkpoints are implemented yet.
 
 ## How the engine works
 
@@ -14,7 +14,7 @@ The planned loop: **explore → find a clue → query the floor database → see
 
 ## Local setup
 
-Install **Node.js 24+**, npm, and Git. No Firebase credentials, `.env` file, or PostgreSQL server are needed to run locally.
+Install **Node.js 24+**, npm, and Git. No credentials, `.env` file, or PostgreSQL server are needed to run locally.
 
 ```sh
 git clone https://github.com/abrahamjeron/project_abaddon.git
@@ -45,15 +45,10 @@ On Linux, use `npx playwright install --with-deps chromium` if system libraries 
 | `tests/` | Unit, integration, and browser tests |
 | `docs/` | [Campaign overview](docs/ABADDON_HLD.md), [engine plan](docs/ABADDON_ENGINE_PLAN.md), [Floor 1 script](docs/ABADDON_FLOOR_1.md), and [Floor 1 technical design](docs/ABADDON_FLOOR_1_LLD.md) |
 
-## Firebase Hosting
+## GitHub Pages
 
-Pull requests into `main` run tests and build checks. Merging a PR into `main` rebuilds and verifies the merged commit, then deploys its `dist/` artifact to Hosting. Direct pushes and unmerged PR closures do not deploy. SPA routes fall back to `index.html`. GitHub Actions authenticates with Google Workload Identity Federation using the repository variables `FIREBASE_WIF_PROVIDER` and `FIREBASE_DEPLOY_SERVICE_ACCOUNT`. No service-account key is required.
+In the repository, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. No deployment secrets are needed.
 
-For manual deployment, authenticate Firebase CLI (or use Google Application Default Credentials), then run:
+Pull requests into `main` run tests and build checks without deploying. Pushes to `main` (including PR merges) publish `dist/` to GitHub Pages only after checks pass. The workflow builds and tests under `/project_abaddon/`; local development still defaults to `/`.
 
-```sh
-npm run build
-firebase deploy --only hosting --project project-abaddon-9f8c8
-```
-
-Hosting does not need environment secrets. For future local Google SDK work, use `gcloud auth application-default login` and set `GOOGLE_CLOUD_PROJECT=project-abaddon-9f8c8` in your local shell. Never put credentials in Vite environment variables or commit them.
+Saves are tied to the browser origin. Saves from the previous hosting domain do not carry over to GitHub Pages.
