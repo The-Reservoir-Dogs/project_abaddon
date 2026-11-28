@@ -4,7 +4,7 @@ Project Abaddon is a story-driven 2D exploration game where SQL changes the worl
 
 The planned loop: **explore → find a clue → query the floor database → see the room change**. Lessons progress from `SELECT` and `WHERE` to joins and `INSERT`, `UPDATE`, and `DELETE`. The editor opens with `E` anywhere on a floor; Zolom's dialogue appears by the object you're interacting with. `E`, dialogue, and the campaign are planned, not playable yet.
 
-**Current status:** The [live build](https://abrahamjeron.github.io/project_abaddon/) boots a blank canvas and loads a scene snapshot. No campaign floors, player SQL editor, or mission checkpoints are implemented yet.
+**Current status:** The [live build](https://the-reservoir-dogs.github.io/project_abaddon/) boots a blank canvas and loads a scene snapshot. No campaign floors, player SQL editor, or mission checkpoints are implemented yet.
 
 ## How the engine works
 
@@ -17,7 +17,7 @@ The planned loop: **explore → find a clue → query the floor database → see
 Install **Node.js 24+**, npm, and Git. No credentials, `.env` file, or PostgreSQL server are needed to run locally.
 
 ```sh
-git clone https://github.com/abrahamjeron/project_abaddon.git
+git clone https://github.com/The-Reservoir-Dogs/project_abaddon.git
 cd project_abaddon
 npm ci
 npm run dev
