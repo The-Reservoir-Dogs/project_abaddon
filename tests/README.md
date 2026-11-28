@@ -1,10 +1,10 @@
 # Tests
 
-| Directory | Use for | Command |
-| --- | --- | --- |
-| `unit/` | Pure engine and mission rules | `npm run test:unit` |
+| Directory      | Use for                                             | Command                    |
+| -------------- | --------------------------------------------------- | -------------------------- |
+| `unit/`        | Pure engine and mission rules                       | `npm run test:unit`        |
 | `integration/` | Real database, migration, and persistence contracts | `npm run test:integration` |
-| `e2e/` | Critical browser flows, including worker startup | `npm run test:e2e` |
+| `e2e/`         | Critical browser flows, including worker startup    | `npm run test:e2e`         |
 
 Run everything with `npm test`. Install the browser once with `npx playwright install chromium`. If using installed Chrome instead, set `PLAYWRIGHT_CHANNEL=chrome`. To smoke-test the production bundle, run `npm run build` then `PREVIEW=1 npm run test:e2e`; integration tests use the dev server to import the storage modules directly.
 

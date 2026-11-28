@@ -2,14 +2,12 @@
 
 Project Abaddon is a story-driven third-person 3D exploration game where SQL changes the world. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
 
-The planned loop: **explore → find a clue → query the floor database → see the room change**. Lessons progress from `SELECT` and `WHERE` to joins and `INSERT`, `UPDATE`, and `DELETE`. The editor opens with `E` anywhere on a floor; Zolom's dialogue appears by the object you're interacting with. `E`, dialogue, and the campaign are planned, not playable yet.
-
-**Current status:** The Three.js scaffold boots an empty 3D scene and loads a scene snapshot. Ground Floor art, movement, the player SQL editor, and mission checkpoints are outside this foundation slice. [Published build](https://the-reservoir-dogs.github.io/project_abaddon/).
+The loop: **explore → find a clue → query the floor database → see the room change**. Ground Floor is playable, with SQL lessons, wandering staff, and a working lift to the Second Floor arrival room. Later floors are planned. [Published build](https://the-reservoir-dogs.github.io/project_abaddon/).
 
 ## How the engine works
 
 - **Three.js + TypeScript** render the scene using `WebGLRenderer`. Each floor supplies records through the shared `world.scene_objects` view, so floors can reuse the same renderer.
-- **PGlite** runs PostgreSQL in a browser worker. The current worker accepts snapshot requests only; it does not execute player-entered SQL.
+- **PGlite** runs PostgreSQL in a browser worker. The SQL editor reads and edits the current floor's gameplay tables; committed changes update the 3D scene.
 - **IndexedDB** stores world data separately per save slot and floor. Data survives closing the tab on the same browser profile and site. Local and hosted builds have separate saves; there is no cloud sync.
 
 ## Local setup
@@ -23,7 +21,10 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints (usually `http://localhost:5173`). The scaffold is working when it shows **“Engine ready. No campaign floor loaded.”**
+Open the URL Vite prints (usually `http://localhost:5173`).
+
+- **Keyboard and mouse:** WASD to move. Click the scene to look around with the mouse; Esc releases it. Left/right arrows also turn the camera. E opens SQL anywhere; F or Enter uses the nearby interaction.
+- **Standard-mapped gamepad:** Left stick or D-pad moves. Right stick turns the camera. South inspects or confirms, west advances dialogue, north toggles SQL, and east closes it. In SQL, right stick or D-pad navigates controls.
 
 ### Tests and production build
 
