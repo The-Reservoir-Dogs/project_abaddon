@@ -1,6 +1,6 @@
 # Abaddon — Floor 1 scaffold LLD
 
-Implement one reusable Kaplay engine, not a Kaplay scene per floor. A floor is a database plus a manifest and seed data. Opening it renders its records. Editing those records updates the live canvas. Floor 1 proves this with Zolom's desktop, a terminal, signs, lifts, and a movable player. A minimal Archives fixture proves the same engine can load another floor without changing renderer, editor, or SQL runner code.
+Implement one reusable Three.js engine, not a custom renderer per floor. A floor is a database plus a manifest and seed data. Opening it renders its records. Editing those records updates the live canvas. Floor 1 proves this with Zolom's desktop, a terminal, signs, lifts, and a movable player. A minimal Archives fixture proves the same engine can load another floor without changing renderer, editor, or SQL runner code.
 
 Design authority: [engine plan](ABADDON_ENGINE_PLAN.md) for project-wide decisions; [Floor 1 script](ABADDON_FLOOR_1.md) for story beats and example queries. This LLD specifies implementation, not files already present.
 
@@ -16,7 +16,7 @@ project_abaddon/
 │   └── ABADDON_FLOOR_1_LLD.md
 ├── package.json / package-lock.json
 ├── index.html / vite.config.ts / tsconfig.json / playwright.config.ts
-├── public/assets/                 # registered original/cleared sprites, no baked props
+├── public/assets/                 # registered original/cleared GLBs, no baked editable props
 ├── src/
 │   ├── main.ts                    # wires layers and starts game
 │   ├── game/
@@ -25,7 +25,7 @@ project_abaddon/
 │   ├── engine/
 │   │   ├── world.ts                # snapshot types and runtime decoder
 │   │   ├── reconcile.ts            # compare snapshots, emit add/update/remove
-│   │   ├── canvas.ts               # Kaplay setup, object handles, camera/anchor coords
+│   │   ├── canvas.ts               # Three.js setup, object handles, camera/anchor coords
 │   │   ├── object-kinds.ts         # renderer + behavior registration by kind
 │   │   └── input.ts                # movement and gameplay/editor input routing
 │   ├── db/
@@ -55,9 +55,9 @@ project_abaddon/
     └── e2e/                        # Playwright keyboard/canvas/story flows
 ```
 
-Use TypeScript strict mode and Vite. Start with a native textarea and positional result grid; Monaco is an editor implementation detail, not an engine dependency. Reuse the worker/protocol from `../sql_engine` as described in the engine plan, not its App or sample seed. No game POC code. Use original player art and separate sprites or simple shapes for objects.
+Use TypeScript strict mode and Vite. Start with a native textarea and positional result grid; Monaco is an editor implementation detail, not an engine dependency. Reuse the worker/protocol from `../sql_engine` as described in the engine plan, not its App or sample seed. No game POC code. Use the cleared Hoodie player GLB and separate Blockbench GLBs or primitives for objects.
 
-**Dependency rules:** `game/` coordinates `db/`, `engine/`, `ui/` and floor definitions. `db/` and `ui/` use typed contracts, not Kaplay internals. `engine/` does not import `floors/`, DOM UI, or database code. Floor missions consume snapshots and events, return effects, and do not directly mutate canvas or run DB calls. SQL migrations are trusted app assets; they are not player queries.
+**Dependency rules:** `game/` coordinates `db/`, `engine/`, `ui/` and floor definitions. `db/` and `ui/` use typed contracts, not Three.js internals. `engine/` does not import `floors/`, DOM UI, or database code. Floor missions consume snapshots and events, return effects, and do not directly mutate canvas or run DB calls. SQL migrations are trusted app assets; they are not player queries.
 
 ## 2. Data model and scene contract
 
@@ -125,7 +125,7 @@ Run each statement separately. The scene gains, changes, and loses the same obje
 ### Boot, enter, and reconcile
 
 1. `main.ts` wires the session, DB client, canvas, and overlays. Session opens Floor 1; controls show loading until the worker returns a valid snapshot.
-2. `reconcile.ts` compares snapshots by `(source, id)`. Emit removals, updates, then additions. `canvas.ts` owns one handle per object, including sprite, collider, interaction target, and cleanup. Update changed fields only. If kind changes, destroy and recreate the handle under that key. Render by layer with a stable key tie-breaker.
+2. `reconcile.ts` compares snapshots by `(source, id)`. Emit removals, updates, then additions. `canvas.ts` owns one handle per object, including its Three.js object, collider, interaction target, and cleanup. Update changed fields only. If kind changes, destroy and recreate the handle under that key. Map row `x/y` to world `X/Z`, with `width/height` as the footprint; model elevation and depth testing are renderer concerns, not new saved fields.
 3. For the scaffold, read a full bounded snapshot after each successful write, not each animation frame. A successful read alone never rebuilds the scene. Snapshot changes update visuals, collisions, labels and CTA anchors together. Deleting the active anchor closes its bubble; deleting a collider removes its blocker in the same reconciliation.
 4. Player row owns authored position/appearance. Walking uses transient runtime position, not per-frame DB writes. Unchanged player coordinates in a fresh snapshot do not reset movement. For writes, compare previous and committed player row coordinates; if coordinates differ, snap to the committed coordinates and clear velocity. For scaffold re-entry/reload use the stored position as spawn, not the last walk position. If player row is deleted, disable movement, keep camera/editor/reset usable, and resume when a valid player is inserted.
 
@@ -138,7 +138,7 @@ Run each statement separately. The scene gains, changes, and loses the same obje
 
 ## 4. Input and Floor 1 mission
 
-- **Input:** `E` opens bottom editor anywhere in gameplay; terminal CTA may open/prefill but never grants access. Don't catch `E` in editable controls or while repeating. Editor captures typing, pauses movement input, supports Run and Ctrl/Cmd+Enter, and returns focus on close. Add visible open/close controls, floor label, status and readable results/errors. Don't inject SQL output or row labels as HTML.
+- **Input:** The playable slice adds a third-person follow camera, mouse look, and camera-relative movement with keyboard and gamepad controls. Release mouse capture when opening DOM controls. `E` opens bottom editor anywhere in gameplay; terminal CTA may open/prefill but never grants access. Don't catch `E` in editable controls or while repeating. Editor captures typing, pauses movement input, supports Run and Ctrl/Cmd+Enter, and returns focus on close. Add visible open/close controls, floor label, status and readable results/errors. Don't inject SQL output or row labels as HTML.
 - **Dialogue:** Render a DOM bubble from a named CTA and live object key. `canvas.ts` provides world-to-overlay anchor coordinates, taking camera, viewport scaling and canvas offsets into account. Reposition on object/camera/viewport changes, clamp or flip near edges without losing pointer, and dismiss if source goes away or offscreen. First CTA is the intake desktop; later anchors are terminal and maintenance lift. Dialogue actions are registered commands, never executable code from rows or text.
 - **Mission:** `mission.ts` advances on typed events: opening CTA → help accepted → desk found → correct lift identified → boarded → lift update verified → Floor 2. Keep the confirmation steps outside editable rows. Result checks compare required values to trusted current floor facts, not text or hardcoded labels; descriptive metadata reads need not be progression gates. Use bound player name for guided desk lookup. Only assess lift departure after a committed state change from `1` to `2` on the boarded maintenance lift in the ready state; pre-existing edits do not qualify. Invalidate boarding if the lift is removed or no longer present and offer recovery/reset if required state was changed. Other lifts stay independent. Adapt the old proximity/write-gating story lines during implementation; general DML stays available throughout.
 

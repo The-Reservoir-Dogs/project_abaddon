@@ -9,10 +9,10 @@ if (!canvas || !status) throw new Error('Missing game shell')
 try {
   const engine = createCanvas(canvas)
   if (import.meta.hot) import.meta.hot.dispose(engine.destroy)
-  const [, objects] = await Promise.all([engine.ready, loadFloorSnapshot('default', 'engine-preview')])
+  const objects = await loadFloorSnapshot('default', 'engine-preview')
   engine.apply(objects)
   status.textContent = 'Engine ready. No campaign floor loaded.'
 } catch (error) {
   console.error(error)
-  status.textContent = 'Engine could not start. Check browser storage and reload.'
+  status.textContent = error instanceof Error ? `Engine could not start. ${error.message}` : 'Engine could not start. Reload to retry.'
 }

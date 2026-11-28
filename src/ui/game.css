@@ -13,7 +13,7 @@ main {
 
 canvas {
   display: block;
-  max-width: 100%;
-  height: auto !important;
+  width: 100%;
+  aspect-ratio: 16 / 9;
   border-radius: 0.5rem;
 }
