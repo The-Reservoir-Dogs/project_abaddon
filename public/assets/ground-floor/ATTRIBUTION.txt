@@ -1,0 +1,5 @@
+hoodie.glb: Hoodie Character by Quaternius, CC0 1.0.
+https://poly.pizza/m/gKLBoRsyKe
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Air Handler, Coolant Pump, and Scanner Gantry: original Abaddon assets authored in Blockbench. Editable sources are included beside the GLB exports.
