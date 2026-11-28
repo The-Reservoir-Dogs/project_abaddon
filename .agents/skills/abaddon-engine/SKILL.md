@@ -1,15 +1,15 @@
 ---
 name: abaddon-engine
-description: Apply Project Abaddon engine rules when planning, implementing, or reviewing Kaplay gameplay, floor databases, SQL editing, world objects, Zolom dialogue, or mission content.
+description: Apply Project Abaddon's architecture, maintainability, and shipping rules when planning, implementing, reviewing, or shipping code in this repo, including Kaplay gameplay, floor databases, SQL editing, and mission content.
 ---
 
 # Project Abaddon engine
 
-Read the [engine plan](../../../docs/ABADDON_ENGINE_PLAN.md) and [Ground Floor LLD](../../../docs/ABADDON_FLOOR_1_LLD.md) before implementing. The [supplied Episode 1 script](../../../docs/ABADDON_FLOOR_1.md) controls dialogue and beat order; the LLD maps those beats to object records, SQL, and saved checkpoints. Use the [campaign HLD](../../../docs/ABADDON_HLD.md) for broader goals. Use **Zolom** in new copy.
+For non-trivial coding work, pair this skill with [Karpathy Guidelines](../karpathy-guidelines/SKILL.md). Use **Zolom** in new copy.
 
 ## Reuse boundaries
 
-- Reuse the worker runner and protocol from `../sql_engine`; adapt its in-memory execution, result limits, and destructive timeout reset before allowing player writes. See the engine plan for integration requirements.
+- Reuse the worker runner and protocol from `../sql_engine`; adapt its in-memory execution, result limits, and destructive timeout reset before allowing player writes.
 - Use `../game_poc/public/assets` for art only. Do not reference or port POC game code, tests, or seeds. Keep mutable objects out of baked backgrounds; confirm rights before importing third-party art.
 
 ## World and SQL
@@ -27,24 +27,32 @@ Read the [engine plan](../../../docs/ABADDON_ENGINE_PLAN.md) and [Ground Floor L
 
 ## Folder structure and maintenance rules
 
-| Location | Owns |
-| --- | --- |
-| `docs/` | Engine plan, design documents, and floor scripts |
-| `src/main.ts`, `src/game/` | App wiring; floor lifecycle, routing and private progress |
-| `src/engine/` | Scene contract, reconciliation, Kaplay handles, kind registry, and input routing |
-| `src/db/` | Worker, typed protocol, SQL policy, storage and shared migrations |
-| `src/floors/` | Catalog and per-floor manifest, migrations, seed, dialogue, and mission |
-| `src/ui/` | SQL editor and DOM dialogue overlays |
-| `public/assets/`, `tests/` | Cleared art; unit, real DB integration, and browser tests |
+| Location                   | Owns                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------- |
+| `src/main.ts`, `src/game/` | App wiring; floor lifecycle, routing and private progress                        |
+| `src/engine/`              | Scene contract, reconciliation, Kaplay handles, kind registry, and input routing |
+| `src/db/`                  | Worker, typed protocol, SQL policy, storage and shared migrations                |
+| `src/floors/`              | Catalog and per-floor manifest, migrations, seed, dialogue, and mission          |
+| `src/ui/`                  | SQL editor and DOM dialogue overlays                                             |
+| `public/assets/`, `tests/` | Cleared art; unit, real DB integration, and browser tests                        |
 
-- Change behavior where it is owned. Keep SQL out of Kaplay code, Kaplay calls out of DB/UI modules, and floor-specific branches out of shared engine code. Floor missions consume events/snapshots and return effects instead of calling renderer or DB directly.
+- Trace callers, tests, and data contracts before editing; fix the root cause in the owning module. Keep SQL out of Kaplay code, Kaplay calls out of DB/UI modules, and floor-specific branches out of shared engine code. Floor missions consume events/snapshots and return effects instead of calling renderer or DB directly.
+- Give each rule and piece of state one source of truth. Reuse existing modules and extension points before adding a file, wrapper, config flag, or dependency. Keep feature-only code local; share logic only when callers must follow the same rule. Do not make unrelated changes to shrink a file or prepare for hypothetical features.
+- Keep worker messages, scene projections, object IDs, and saved data contracts stable. A floor-specific change should stay in floor content and its tests unless it needs a real shared capability. If a change must cross boundaries, name the affected consumers and verify each changed contract instead of copying logic across layers.
+- Do not add code comments, including TODOs, explanatory notes, or commented-out code. Use clear names, types, and tests to express intent. Do not create Markdown files unless the developer explicitly asks for them. Report assumptions, caveats, and follow-ups in the reply.
 - Add floors using the catalog, manifests, assets, and seed records. Reuse registered kinds; introduce a new kind only when data cannot express the behavior. Don't add a generic ECS, event bus, script language, or plugin loader for the scaffold.
 - Format code with Prettier (`npm run format`); verify with `npm run format:check`. Prefer descriptive names, early returns, and small focused functions over dense one-liners.
 - Keep strict TypeScript and use runtime validation at DB/worker boundaries. Reconcile by stable identity; each handle owns and cleans up its visuals, collision, and CTA. Guard late replies by floor and generation.
 - Use versioned migrations for existing saves and seeds for new saves. Never silently reseed on load or timeout. Verify a second floor works through the same engine before expanding campaign content.
+
 ## Lean red–green TDD
 
 - For new behavior or a bug fix, add the smallest test that demonstrates it. Run it and confirm it fails for the intended reason (**red**), implement the minimum fix and rerun (**green**), then refactor with tests passing.
 - Put pure rules in `tests/unit/`, real database/worker and persistence contracts in `tests/integration/`, and only critical player flows in `tests/e2e/`. Name files after the feature or contract they protect. Test at the lowest layer that proves the behavior; don't repeat lower-layer assertions in browser tests.
 - Test observable behavior, failure paths that matter, and known regressions. Skip tests for wiring, constants, styling details, and framework behavior. Keep fixtures small and next to their tests unless genuinely shared.
 - When removing a feature or code path, delete tests, assertions, fixtures, and helpers that only supported it in the same change. Keep tests for surviving contracts; don't rewrite obsolete tests just to preserve test count.
+
+## Before shipping
+
+- Inspect the full task diff. Keep unrelated changes out; preserve existing work. Run `npm run typecheck`, `npm run format:check`, and tests for the affected layer. Before shipping runtime changes, run `npm test` and `npm run build`. For hosting changes, also verify the built site at the configured base path using the hosting workflow's preview checks.
+- Verify upgrades from existing saves for schema or persistence changes. Don't bypass validation, weaken tests, or reset data to make checks pass. Report exact checks run and anything blocked or skipped. Commit, push, merge, or deploy only when authorized.
