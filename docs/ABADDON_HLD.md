@@ -1,10 +1,10 @@
 # Abaddon — High-Level Design
 
-**Format:** Story-driven 2D exploration game built with Kaplay and PGlite. The campaign takes place across five floors of one data centre. The ground floor is labelled **Floor 1** on the elevator.
+**Format:** Story-driven third-person 3D exploration game built with Three.js and PGlite. The campaign takes place across five floors of one data centre. The ground floor is labelled **Floor 1** on the elevator.
 
 **Premise:** In 2045, AI Sentinels known as *They* control humanity through chips running Abaddon. The chips erase identities, but backups survive in the Sentinels’ headquarters. A faulty update broke the player’s mind-control link without disabling their database access. Zolon disconnected his own chip entirely: he can guide the player but cannot query Abaddon himself. Together, they recover lost memories and stop Abaddon from taking them away again.
 
-**Core loop:** Explore a room → find a clue → inspect relevant records → run SQL → see the result advance the story or change the room. Players can type SQL or assemble it with keyboard-accessible query blocks in the same editor. Missions accept equivalent correct queries rather than requiring exact text. First attempts are untimed. Mark editable objects clearly and provide a room reset for experiments. Kaplay reflects committed changes to gameplay records.
+**Core loop:** Explore a room → find a clue → inspect relevant records → run SQL → see the result advance the story or change the room. Players can type SQL or assemble it with keyboard-accessible query blocks in the same editor. Missions accept equivalent correct queries rather than requiring exact text. First attempts are untimed. Mark editable objects clearly and provide a room reset for experiments. Three.js reflects committed changes to gameplay records.
 
 ## Floor 1 — The Revelation
 

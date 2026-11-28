@@ -6,12 +6,12 @@
 
 ## In-game database
 
-Use the `ground_floor` schema inside the campaign’s PGlite database. Two tables cover this mission:
+Use the `ground_floor` schema inside the Ground Floor’s own PGlite database. Two tables cover this mission:
 
 | Table | One row represents | World connection |
 | --- | --- | --- |
 | `ground_floor.desktops` | A workstation and its assigned operator | The player’s desk displays the same label as its database record. |
-| `ground_floor.elevators` | An elevator and its current floor | After the guided update commits, Kaplay plays the lift animation and transitions the player to Floor 2. |
+| `ground_floor.elevators` | An elevator and its current floor | After the guided update commits, Three.js plays the lift animation and transitions the player to Floor 2. |
 
 Stable IDs identify objects. `operator_name` is unique in this floor’s workstation roster so the opening `WHERE` puzzle returns one desk. Below, `Riley` is an example player name. When setting up a real run, bind the chosen name when inserting the player’s desk and use the same value for the guided lookup. Keep neighboring workstation names distinct from the chosen name. The editor displays `$1` alongside a read-only “Player name” parameter; it binds the value instead of pasting it into SQL. Players do not need to learn parameter syntax in this mission.
 

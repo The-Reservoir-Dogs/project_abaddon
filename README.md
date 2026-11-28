@@ -1,20 +1,20 @@
 # Project Abaddon
 
-Project Abaddon is a story-driven 2D exploration game where SQL changes the world. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
+Project Abaddon is a story-driven third-person 3D exploration game where SQL changes the world. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
 
 The planned loop: **explore → find a clue → query the floor database → see the room change**. Lessons progress from `SELECT` and `WHERE` to joins and `INSERT`, `UPDATE`, and `DELETE`. The editor opens with `E` anywhere on a floor; Zolom's dialogue appears by the object you're interacting with. `E`, dialogue, and the campaign are planned, not playable yet.
 
-**Current status:** The [live build](https://the-reservoir-dogs.github.io/project_abaddon/) boots a blank canvas and loads a scene snapshot. No campaign floors, player SQL editor, or mission checkpoints are implemented yet.
+**Current status:** The Three.js scaffold boots an empty 3D scene and loads a scene snapshot. Ground Floor art, movement, the player SQL editor, and mission checkpoints are outside this foundation slice. [Published build](https://the-reservoir-dogs.github.io/project_abaddon/).
 
 ## How the engine works
 
-- **Kaplay + TypeScript** render the scene. Each floor supplies records through the shared `world.scene_objects` view, so floors can reuse the same renderer.
+- **Three.js + TypeScript** render the scene using `WebGLRenderer`. Each floor supplies records through the shared `world.scene_objects` view, so floors can reuse the same renderer.
 - **PGlite** runs PostgreSQL in a browser worker. The current worker accepts snapshot requests only; it does not execute player-entered SQL.
 - **IndexedDB** stores world data separately per save slot and floor. Data survives closing the tab on the same browser profile and site. Local and hosted builds have separate saves; there is no cloud sync.
 
 ## Local setup
 
-Install **Node.js 24+**, npm, and Git. No credentials, `.env` file, or PostgreSQL server are needed to run locally.
+Install **Node.js 24+**, npm, and Git. Use a browser with WebGL 2 enabled. No credentials, `.env` file, or PostgreSQL server are needed to run locally.
 
 ```sh
 git clone https://github.com/The-Reservoir-Dogs/project_abaddon.git
@@ -39,7 +39,7 @@ On Linux, use `npx playwright install --with-deps chromium` if system libraries 
 
 | Path | What belongs there |
 | --- | --- |
-| `src/engine/` | Kaplay canvas, scene contract, and object reconciliation |
+| `src/engine/` | Three.js canvas, scene contract, and object reconciliation |
 | `src/db/` | PGlite worker, IndexedDB storage, and SQL migrations |
 | `src/ui/` | Browser UI and styles |
 | `tests/` | Unit, integration, and browser tests |
