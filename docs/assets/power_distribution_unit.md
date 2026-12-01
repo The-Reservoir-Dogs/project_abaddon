@@ -2,342 +2,240 @@
 
 ## What it is
 
-A Power Distribution Unit, or PDU, is a power box built for a data centre. It takes one large power supply and splits it into many lines. Every server, camera, door lock and cooling fan gets its power through a PDU.
+A Power Distribution Unit (PDU) splits one large power supply into many lines. Every powered device on a floor gets its power through the floor's PDU.
 
-In a real data centre, power flows down in steps: from the main supply, to a PDU, to a section of the floor, to each machine. Staff can switch each step on or off remotely and see how much power it is using.
+In a real data centre, power flows down in steps: main supply → PDU → section of the floor → each machine. Each step can be switched on or off.
 
-In Abaddon, the PDUs decide what is alive in the building. If the player cuts power to a PDU, every sector it feeds goes dark, and every device inside those sectors stops: cameras go blind, doors unlock, fans stop.
+## Where the data lives
+
+| Database | Tables |
+|---|---|
+| Floor database (one per floor) | `pdus`, `sectors`, `devices`, `power_feed`, view `device_power` |
+| Data-centre database (shared) | Mains and generator. See [generator.md](generator.md). |
+
+A floor database never reads another floor's database.
 
 ## How power flows
 
-Each floor has its own PDU. A floor is split into **sectors**, such as the Server Bay, the Intake Hall or the Cooling Plant. The PDU feeds every sector on its floor, and each sector feeds every device inside it.
+Each floor has one PDU. A floor is split into **sectors**, for example Intake Hall, Server Bay or Cooling Plant. The PDU feeds every sector, and each sector feeds the devices inside it.
 
 ```text
-Floor 1
-└── PDU: Ground Floor Main (pdu-f1)
-    ├── Sector: Intake Hall
-    │   ├── Camera: Lobby East
-    │   ├── Door lock: Main Entrance
-    │   └── Desktop: Intake Desk
-    ├── Sector: Server Bay
-    │   ├── Server: Intake Block
-    │   ├── Server: Core Node 1
-    │   ├── Network switch: Server Room Switch
-    │   ├── Camera: Server Bay North
-    │   └── Alarm: Server Bay Heat
-    └── Sector: Cooling Plant
-        ├── Air handler: Server Air Handler
-        ├── Coolant pump: Coolant Loop A
-        └── Camera: Plant Room
+PDU (pdu-main)
+├── Sector: Intake Hall
+│   ├── Camera: Lobby East
+│   ├── Gate: Main Gate
+│   └── Desktop: Intake Desk
+├── Sector: Server Bay
+│   ├── Server: Intake Block
+│   ├── Server: Core Node 1
+│   └── Camera: Server Bay North
+└── Sector: Cooling Plant
+    ├── Air handler: Server Air Handler
+    └── Coolant pump: Coolant Loop A
 ```
 
 ## The power rule
 
-A device has power only when **every step above it is on**.
+A device has power only when every step above it is on and the floor is fed.
 
-| PDU | Sector | Device switch | Device has power? |
-|---|---|---|---|
-| `on` | `on` | `on` | Yes |
-| `on` | `on` | `off` | No. The device itself is off. |
-| `on` | `off` | `on` | No. Its sector is off. |
-| `off` | `on` | `on` | No. The whole floor is off. |
+| Feed | PDU | Sector | Device | Has power? |
+|---|---|---|---|---|
+| fed | `on` | `on` | `on` | Yes |
+| fed | `on` | `on` | `off` | No |
+| fed | `on` | `off` | `on` | No |
+| fed | `off` | `on` | `on` | No |
+| none | `on` | `on` | `on` | No |
 
-This gives the player three levels of control:
-
-- **Switch off one device.** Only that device stops. Small and precise.
-- **Switch off one sector.** Every device in that sector stops at once. For example, the Server Bay has 5 devices, so 5 things go dark together.
-- **Switch off the floor PDU.** Every sector and every device on the floor stops. The whole floor goes dark.
-
-The device keeps its own `on` setting while its sector is off. When the sector comes back, the device starts again by itself. The player does not need to switch every device back on.
+A device keeps its own `on` setting while its sector is off. When the sector returns, the device starts again by itself.
 
 ## Main attributes
 
 ### 1. Power state (on / off)
 
-Every PDU, every sector and every device has its own on / off switch.
+PDU, sector and device each have their own switch.
 
 | Level | `off` means | What the player sees |
 |---|---|---|
-| PDU | The whole floor loses power. | All lights on the floor go out. Emergency lights turn on. |
-| Sector | Only that sector loses power. | That sector goes dark. The rest of the floor stays lit. |
+| PDU | Whole floor loses power. | All lights out. Emergency lights on. |
+| Sector | Only that sector loses power. | That sector goes dark. |
 | Device | Only that device stops. | That device's light goes out. |
 
-**Why it matters:** One switch can affect one device, five devices or a whole floor. Choosing the right level is the puzzle.
+### 2. Wiring
 
-### 2. Wiring (who feeds what)
-
-Every sector records which PDU feeds it. Every device records which sector it sits in. This is the wiring. It tells the player what will stop when they switch something off.
-
-**Why it matters:** The player must check the wiring before cutting power. Otherwise they may switch off the wrong thing. This is how the game teaches `JOIN`: devices join to sectors, and sectors join to PDUs.
+Every sector belongs to the PDU. Every device records the sector it sits in. Wiring shows what stops when a switch goes off.
 
 ## Extra attributes
 
 ### Load percent
 
-How much of the PDU's capacity is being used, from `0` to `100`.
+How much of the PDU's capacity is in use, `0` to `100`.
 
 - Below 80: safe.
-- 80 to 100: overloaded. The PDU gets warm and shows a warning light.
-- When a PDU is `off`, the load is `0`.
+- 80 to 100: overloaded, warning light.
+- `0` when the PDU is `off`.
 
-**Why it matters:** An overloaded PDU is a clue that something is wrong, and the Sentinels watch for it.
+### Priority and load (sectors)
 
-### Backup sector
+Each sector has a `priority` (`1` critical, `2` important, `3` comfort) and a `load_kw`. The generator uses these to decide which sectors stay on during a mains cut. See [generator.md](generator.md).
 
-Some important sectors have a second power line from another floor's PDU. If their own PDU goes off, the backup keeps them running. Real data centres call this redundant power.
+## Power feed
 
-**Why it matters:** Cutting a floor's PDU may not be enough. A sector with backup power stays lit, and the player has to find the second line.
+`power_feed` is a single read-only row in the floor database. The game writes it from the data-centre database so the floor knows whether it is fed:
 
-## Database design
+| Column | Values |
+|---|---|
+| `source` | `mains`, `generator`, `none` |
+| `shed_level` | `1` – `3`. Sectors with `priority <= shed_level` stay on while on `generator`. |
 
-### Tables
+The player cannot edit `power_feed`. It changes only when mains or the generator changes.
 
-| Table | One row is | Primary key | Points to |
-|---|---|---|---|
-| `world.floors` | One floor of the building | `floor_id` | Nothing |
-| `world.pdus` | The power box of one floor | `pdu_id` | `floors` |
-| `world.sectors` | One named section of a floor | `sector_id` | `floors`, `pdus` (main and backup) |
-| `world.devices` | One machine that needs power | `device_id` | `sectors` |
+## Rules the database protects
 
-```text
-floors (floor_id PK)
- └── pdus (pdu_id PK, floor_id FK)
-      └── sectors (sector_id PK, floor_id FK, pdu_id FK, backup_pdu_id FK)
-           └── devices (device_id PK, sector_id FK)
-```
-
-### Rules the database protects
-
-- Each floor has exactly one PDU.
-- A sector's main PDU must be on the same floor as the sector.
-- A backup PDU must be on a different floor.
+- One PDU per floor.
 - A device must sit in a real sector.
+- A sector cannot be deleted while devices sit in it.
 - A PDU that is `off` has a load of `0`.
-- A sector cannot be deleted while devices still sit in it.
+- `power_feed` has exactly one row.
 
-### SQL
+## Tables
 
 ```sql
-CREATE TABLE world.floors (
-    floor_id integer PRIMARY KEY CHECK (floor_id BETWEEN 1 AND 5),
-    name     text NOT NULL
-);
-
-CREATE TABLE world.pdus (
+CREATE TABLE pdus (
     pdu_id       text PRIMARY KEY,
-    floor_id     integer NOT NULL UNIQUE REFERENCES world.floors (floor_id),
     label        text NOT NULL,
     power_state  text NOT NULL DEFAULT 'on' CHECK (power_state IN ('on', 'off')),
     load_percent integer NOT NULL DEFAULT 40 CHECK (load_percent BETWEEN 0 AND 100),
-    CHECK (power_state = 'on' OR load_percent = 0),
-    UNIQUE (pdu_id, floor_id)
+    one_per_floor boolean NOT NULL DEFAULT true UNIQUE CHECK (one_per_floor),
+    CHECK (power_state = 'on' OR load_percent = 0)
 );
 
-CREATE TABLE world.sectors (
-    sector_id     text PRIMARY KEY,
-    floor_id      integer NOT NULL,
-    pdu_id        text NOT NULL,
-    backup_pdu_id text REFERENCES world.pdus (pdu_id),
-    name          text NOT NULL,
-    power_state   text NOT NULL DEFAULT 'on' CHECK (power_state IN ('on', 'off')),
-    FOREIGN KEY (pdu_id, floor_id) REFERENCES world.pdus (pdu_id, floor_id),
-    CHECK (backup_pdu_id IS NULL OR backup_pdu_id <> pdu_id)
+CREATE TABLE sectors (
+    sector_id   text PRIMARY KEY,
+    pdu_id      text NOT NULL REFERENCES pdus (pdu_id),
+    name        text NOT NULL UNIQUE,
+    power_state text NOT NULL DEFAULT 'on' CHECK (power_state IN ('on', 'off')),
+    priority    integer NOT NULL DEFAULT 2 CHECK (priority BETWEEN 1 AND 3),
+    load_kw     integer NOT NULL DEFAULT 10 CHECK (load_kw >= 0)
 );
 
-CREATE TABLE world.devices (
+CREATE TABLE devices (
     device_id   text PRIMARY KEY,
     label       text NOT NULL,
     device_type text NOT NULL CHECK (device_type IN (
-        'server', 'camera', 'alarm', 'switch', 'desktop',
-        'air-handler', 'coolant-pump', 'door-lock'
+        'server', 'camera', 'desktop', 'gate', 'air-handler', 'coolant-pump'
     )),
-    sector_id   text NOT NULL REFERENCES world.sectors (sector_id) ON DELETE RESTRICT,
+    sector_id   text NOT NULL REFERENCES sectors (sector_id) ON DELETE RESTRICT,
     power_state text NOT NULL DEFAULT 'on' CHECK (power_state IN ('on', 'off'))
+);
+
+CREATE TABLE power_feed (
+    only_row   boolean PRIMARY KEY DEFAULT true CHECK (only_row),
+    source     text NOT NULL DEFAULT 'mains' CHECK (source IN ('mains', 'generator', 'none')),
+    shed_level integer NOT NULL DEFAULT 3 CHECK (shed_level BETWEEN 1 AND 3)
 );
 ```
 
-The "backup PDU must be on a different floor" rule needs a trigger or a check in the app, because a plain `CHECK` cannot look at another table.
-
 ### Who has power right now
 
-Whether a device really has power is worked out by a view, never stored. This way the data can never disagree with itself.
+Worked out by a view, never stored, so it can never disagree with the switches.
 
 ```sql
-CREATE VIEW world.device_power AS
+CREATE VIEW device_power AS
 SELECT d.device_id,
        d.label,
        s.name AS sector,
        d.power_state = 'on'
          AND s.power_state = 'on'
-         AND (p.power_state = 'on' OR b.power_state = 'on') AS has_power
-FROM world.devices d
-JOIN world.sectors s ON s.sector_id = d.sector_id
-JOIN world.pdus p ON p.pdu_id = s.pdu_id
-LEFT JOIN world.pdus b ON b.pdu_id = s.backup_pdu_id;
+         AND p.power_state = 'on'
+         AND (f.source = 'mains'
+              OR (f.source = 'generator' AND s.priority <= f.shed_level)) AS has_power
+FROM devices d
+JOIN sectors s ON s.sector_id = d.sector_id
+JOIN pdus p ON p.pdu_id = s.pdu_id
+CROSS JOIN power_feed f;
 ```
 
-The game reads `has_power` to decide which devices glow and which go dark. The other asset files (camera, server, switch, cooling, alarm) only need a `device_id` in this table to follow the same rule.
+The game reads `has_power` to decide which devices glow and which go dark.
 
 ### Example data
 
 ```sql
-INSERT INTO world.floors VALUES (1, 'The Revelation');
+INSERT INTO power_feed DEFAULT VALUES;
 
-INSERT INTO world.pdus (pdu_id, floor_id, label)
-VALUES ('pdu-f1', 1, 'Ground Floor Main');
+INSERT INTO pdus (pdu_id, label) VALUES ('pdu-main', 'Ground Floor Main');
 
-INSERT INTO world.sectors (sector_id, floor_id, pdu_id, name) VALUES
-('sec-intake',  1, 'pdu-f1', 'Intake Hall'),
-('sec-servers', 1, 'pdu-f1', 'Server Bay'),
-('sec-cooling', 1, 'pdu-f1', 'Cooling Plant');
+INSERT INTO sectors (sector_id, pdu_id, name, priority, load_kw) VALUES
+('sec-intake',  'pdu-main', 'Intake Hall',   3, 15),
+('sec-servers', 'pdu-main', 'Server Bay',    1, 60),
+('sec-cooling', 'pdu-main', 'Cooling Plant', 2, 30);
 
-INSERT INTO world.devices (device_id, label, device_type, sector_id) VALUES
-('cam-lobby-01',   'Lobby East',          'camera',       'sec-intake'),
-('lock-main',      'Main Entrance',       'door-lock',    'sec-intake'),
-('desk-01',        'Intake Desk',         'desktop',      'sec-intake'),
-('srv-intake',     'Intake Block',        'server',       'sec-servers'),
-('srv-core-01',    'Core Node 1',         'server',       'sec-servers'),
-('sw-server-room', 'Server Room Switch',  'switch',       'sec-servers'),
-('cam-bay-n',      'Server Bay North',    'camera',       'sec-servers'),
-('alm-bay-heat',   'Server Bay Heat',     'alarm',        'sec-servers'),
-('server-air-handler', 'Server Air Handler', 'air-handler', 'sec-cooling'),
-('coolant-pump-01',    'Coolant Loop A',     'coolant-pump','sec-cooling'),
-('cam-plant',      'Plant Room',          'camera',       'sec-cooling');
+INSERT INTO devices (device_id, label, device_type, sector_id) VALUES
+('cam-lobby-01',       'Lobby East',         'camera',       'sec-intake'),
+('gate-main',          'Main Gate',          'gate',         'sec-intake'),
+('desk-01',            'Intake Desk',        'desktop',      'sec-intake'),
+('srv-intake',         'Intake Block',       'server',       'sec-servers'),
+('srv-core-01',        'Core Node 1',        'server',       'sec-servers'),
+('cam-bay-n',          'Server Bay North',   'camera',       'sec-servers'),
+('server-air-handler', 'Server Air Handler', 'air-handler',  'sec-cooling'),
+('coolant-pump-01',    'Coolant Loop A',     'coolant-pump', 'sec-cooling');
 ```
 
 ## Example queries
 
-See every sector on a floor and its PDU:
+Every sector and its state:
 
 ```sql
-SELECT s.name, s.power_state, p.label AS pdu
-FROM world.sectors s
-JOIN world.pdus p ON p.pdu_id = s.pdu_id
-WHERE s.floor_id = 1;
+SELECT name, power_state, priority
+FROM sectors;
 ```
 
-See what will go dark before switching a sector off:
+What goes dark if a sector is switched off:
 
 ```sql
 SELECT d.label, d.device_type
-FROM world.devices d
-JOIN world.sectors s ON s.sector_id = d.sector_id
+FROM devices d
+JOIN sectors s ON s.sector_id = d.sector_id
 WHERE s.name = 'Server Bay';
 ```
 
-Count devices in each sector:
+Devices per sector:
 
 ```sql
 SELECT s.name, COUNT(d.device_id) AS devices
-FROM world.sectors s
-LEFT JOIN world.devices d ON d.sector_id = s.sector_id
+FROM sectors s
+LEFT JOIN devices d ON d.sector_id = s.sector_id
 GROUP BY s.name;
 ```
 
 Switch off one sector:
 
 ```sql
-UPDATE world.sectors
+UPDATE sectors
 SET power_state = 'off'
 WHERE sector_id = 'sec-servers';
 ```
 
-Check which devices lost power:
+Devices without power:
 
 ```sql
 SELECT label
-FROM world.device_power
+FROM device_power
 WHERE has_power = false;
 ```
 
-## Stories
-
-### Story 1: Lights Out, One at a Time (Floor 1)
-
-Zolom shows the player how power flows on the ground floor.
-
-**Zolom:** "Everything here hangs off one box. That box feeds three sectors. Each sector feeds its machines. Pull a plug high up and everything below it falls."
-
-The player reads the tables only. They count devices per sector and see the Server Bay has 5 devices. Nothing is switched off yet. The player learns the shape of the building's power before they ever touch it.
-
-### Story 2: The Blind Corridor (Floor 4)
-
-The rescued people need to cross the Transit Corridor to reach the Hideout. A camera watches the corridor and the door at the end is locked.
-
-**Zolom:** "We could kill the whole floor, but then everyone knows. Find the smallest switch that does the job."
-
-The player joins devices with sectors and finds the corridor camera and the door lock both sit in the `Transit Corridor` sector, with only a vending machine beside them.
-
-**Zolom:** "Three machines. One switch. Nobody misses a vending machine."
-
-The player switches off that one sector. The camera light fades, the lock clicks open and the vending machine goes dark. The rest of the floor stays lit.
-
-### Story 3: The Sector That Wouldn't Die (Floor 5)
-
-In the Core, the player switches off the floor PDU. Every sector goes dark, except one: the `Control Vault`. Its lights stay on.
-
-**Zolom:** "It's on backup. Another floor is feeding it. Find the second line."
-
-The player joins sectors with PDUs twice, once for the main line and once for the backup, and finds that Floor 4's PDU feeds the Vault. They go back down and cut the backup. The Vault finally goes dark.
-
-This teaches the player to read their results carefully and look for the row that does not fit.
-
-### Story link: cooling and power
-
-In "The Heat Wave" (see the cooling system file), the player must slow the Core's cooling. Switching off the `Cooling Plant` sector would stop every fan at once, but that sector also holds the shelter's Loop B pump.
-
-**Zolom:** "Kill the sector and you cook our own people. Don't touch the sector. Go one level lower."
-
-The player leaves the sector on and changes only the Core's air handler. This teaches the player to choose the right level: device, sector or floor.
-
-## Lesson: why WHERE matters
-
-If the player runs `UPDATE world.sectors SET power_state = 'off'` without `WHERE`, every sector in the building goes dark at once. Every device stops, every alarm goes off and Abaddon locks the building down. The player can reset the floor and try again.
-
-## Fun ideas to make it feel like a game
-
-- **Power map.** A key shows the floor's power tree as glowing lines: PDU to sectors to devices. Dark lines show where power is cut.
-- **Countdown flicker.** Before a sector goes dark, its lights flicker for a second so the player sees exactly what is about to switch off.
-- **Smallest cut achievement.** Finish a puzzle using the smallest possible power cut.
-- **Blackout achievement.** Switch off a whole floor and escape before the lights come back.
-
 ## How every asset plugs in
 
-`world.devices` is the backbone of the whole building. Every asset table uses its own ID as a foreign key to `world.devices`. A camera, a server or a desk is a device first, and then something more. This gives every asset a sector and a power line for free, with one rule for power across the whole game.
+`devices` is the backbone of each floor database. Each powered asset uses its own ID as a foreign key to `devices`, so it gets a sector and power from one rule.
 
 | Asset table | Primary key is a `device_id` | Extra links |
 |---|---|---|
-| `world.cameras` | yes | `watches_sector_id` → sector it looks into |
-| `world.servers` | yes | cooled through its sector |
-| `world.switches` | yes | `uplink_id` → another switch |
-| `world.ports` | — | `device_id` → the device on that port |
-| `world.alarms` | yes | `watches_device_id` → the device it guards |
-| `world.cooling_units` | yes | `cools_sector_id` → sector it cools |
-| `world.desktops` | yes | `sub_mission_id`, `operator_id` |
-| `world.vents` | no, a vent is a path | `from_sector_id`, `to_sector_id`, `air_handler_id` |
-| `world.generators` | no, a generator is a source | feeds every PDU |
+| `cameras` | yes | `watches_sector_id` → sector it looks into |
+| `servers` | yes | cooled through its sector |
+| `cooling_units` | yes | `cools_sector_id` → sector it cools |
+| `desktops` | yes | `sub_mission_id` → `sub_missions` |
+| `alarms` | no | `device_id` → device it watches |
+| `vents` | no | `from_sector_id`, `to_sector_id`, `air_handler_id` |
 
-One question can now cross the whole building, for example "Which chip-control servers lose cooling if I switch off this sector?":
+## Open questions
 
-```sql
-SELECT sv.label
-FROM world.cooling_units c
-JOIN world.devices cd ON cd.device_id = c.unit_id
-JOIN world.devices sd ON sd.sector_id = c.cools_sector_id
-JOIN world.servers sv ON sv.server_id = sd.device_id
-WHERE cd.sector_id = 'sec-cooling'
-  AND sv.role = 'chip-control';
-```
-
-## Links to other assets
-
-- **Every device asset** (camera, server, switch, desktop, alarm, cooling units): each one has a row in `world.devices` and gets power through its sector.
-- **Alarm:** a sector going dark sets off the alarms of the devices inside it.
-- **Cooling system:** the Cooling Plant sector holds both loops. Cutting the sector stops both.
-- **Generator:** feeds every PDU when mains power is cut, and keeps only the sectors with high enough priority.
-
-## Not decided yet
-
-- Should every asset table get a `sector_id` column directly, or keep a single shared `world.devices` table?
-- With one database per floor, how does the Core's backup line reach Floor 4's PDU? It may need to be a story rule instead of a real foreign key.
-- How long before a Sentinel technician arrives to switch a sector back on?
+- How long before a switched-off sector is switched back on by the game?
