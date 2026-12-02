@@ -29,10 +29,6 @@ Which aisle the server's front faces. `cold` is correct. `hot` means it is turne
 
 `0` to `100`. More work makes more heat. At 45 °C or more, workload must be `20` or less.
 
-### Role
-
-`chip-control`, `memory-store`, `surveillance`, `scheduling` or `idle`.
-
 ## Rules
 
 - Temperature is `10` to `90`.
@@ -44,7 +40,6 @@ Which aisle the server's front faces. `cold` is correct. `hot` means it is turne
 ```sql
 CREATE TABLE servers (
     server_id     text PRIMARY KEY REFERENCES devices (device_id) ON DELETE CASCADE,
-    role          text NOT NULL CHECK (role IN ('chip-control', 'memory-store', 'surveillance', 'scheduling', 'idle')),
     aisle         text NOT NULL DEFAULT 'cold' CHECK (aisle IN ('hot', 'cold')),
     temperature_c integer NOT NULL DEFAULT 28 CHECK (temperature_c BETWEEN 10 AND 90),
     workload      integer NOT NULL DEFAULT 50 CHECK (workload BETWEEN 0 AND 100),
