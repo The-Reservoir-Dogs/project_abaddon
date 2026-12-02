@@ -51,35 +51,6 @@ CREATE TABLE desktops (
 );
 ```
 
-## Example data
-
-```sql
-INSERT INTO missions (mission_id, title, mission_type, parent_mission_id) VALUES
-('m-floor-1',    'Reach Floor 2',  'main', NULL),
-('sm-find-desk', 'Find your desk', 'sub',  'm-floor-1');
-
-INSERT INTO desktops (desktop_id, operator_name, mission_id)
-VALUES ('desk-01', 'Riley', 'sm-find-desk');
-```
-
-## Example queries
-
-Find a desk by operator:
-
-```sql
-SELECT desktop_id
-FROM desktops
-WHERE operator_name = $1;
-```
-
-Sub-missions with their main mission:
-
-```sql
-SELECT s.title AS sub_mission, m.title AS main_mission
-FROM missions s
-JOIN missions m ON m.mission_id = s.parent_mission_id;
-```
-
 ## Links
 
 - **PDU:** power comes from the desk's sector.

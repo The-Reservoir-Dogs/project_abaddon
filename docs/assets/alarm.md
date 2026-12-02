@@ -61,35 +61,6 @@ CREATE TABLE alarms (
 );
 ```
 
-## Example data
-
-```sql
-INSERT INTO alarms (alarm_id, label, trigger_type, device_id, sector_id) VALUES
-('alm-main-gate', 'Main Gate',        'gate-open',       NULL,           NULL),
-('alm-chips',     'Chip Network',     'chip-disconnect', NULL,           NULL),
-('alm-cam-lobby', 'Lobby Camera',     'camera-lost',     'cam-lobby-01', NULL),
-('alm-core-heat', 'Core Node 1 Heat', 'overheat',        'srv-core-01',  NULL),
-('alm-bay-power', 'Server Bay Power', 'power-loss',      NULL,           'sec-servers');
-```
-
-## Example queries
-
-Alarms going off now:
-
-```sql
-SELECT label, trigger_type
-FROM alarms
-WHERE status = 'triggered';
-```
-
-Reset one alarm:
-
-```sql
-UPDATE alarms
-SET status = 'normal'
-WHERE alarm_id = 'alm-main-gate';
-```
-
 ## Links
 
 - **PDU:** `device_id` and `sector_id` point into `devices` and `sectors`.

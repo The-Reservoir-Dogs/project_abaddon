@@ -37,39 +37,6 @@ CREATE TABLE cameras (
 );
 ```
 
-## Example data
-
-```sql
-INSERT INTO cameras (camera_id, angle) VALUES ('cam-lobby-01', 90);
-```
-
-## Example queries
-
-Turn a camera:
-
-```sql
-UPDATE cameras
-SET angle = 270
-WHERE camera_id = 'cam-lobby-01';
-```
-
-Switch a camera off:
-
-```sql
-UPDATE devices
-SET power_state = 'off'
-WHERE device_id = 'cam-lobby-01';
-```
-
-Blind cameras:
-
-```sql
-SELECT c.camera_id
-FROM cameras c
-JOIN device_power dp ON dp.device_id = c.camera_id
-WHERE dp.has_power = false;
-```
-
 ## Links
 
 - **PDU:** power comes from the camera's sector.

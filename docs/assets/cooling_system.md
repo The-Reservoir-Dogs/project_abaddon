@@ -42,30 +42,6 @@ CREATE TABLE cooling_units (
 );
 ```
 
-## Example data
-
-```sql
-INSERT INTO cooling_units (unit_id, fan_rpm) VALUES ('coolant-pump-01', 1100);
-```
-
-## Example queries
-
-Units running slowly:
-
-```sql
-SELECT unit_id, fan_rpm
-FROM cooling_units
-WHERE fan_rpm BETWEEN 1 AND 799;
-```
-
-Slow one unit:
-
-```sql
-UPDATE cooling_units
-SET fan_rpm = 400
-WHERE unit_id = 'coolant-pump-01';
-```
-
 ## Links
 
 - **PDU:** power comes from the unit's sector.

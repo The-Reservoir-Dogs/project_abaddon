@@ -71,51 +71,6 @@ JOIN sectors s ON s.sector_id = d.sector_id
 JOIN pdus p ON p.pdu_id = s.pdu_id;
 ```
 
-## Example data
-
-```sql
-INSERT INTO pdus (pdu_id, label) VALUES ('pdu-main', 'Ground Floor Main');
-
-INSERT INTO sectors (sector_id, pdu_id, name) VALUES
-('sec-intake',  'pdu-main', 'Intake Hall'),
-('sec-servers', 'pdu-main', 'Server Bay'),
-('sec-cooling', 'pdu-main', 'Cooling Plant');
-
-INSERT INTO devices (device_id, label, device_type, sector_id) VALUES
-('cam-lobby-01',    'Lobby East',     'camera',  'sec-intake'),
-('desk-01',         'Intake Desk',    'desktop', 'sec-intake'),
-('srv-intake',      'Intake Block',   'server',  'sec-servers'),
-('srv-core-01',     'Core Node 1',    'server',  'sec-servers'),
-('coolant-pump-01', 'Coolant Loop A', 'cooling', 'sec-cooling');
-```
-
-## Example queries
-
-What goes dark if a sector is switched off:
-
-```sql
-SELECT d.label
-FROM devices d
-JOIN sectors s ON s.sector_id = d.sector_id
-WHERE s.name = 'Server Bay';
-```
-
-Switch off one sector:
-
-```sql
-UPDATE sectors
-SET power_state = 'off'
-WHERE sector_id = 'sec-servers';
-```
-
-Devices without power:
-
-```sql
-SELECT label
-FROM device_power
-WHERE has_power = false;
-```
-
 ## Links
 
 - Server, camera, desktop and cooling use their ID as a foreign key to `devices`.

@@ -44,37 +44,6 @@ CREATE TABLE power_backups (
 );
 ```
 
-## Example data
-
-```sql
-INSERT INTO mains VALUES ('city-grid', 'live');
-
-INSERT INTO power_backups (backup_id, floor_id, fuel_percent) VALUES
-('backup-f1', 1, 80),
-('backup-f2', 2, 65),
-('backup-f3', 3, 90),
-('backup-f4', 4, 40),
-('backup-f5', 5, 100);
-```
-
-## Example queries
-
-Backups that are low on fuel:
-
-```sql
-SELECT floor_id, fuel_percent
-FROM power_backups
-WHERE fuel_percent < 50;
-```
-
-Drain one floor's backup:
-
-```sql
-UPDATE power_backups
-SET fuel_percent = 0, state = 'fault'
-WHERE floor_id = 4;
-```
-
 ## Links
 
 - **PDU:** a floor whose mains is cut and whose backup is `fault` loses all power.

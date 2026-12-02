@@ -52,40 +52,6 @@ CREATE TABLE servers (
 );
 ```
 
-## Example data
-
-```sql
-INSERT INTO servers (server_id, role, temperature_c, workload) VALUES
-('srv-intake',  'chip-control', 27, 60),
-('srv-core-01', 'memory-store', 31, 45);
-```
-
-## Example queries
-
-Hottest servers:
-
-```sql
-SELECT server_id, temperature_c
-FROM servers
-ORDER BY temperature_c DESC;
-```
-
-Servers facing the wrong way:
-
-```sql
-SELECT server_id
-FROM servers
-WHERE aisle = 'hot';
-```
-
-Raise a workload:
-
-```sql
-UPDATE servers
-SET workload = 95
-WHERE server_id = 'srv-intake';
-```
-
 ## Links
 
 - **PDU:** power comes from the server's sector.

@@ -37,33 +37,6 @@ CREATE TABLE vents (
 );
 ```
 
-## Example data
-
-```sql
-INSERT INTO vents (vent_id, from_sector_id, to_sector_id) VALUES
-('vent-01', 'sec-cooling', 'sec-servers'),
-('vent-02', 'sec-cooling', 'sec-intake');
-```
-
-## Example queries
-
-Where each vent leads:
-
-```sql
-SELECT v.vent_id, f.name AS from_sector, t.name AS to_sector, v.state
-FROM vents v
-JOIN sectors f ON f.sector_id = v.from_sector_id
-JOIN sectors t ON t.sector_id = v.to_sector_id;
-```
-
-Open one vent:
-
-```sql
-UPDATE vents
-SET state = 'open'
-WHERE vent_id = 'vent-02';
-```
-
 ## Links
 
 - **PDU:** vents connect the floor's sectors.
