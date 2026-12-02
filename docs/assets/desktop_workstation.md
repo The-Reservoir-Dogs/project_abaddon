@@ -2,102 +2,64 @@
 
 ## What it is
 
-A desktop workstation is a desk with a computer, screen and keyboard. In a real data centre, each workstation belongs to one operator and sits in a fixed place.
+A desk with a computer and screen, assigned to one operator. It has no behaviour. It holds data: who works there and which mission is linked to it.
 
-A desktop has no behaviour of its own. It does not move, heat up or change state. It holds information: who works there and which task is linked to it.
+Database: `game` (one per floor). Each desktop is also a row in `devices`, which gives it a sector and power.
 
-## Where the data lives
+## Missions
 
-`desktops`, `missions` and `sub_missions` live in each floor database. Every desktop is also a row in that floor's `devices` table, which gives it a sector and power. See [power_distribution_unit.md](power_distribution_unit.md).
+One `missions` table holds both main missions and sub-missions.
 
-Because each floor has its own database, a desk can only point at missions on its own floor. No `floor_id` column is needed.
+| `mission_type` | `parent_mission_id` |
+|---|---|
+| `main` | `NULL` |
+| `sub` | The main mission it belongs to |
 
-`missions` and `sub_missions` describe tasks in the world. The player's progress is saved separately and cannot be changed with SQL.
-
-## Keys
-
-```text
-missions (mission_id PK)
- └── sub_missions (sub_mission_id PK, mission_id FK)
-      └── desktops (desktop_id PK, sub_mission_id FK)
-devices (device_id PK)
- └── desktops (desktop_id FK)
-```
+Missions describe tasks in the world. Player progress is saved separately and cannot be changed with SQL.
 
 ## Main attributes
 
-### 1. Sub-mission (`sub_mission_id`)
+### 1. Mission (`mission_id`)
 
-The task linked to this desk. `NULL` if none.
-
-| Value | What the player sees |
-|---|---|
-| A sub-mission ID | Screen glows. Marker above the desk. |
-| `NULL` | Screen shows the default logo. |
+The mission linked to this desk. `NULL` if none.
 
 ### 2. Operator (`operator_name`)
 
-The person assigned to the desk. `NULL` if the desk is empty. Unique per floor, so a name finds exactly one desk.
+The person assigned to the desk. `NULL` if empty. Unique, so a name finds one desk.
 
-## Extra attributes
+## Rules
 
-### Screen note
-
-Short text shown on the screen, up to 120 characters.
-
-### Power
-
-Stored once, on the desk's `devices` row. A desk without power shows a dark screen. Its data is still in the table.
-
-## Sub-attributes
-
-| Attribute | Meaning | Example |
-|---|---|---|
-| `desktop_id` | Unique name, also its `device_id` | `desk-01` |
-| `label` | Name shown in the world | `Intake Desk` |
-
-## Rules the database protects
-
+- A `main` mission has no parent. A `sub` mission must have one.
 - `desktop_id` must exist in `devices`.
-- `sub_mission_id` must exist in `sub_missions` or be `NULL`.
-- A sub-mission must belong to a real mission.
 - `operator_name` is unique.
-- A mission cannot be deleted while sub-missions point to it.
 
-## Tables (floor database)
+## Tables
 
 ```sql
 CREATE TABLE missions (
-    mission_id text PRIMARY KEY,
-    title      text NOT NULL
-);
-
-CREATE TABLE sub_missions (
-    sub_mission_id text PRIMARY KEY,
-    mission_id     text NOT NULL REFERENCES missions (mission_id) ON DELETE RESTRICT,
-    title          text NOT NULL
+    mission_id        text PRIMARY KEY,
+    title             text NOT NULL,
+    mission_type      text NOT NULL CHECK (mission_type IN ('main', 'sub')),
+    parent_mission_id text REFERENCES missions (mission_id) ON DELETE RESTRICT,
+    CHECK ((mission_type = 'main') = (parent_mission_id IS NULL))
 );
 
 CREATE TABLE desktops (
-    desktop_id     text PRIMARY KEY REFERENCES devices (device_id) ON DELETE CASCADE,
-    label          text NOT NULL,
-    operator_name  text UNIQUE,
-    sub_mission_id text REFERENCES sub_missions (sub_mission_id) ON DELETE SET NULL,
-    screen_note    text CHECK (length(screen_note) <= 120)
+    desktop_id    text PRIMARY KEY REFERENCES devices (device_id) ON DELETE CASCADE,
+    operator_name text UNIQUE,
+    mission_id    text REFERENCES missions (mission_id) ON DELETE SET NULL
 );
 ```
 
-### Example data
+## Example data
 
 ```sql
-INSERT INTO missions (mission_id, title)
-VALUES ('m-floor-1', 'Reach Floor 2');
+INSERT INTO missions (mission_id, title, mission_type, parent_mission_id) VALUES
+('m-floor-1',    'Reach Floor 2',  'main', NULL),
+('sm-find-desk', 'Find your desk', 'sub',  'm-floor-1');
 
-INSERT INTO sub_missions (sub_mission_id, mission_id, title)
-VALUES ('sm-find-desk', 'm-floor-1', 'Find your desk');
-
-INSERT INTO desktops (desktop_id, label, operator_name, sub_mission_id)
-VALUES ('desk-01', 'Intake Desk', 'Riley', 'sm-find-desk');
+INSERT INTO desktops (desktop_id, operator_name, mission_id)
+VALUES ('desk-01', 'Riley', 'sm-find-desk');
 ```
 
 ## Example queries
@@ -105,41 +67,19 @@ VALUES ('desk-01', 'Intake Desk', 'Riley', 'sm-find-desk');
 Find a desk by operator:
 
 ```sql
-SELECT desktop_id, label
+SELECT desktop_id
 FROM desktops
 WHERE operator_name = $1;
 ```
 
-Desks linked to a task:
+Sub-missions with their main mission:
 
 ```sql
-SELECT d.label, s.title
-FROM desktops d
-JOIN sub_missions s ON s.sub_mission_id = d.sub_mission_id;
+SELECT s.title AS sub_mission, m.title AS main_mission
+FROM missions s
+JOIN missions m ON m.mission_id = s.parent_mission_id;
 ```
 
-Empty desks:
+## Links
 
-```sql
-SELECT label
-FROM desktops
-WHERE operator_name IS NULL;
-```
-
-Desks without power:
-
-```sql
-SELECT d.label
-FROM desktops d
-JOIN device_power dp ON dp.device_id = d.desktop_id
-WHERE dp.has_power = false;
-```
-
-## Links to other assets
-
-- **Power Distribution Unit:** power comes from the desk's sector and the floor PDU.
-
-## Open questions
-
-- Should later floors use a `staff` table and `operator_id` instead of `operator_name`?
-- Can the player write screen notes?
+- **PDU:** power comes from the desk's sector.
