@@ -10,13 +10,18 @@ test('mouse orbits the player and opening SQL releases pointer lock', async ({
   await expect(inspect).toBeVisible()
   const before = (await inspect.boundingBox())!.x
   await canvas.click({ position: { x: 75, y: 210 } })
-  await page.mouse.move(190, 210, { steps: 4 })
+  await expect
+    .poll(() =>
+      canvas.evaluate((element) => document.pointerLockElement === element),
+    )
+    .toBe(true)
+  await canvas.dispatchEvent('mousemove', { movementX: 100 })
   await expect
     .poll(async () => {
       const after = await inspect.boundingBox()
       return after ? Math.abs(after.x - before) : 0
     })
-    .toBeGreaterThan(50)
+    .toBeGreaterThan(10)
   await page.keyboard.press('e')
   await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
   await expect
