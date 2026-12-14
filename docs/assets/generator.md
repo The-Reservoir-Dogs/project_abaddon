@@ -8,10 +8,6 @@ When a floor loses mains power, its backup turns on automatically. If the whole 
 
 Database: `datacenter` (shared by the whole building, not a floor database).
 
-## Semi-2D presentation
-
-Place the 3D generator on a 2D footprint. Make standby and running distinguishable from overhead without requiring a view of its side panel.
-
 ## Main attributes
 
 ### 1. State

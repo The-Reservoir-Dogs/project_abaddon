@@ -6,10 +6,6 @@ A desk with a computer and screen, assigned to one operator. It has no behaviour
 
 Database: `game` (one per floor). Each desktop is also a row in `devices`, which gives it a sector and power.
 
-## Semi-2D presentation
-
-Place the 3D desk on its 2D footprint. Keep the label and interaction anchor readable from overhead; the opening Zolom prompt points to the player's desk.
-
 ## Missions
 
 One `missions` table holds both main missions and sub-missions.

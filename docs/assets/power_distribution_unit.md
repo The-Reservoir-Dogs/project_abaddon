@@ -13,10 +13,6 @@ PDU
 
 Database: `game` (one per floor).
 
-## Semi-2D presentation
-
-Keep the PDU identifiable from overhead. Derive device power cues from each device's assigned sector, not from how close its model sits to the PDU.
-
 ## Main attributes
 
 ### 1. Power state (on / off)
