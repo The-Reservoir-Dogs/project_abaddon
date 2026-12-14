@@ -10,26 +10,26 @@
 
 | Step | What happens | SQL purpose |
 |---|---|---|
-| 1 | The player inspects the databases and finds `second_floor` and `backup` | Switch databases, list tables |
-| 2 | `backup` has a `workers` table. Zolom recognises some of his friends. | `SELECT` |
+| 1 | The player inspects the floor's available data, including the areas labelled `second_floor` and `backup` | Inspect floor data and list tables; curriculum concept: switching databases |
+| 2 | The `backup` records include a `workers` table. Zolom recognises some of his friends. | `SELECT` |
 | 3 | Zolom: "Let's not release everyone, or they'll find us. Only the C++ and CUDA experts." | Comparisons, `IN`, `OR` |
-| 4 | The player checks which values `activation_status` can take | `DISTINCT` |
+| 4 | The player reads `activation_status`, then finds its unique values | `SELECT`, `DISTINCT` |
 | 5 | The player deactivates the chips of Rico, Mira, Sargon and Karen | `UPDATE … WHERE` |
 
 ### 2. The alarm
 
-Mira wakes up confused, and Zolom explains through her chip. The group heads for the lift, avoiding the bots' camera coverage shown on the 2D floor plan. Then an alarm sounds: changing chip status triggered it, and the bots start moving toward the lift.
+Mira wakes up confused. Zolom contacts her through her chip and promises to explain later. The group heads for the lift, avoiding the bots' camera coverage shown on the 2D floor plan. Then an alarm sounds: changing chip status triggered it, and the bots start moving toward the lift.
 
-> **Rico:** We need to cover our tracks in the workers table.
+> **Rico:** Changing the records triggered the alarm. We need dummy workers to cover our tracks, not just a change to the alarm table.
 
 | Step | What happens | SQL purpose |
 |---|---|---|
 | 1 | Seed dummy workers so the missing four go unnoticed | `INSERT` |
 | 2 | Reset the alarm to `normal` | `UPDATE … WHERE` |
-| 3 | Remove the dummy rows that are no longer needed | `DELETE … WHERE` |
+| 3 | Delete the past alarm logs | `DELETE … WHERE` |
 
-A timer appears only if the player fails an attempt.
+Rico asks the player to finish within one minute before the alarm alerts all the bots. The timer starts when the player agrees to help.
 
 ## Expected outcome
 
-Rico, Mira, Sargon and Karen are free, the alarm is `normal` and no other worker row has changed. The group moves to Floor 2.
+Rico, Mira, Sargon and Karen are free, dummy workers cover their release, the alarm is `normal`, and its past logs are removed. Other existing worker rows remain unchanged. The group moves to Floor 2.
