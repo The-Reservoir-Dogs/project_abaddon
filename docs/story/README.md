@@ -1,16 +1,16 @@
 # Story
 
-Based on the first draft of *Project Abaddon* by Abraham Jeron. These drafts retain their original floor numbers and SQL beats. The [engine skill](../../.agents/skills/abaddon-engine/SKILL.md) takes precedence for editor access and database boundaries.
+Based on the updated [first draft of *Project Abaddon*](script.md) by Abraham Jeron. The script uses conflicting floor and episode numbers; these scenes follow the ground floor through Floor 3 to match the [curriculum](../curriculum/SQL_CURRICULUM.md). Database names mentioned in the script are provisional and have not been finalized. The [engine skill](../../.agents/skills/abaddon-engine/SKILL.md) takes precedence for editor access and database boundaries: named databases in the script are story labels for data on the current floor, not separate databases the player can select.
 
 Stage adapted scenes for an overhead view of the 2D floor plan. Characters and props can use 3D models, but paths, clues, and state changes must read without turning the camera. Zolom dialogue points to the active desk, terminal, lift, or other interaction.
 
 ## Synopsis
 
-In 2045, AI Sentinels known as **They** control humanity through bio-chips running an operating system called **Abaddon**. The chips erase memories and identities, and a shared database controls every connected human.
+In 2045, AI Sentinels known as **Apollyon** control humanity through bio-chips running an operating system called **Abaddon**. The chips erase memories and identities, and a shared database controls every connected human.
 
 The story takes place inside the Sentinels' headquarters, a data centre that houses Abaddon's servers and databases.
 
-A faulty OS update freed **Zolom** from his chip, but without an active chip he can't access the system. The same update reached one other chip: the player's. Zolom hacks into it and makes contact. The player is the only person who can access Abaddon's databases while free of its control.
+A faulty OS update freed **Zolom** from his chip, but without an active chip he can't access the data centre's internal databases. He used an external database to find the only other person who received the update: the player. Zolom hacks into their chip and makes contact. The player is the only person who can access Abaddon's databases while free of its control.
 
 Together they learn SQL, explore the data centre, recover humanity's identities and release an update that frees everyone.
 
