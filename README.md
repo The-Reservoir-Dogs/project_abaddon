@@ -1,6 +1,6 @@
 # Project Abaddon
 
-Project Abaddon is a story-driven semi-2D exploration game where SQL changes the world. The design takes inspiration from Among Us: players explore rooms on a 2D plane from an overhead view, with 3D assets adding visual depth. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
+Project Abaddon is a story-driven semi-2D exploration game where SQL changes the world. The design takes inspiration from Among Us: players explore rooms on a 2D plane from an overhead view, with Three.js rendering 3D assets for visual depth. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
 
 The loop: **explore → find a clue → query the floor database → see the room change**. Ground Floor is playable, with SQL lessons, wandering staff, and a working lift to the Second Floor arrival room. Later floors are planned. [Published build](https://the-reservoir-dogs.github.io/project_abaddon/).
 
@@ -42,7 +42,7 @@ On Linux, use `npx playwright install --with-deps chromium` if system libraries 
 
 | Path | What belongs there |
 | --- | --- |
-| `src/engine/` | World rendering, scene contract, and object reconciliation |
+| `src/engine/` | Three.js canvas, scene contract, and object reconciliation |
 | `src/db/` | PGlite worker, IndexedDB storage, and SQL migrations |
 | `src/ui/` | Browser UI and styles |
 | `tests/` | Unit, integration, and browser tests |
