@@ -6,10 +6,6 @@ An alarm goes off when a major event happens on its floor. The game sets it to `
 
 Database: `game` (one per floor).
 
-## Semi-2D presentation
-
-Keep the panel's status lights visible from overhead. The siren reinforces the visible state change.
-
 ## Main attribute
 
 ### Status
@@ -17,7 +13,7 @@ Keep the panel's status lights visible from overhead. The siren reinforces the v
 | Value | What the player sees |
 |---|---|
 | `normal` | Green light on the panel. |
-| `triggered` | The panel flashes red and the siren sounds. |
+| `triggered` | Red lights flash, siren sounds. |
 
 The player can only change `triggered` → `normal`.
 

@@ -6,10 +6,6 @@ A vent is a duct big enough to crawl through. It is an escape route from one sec
 
 Database: `game` (one per floor). A vent is not powered, so it is not a row in `devices`.
 
-## Semi-2D presentation
-
-Use a 3D grille at the 2D route entrance. Make the open and closed states readable from overhead. Traversal uses the defined route, not the grille's mesh or height.
-
 ## Main attributes
 
 ### 1. State (open / closed)

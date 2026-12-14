@@ -6,10 +6,6 @@ A server is a rack-mounted computer that runs all day. Servers take cold air in 
 
 Database: `game` (one per floor). Each server is also a row in `devices`, which gives it a sector and power.
 
-## Semi-2D presentation
-
-Place racks on 2D footprints that leave aisles readable from overhead. Show temperature and power cues without relying on a front-facing camera.
-
 ## Main attributes
 
 ### 1. Temperature
