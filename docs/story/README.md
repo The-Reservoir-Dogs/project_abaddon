@@ -1,6 +1,8 @@
 # Story
 
-Based on the first draft of *Project Abaddon* by Abraham Jeron.
+Based on the first draft of *Project Abaddon* by Abraham Jeron. These drafts retain their original floor numbers and SQL beats. The [engine skill](../../.agents/skills/abaddon-engine/SKILL.md) takes precedence for editor access and database boundaries.
+
+Stage adapted scenes for an overhead view of the 2D floor plan. Characters and props can use 3D models, but paths, clues, and state changes must read without turning the camera. Zolom dialogue points to the active desk, terminal, lift, or other interaction.
 
 ## Synopsis
 

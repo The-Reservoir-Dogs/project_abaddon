@@ -1,20 +1,23 @@
 ---
 name: abaddon-engine
-description: Apply Project Abaddon's architecture, maintainability, and shipping rules when planning, implementing, reviewing, or shipping code in this repo, including Three.js gameplay, floor databases, SQL editing, and mission content.
+description: Apply Project Abaddon's architecture, maintainability, and shipping rules when planning, implementing, reviewing, or shipping code in this repo, including semi-2D gameplay, floor databases, SQL editing, and mission content.
 ---
 
 # Project Abaddon engine
 
 For non-trivial coding work, pair this skill with [Karpathy Guidelines](../karpathy-guidelines/SKILL.md). Use **Zolom** in new copy.
 
+This skill defines the semi-2D target. Inspect the current implementation before describing behavior; it still uses the previous third-person view until migrated.
+
 ## Reuse boundaries
 
 - Reuse the worker runner and protocol from `../sql_engine`; adapt its in-memory execution, result limits, and destructive timeout reset before allowing player writes.
-- Use `../game_poc/episode-3d/art` for art only. Do not reference or port POC game code, tests, or seeds. Author models in Blockbench, keep editable `.bbmodel` sources, and export `.glb` for Three.js. Keep mutable objects separate from the static shell; confirm redistribution rights before importing third-party art.
+- Use `../game_poc/episode-3d/art` for art only. Do not reference or port POC game code, tests, or seeds. Author models in Blockbench, keep editable `.bbmodel` sources, and export `.glb` for use as 3D assets. Check that assets read clearly from the overhead view. Keep mutable objects separate from the static shell; confirm redistribution rights before importing third-party art.
 
 ## World and SQL
 
-- Build the third-person 3D game in Three.js. Map existing floor `x/y` and `width/height` to the `X/Z` ground plane and footprint; keep visual elevation in the renderer. Use a separate game database per floor, not one campaign database partitioned by schema. Bind player queries to the floor occupied when Run is pressed; never let SQL select another game's or floor's database.
+- Build for an overhead semi-2D view with 3D assets. Use floor `x/y` and `width/height` for placement and footprints. Movement, collision, and interaction range stay on that 2D plane; model elevation and occlusion stay in the renderer. Preserve saved coordinates and do not use `layer` as elevation.
+- Use a separate game database per floor, not one campaign database partitioned by schema. Bind player queries to the floor occupied when Run is pressed; never let SQL select another game's or floor's database.
 - Make floor records authoritative for every canvas object's gameplay state. Each field has one owner; use a stable `world.scene_objects` projection for generic objects and typed floor tables. Seed the scene from records, never from a parallel hardcoded map. Assets, rendering rules, and transient animation frames can live in code.
 - Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change; updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys and render only committed data. No reload needed.
 - Use one common SQL runner. Treat player SQL and row values as untrusted. Keep floor databases isolated from each other and from saves, mission progress, host capabilities, and external data. Restrict player execution to supported reads and DML on allowed gameplay data, bound execution and output, and use schema constraints for valid world records. Bind parameters for app-generated queries.
@@ -22,21 +25,23 @@ For non-trivial coding work, pair this skill with [Karpathy Guidelines](../karpa
 
 ## Canvas and controls
 
+- Keep the overhead view oriented to the floor. Keyboard and gamepad move along floor axes without mouse look or camera turning. Keep paths, interaction targets, and gameplay state cues legible from that view.
+
 - World canvas is primary. Show SQL editor as a bottom overlay; `E` opens it from anywhere in gameplay, independent of distance to a terminal. Do not intercept typing in focused controls. Restore gameplay focus on close. Keep a keyboard-accessible open button.
-- Anchor Zolom dialogue to the active in-world CTA. First scene anchors to the player desktop; later scenes use the active terminal, lift, or other CTA. Track camera and resize; keep the bubble readable and pointing at its source. Dismiss it when its source disappears or the floor changes. Never pin dialogue to the top right.
+- Anchor Zolom dialogue to the active in-world CTA. First scene anchors to the player desktop; later scenes use the active terminal, lift, or other CTA. Update the anchor when the object, viewport, or view position changes; keep the bubble readable and pointing at its source. Dismiss it when its source disappears or the floor changes. Never pin dialogue to the top right.
 
 ## Folder structure and maintenance rules
 
 | Location                   | Owns                                                                             |
 | -------------------------- | -------------------------------------------------------------------------------- |
 | `src/main.ts`, `src/game/` | App wiring; floor lifecycle, routing and private progress                        |
-| `src/engine/`              | Scene contract, reconciliation, Three.js handles, kind registry, and input routing |
+| `src/engine/`              | Scene contract, reconciliation, render handles, kind registry, and input routing |
 | `src/db/`                  | Worker, typed protocol, SQL policy, storage and shared migrations                |
 | `src/floors/`              | Catalog and per-floor manifest, migrations, seed, dialogue, and mission          |
 | `src/ui/`                  | SQL editor and DOM dialogue overlays                                             |
 | `public/assets/`, `tests/` | Cleared art; unit, real DB integration, and browser tests                        |
 
-- Trace callers, tests, and data contracts before editing; fix the root cause in the owning module. Keep SQL out of Three.js code, Three.js calls out of DB/UI modules, and floor-specific branches out of shared engine code. Floor missions consume events/snapshots and return effects instead of calling renderer or DB directly.
+- Trace callers, tests, and data contracts before editing; fix the root cause in the owning module. Keep SQL out of rendering code, rendering internals out of DB/UI modules, and floor-specific branches out of shared engine code. Floor missions consume events/snapshots and return effects instead of calling renderer or DB directly.
 - Give each rule and piece of state one source of truth. Reuse existing modules and extension points before adding a file, wrapper, config flag, or dependency. Keep feature-only code local; share logic only when callers must follow the same rule. Do not make unrelated changes to shrink a file or prepare for hypothetical features.
 - Keep worker messages, scene projections, object IDs, and saved data contracts stable. A floor-specific change should stay in floor content and its tests unless it needs a real shared capability. If a change must cross boundaries, name the affected consumers and verify each changed contract instead of copying logic across layers.
 - Do not add code comments, including TODOs, explanatory notes, or commented-out code. Use clear names, types, and tests to express intent. Do not create Markdown files unless the developer explicitly asks for them. Report assumptions, caveats, and follow-ups in the reply.

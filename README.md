@@ -1,13 +1,15 @@
 # Project Abaddon
 
-Project Abaddon is a story-driven third-person 3D exploration game where SQL changes the world. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
+Project Abaddon is a story-driven semi-2D exploration game where SQL changes the world. The design takes inspiration from Among Us: players explore rooms on a 2D plane from an overhead view, with 3D assets adding visual depth. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
 
 The loop: **explore → find a clue → query the floor database → see the room change**. Ground Floor is playable, with SQL lessons, wandering staff, and a working lift to the Second Floor arrival room. Later floors are planned. [Published build](https://the-reservoir-dogs.github.io/project_abaddon/).
 
-## How the engine works
+The playable build still uses the previous third-person 3D view. See the [engine skill](.agents/skills/abaddon-engine/SKILL.md) for the semi-2D target.
+
+## How the current build works
 
 - **Three.js + TypeScript** render the scene using `WebGLRenderer`. Each floor supplies records through the shared `world.scene_objects` view, so floors can reuse the same renderer.
-- **PGlite** runs PostgreSQL in a browser worker. The SQL editor reads and edits the current floor's gameplay tables; committed changes update the 3D scene.
+- **PGlite** runs PostgreSQL in a browser worker. The SQL editor reads and edits the current floor's gameplay tables; committed changes update the live scene.
 - **IndexedDB** stores world data separately per save slot and floor. Data survives closing the tab on the same browser profile and site. Local and hosted builds have separate saves; there is no cloud sync.
 
 ## Local setup
@@ -21,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL Vite prints (usually `http://localhost:5173`).
+Open the URL Vite prints (usually `http://localhost:5173`). These controls apply to the current build:
 
 - **Keyboard and mouse:** WASD to move. Click the scene to look around with the mouse; Esc releases it. Left/right arrows also turn the camera. E opens SQL anywhere; F or Enter uses the nearby interaction.
 - **Standard-mapped gamepad:** Left stick or D-pad moves. Right stick turns the camera. South inspects or confirms, west advances dialogue, north toggles SQL, and east closes it. In SQL, right stick or D-pad navigates controls.
@@ -40,11 +42,12 @@ On Linux, use `npx playwright install --with-deps chromium` if system libraries 
 
 | Path | What belongs there |
 | --- | --- |
-| `src/engine/` | Three.js canvas, scene contract, and object reconciliation |
+| `src/engine/` | World rendering, scene contract, and object reconciliation |
 | `src/db/` | PGlite worker, IndexedDB storage, and SQL migrations |
 | `src/ui/` | Browser UI and styles |
 | `tests/` | Unit, integration, and browser tests |
-| `docs/` | [Campaign overview](docs/ABADDON_HLD.md), [engine plan](docs/ABADDON_ENGINE_PLAN.md), [Floor 1 script](docs/ABADDON_FLOOR_1.md), and [Floor 1 technical design](docs/ABADDON_FLOOR_1_LLD.md) |
+| `docs/` | [Asset specs](docs/assets/), [story drafts](docs/story/README.md), and [SQL curriculum](docs/curriculum/SQL_CURRICULUM.md) |
+| `.agents/skills/` | [Engine and repo engineering rules](.agents/skills/abaddon-engine/SKILL.md) |
 
 ## GitHub Pages
 

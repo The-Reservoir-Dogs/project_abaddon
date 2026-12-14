@@ -79,6 +79,8 @@ Examples:
 
 Follow the [Abaddon engine skill](../abaddon-engine/SKILL.md) for ownership boundaries, the no-comment and no-unsolicited-Markdown rules, and shipping checks. Keep floor-specific behavior in floor content and change shared contracts only when the task requires it.
 
+For rendering work, separate the current build from the semi-2D target in the [Abaddon engine skill](../abaddon-engine/SKILL.md). Identify which changes affect the 2D floor contract versus 3D presentation. Verify any renderer change preserves the meaning of saved coordinates, collision footprints, and interaction range.
+
 ## Default Execution Pattern
 
 For most coding tasks, follow this sequence:

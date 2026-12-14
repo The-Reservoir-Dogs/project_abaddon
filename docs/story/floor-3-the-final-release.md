@@ -6,6 +6,8 @@
 
 ## Scenes
 
+In the overhead view, powered surveillance cameras show their coverage on the floor plan. Going dark removes those cones so players can see the effect of their SQL changes.
+
 ### 1. Go dark
 
 | Step | Goal | SQL purpose |
