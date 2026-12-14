@@ -18,7 +18,7 @@
 
 ### 2. The alarm
 
-Mira wakes up confused, and Zolom explains through her chip. The group heads for the lift, avoiding the bots' cameras. Then an alarm sounds: changing chip status triggered it, and the bots start moving toward the lift.
+Mira wakes up confused, and Zolom explains through her chip. The group heads for the lift, avoiding the bots' camera coverage shown on the 2D floor plan. Then an alarm sounds: changing chip status triggered it, and the bots start moving toward the lift.
 
 > **Rico:** We need to cover our tracks in the workers table.
 

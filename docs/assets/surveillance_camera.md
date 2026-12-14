@@ -2,7 +2,7 @@
 
 ## What it is
 
-A CCTV camera watches an area. In the world it shows a vision cone on the floor.
+A CCTV camera watches an area. Render the camera as a 3D prop, and draw its coverage cone on the 2D floor plane. The cone follows the gameplay facing direction and disappears when the camera loses power.
 
 Database: `game` (one per floor). Each camera is also a row in `devices`, which gives it a sector and power.
 

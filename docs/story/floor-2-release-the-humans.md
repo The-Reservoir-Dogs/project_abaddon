@@ -48,7 +48,7 @@ The alarm sounds again, and bots that aren't in the workers table start moving t
 
 > **Zolom:** Floor 3 holds the main database, where every chip's software update is stored. We find the release that freed us and send it again to the whole world.
 
-Rico holds off the bots on Floor 1 and Mira guards the ground floor. The player climbs to Floor 3 through a vent.
+Rico holds off the bots on Floor 1 and Mira guards the ground floor. The player takes a vent route to Floor 3. In the semi-2D view, the vent is an interaction point on the floor plan; using it transitions to the destination rather than adding vertical movement.
 
 ## Expected outcome
 

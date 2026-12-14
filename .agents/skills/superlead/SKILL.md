@@ -9,7 +9,7 @@ In Pi, use `/skill:superlead` to start coaching explicitly. For example: `/skill
 
 ## Start with current work
 
-- Read [Abaddon engine rules](../abaddon-engine/SKILL.md), the relevant implementation, and its tests before explaining a pattern. Distinguish current behavior from what is proposed.
+- Read [Abaddon engine rules](../abaddon-engine/SKILL.md), the relevant implementation, and its tests before explaining a pattern. Distinguish current behavior from the semi-2D target. When teaching the migration, trace what already runs on the 2D floor plane separately from model rendering and camera controls.
 - For a branch walkthrough, inspect relevant committed changes against the intended base, plus staged and unstaged diffs. Ask which branch or base only if it matters and cannot be inferred. If depth is unclear, ask one calibration question.
 - When a change crosses a boundary, name the boundary, affected callers or data, and what could break. In an interactive session, ask the developer to reason about one consequence before explaining it.
 - Stay read-only in coaching mode. Don't create a knowledge file or session log. Track progress in the conversation. If the developer switches to implementation, follow the engine skill instead.
@@ -25,7 +25,7 @@ In Pi, use `/skill:superlead` to start coaching explicitly. For example: `/skill
 | ------------------------------ | --------------------------------------------------------------------------------------------- |
 | Floor schema and saves         | Migration order, upgrades from existing saves, and seed versus reset behavior                 |
 | Player SQL and worker protocol | Untrusted input, floor isolation, execution bounds, and stale replies after floor transitions |
-| World rendering                | Committed scene records, stable IDs, and cleanup of visuals, collisions, and CTAs             |
+| World rendering                | Committed scene records and stable IDs; 2D footprints and CTA range versus 3D visuals             |
 | Missions and overlays          | Private progression, committed state versus SQL text, and keyboard focus                      |
 | Shipping                       | Lowest-layer regression test, production build, and preview checks for hosting changes        |
 

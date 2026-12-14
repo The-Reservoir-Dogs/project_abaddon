@@ -1,6 +1,6 @@
 # Floor 0 — The Revelation
 
-**Setting:** Ground floor. The player is working at their desktop.
+**Setting:** Ground floor. The overhead view shows the player's desktop as a distinct prop on the floor plan. Zolom's opening prompt points to that desk.
 
 **Module:** 0 — Reading Data
 

@@ -6,6 +6,10 @@ Coolant pumps push cold liquid through pipes to carry heat away from servers. Wi
 
 Database: `game` (one per floor). Each cooling unit is also a row in `devices`, which gives it a sector and power.
 
+## Semi-2D presentation
+
+Use a 3D pump model with motion and a status cue visible from overhead. Keep editable pumps separate from static pipe art.
+
 ## Main attributes
 
 ### 1. Power state (on / off)
