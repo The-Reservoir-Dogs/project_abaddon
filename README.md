@@ -12,6 +12,14 @@ The playable build still uses the previous third-person 3D view. See the [engine
 - **PGlite** runs PostgreSQL in a browser worker. The SQL editor reads and edits the current floor's gameplay tables; committed changes update the live scene.
 - **IndexedDB** stores world data separately per save slot and floor. Data survives closing the tab on the same browser profile and site. Local and hosted builds have separate saves; there is no cloud sync.
 
+## Planned database split
+
+1. **Floor databases** keep one player-queryable database per floor and save. Asset tables hold documented attributes; separate placement records hold position and size and reference asset rows.
+2. **Private gameplay database** ships with the game and defines missions, milestones, dialogue, guidance, and what unlocks next. The player SQL editor cannot access it.
+3. **Player save database** tracks where the player is and what they completed. Planned **Export Save** and **Import Save** actions use a versioned `.sql` file that restores progress and committed floor edits on another machine running a compatible game version.
+
+See the [engine rules](.agents/skills/abaddon-engine/SKILL.md#database-boundaries) for ownership and import rules. This split and SQL save transfer are not implemented yet.
+
 ## Local setup
 
 Install **Node.js 24+**, npm, and Git. Use a browser with WebGL 2 enabled. No credentials, `.env` file, or PostgreSQL server are needed to run locally.

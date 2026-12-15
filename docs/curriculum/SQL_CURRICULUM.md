@@ -44,7 +44,7 @@ In the semi-2D game, keep each SQL objective independent of the view. Use the ov
 
 | Sub-concept | % |
 |---|---:|
-| 1.1 Switching databases and listing tables | 4 |
+| 1.1 Inspecting named data areas and listing tables on the current floor | 4 |
 | 1.2 Comparisons, `IN` and `OR` | 5 |
 | 1.3 `DISTINCT` | 4 |
 | 1.4 `UPDATE … SET … WHERE` | 4 |

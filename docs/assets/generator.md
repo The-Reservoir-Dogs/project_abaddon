@@ -6,7 +6,7 @@ A diesel generator that powers the building when mains power is cut. Each floor 
 
 When a floor loses mains power, its backup turns on automatically. If the whole building loses mains, every floor's backup turns on. How the switch-over happens is not exposed to the player.
 
-Database: `datacenter` (shared by the whole building, not a floor database).
+Database: each floor database holds that floor's mains feed and backup. A building-wide outage affects all floors through game logic, not through a shared player-queryable database.
 
 ## Main attributes
 
@@ -24,7 +24,7 @@ Database: `datacenter` (shared by the whole building, not a floor database).
 
 ## Rules
 
-- One backup per floor.
+- One mains feed and one backup per floor.
 - `0` fuel means `fault`.
 
 ## Tables
@@ -37,7 +37,7 @@ CREATE TABLE mains (
 
 CREATE TABLE power_backups (
     backup_id    text PRIMARY KEY,
-    floor_id     integer NOT NULL UNIQUE CHECK (floor_id BETWEEN 1 AND 5),
+    mains_id     text NOT NULL UNIQUE REFERENCES mains (mains_id),
     state        text NOT NULL DEFAULT 'standby' CHECK (state IN ('standby', 'running', 'fault')),
     fuel_percent integer NOT NULL DEFAULT 100 CHECK (fuel_percent BETWEEN 0 AND 100),
     CHECK (fuel_percent > 0 OR state = 'fault')

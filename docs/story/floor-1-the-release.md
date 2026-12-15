@@ -10,7 +10,7 @@
 
 | Step | What happens | SQL purpose |
 |---|---|---|
-| 1 | The player inspects the floor's available data, including the areas labelled `second_floor` and `backup` | Inspect floor data and list tables; curriculum concept: switching databases |
+| 1 | The player inspects the floor's available data, including the areas labelled `second_floor` and `backup` | Inspect named data areas and list tables on the current floor |
 | 2 | The `backup` records include a `workers` table. Zolom recognises some of his friends. | `SELECT` |
 | 3 | Zolom: "Let's not release everyone, or they'll find us. Only the C++ and CUDA experts." | Comparisons, `IN`, `OR` |
 | 4 | The player reads `activation_status`, then finds its unique values | `SELECT`, `DISTINCT` |

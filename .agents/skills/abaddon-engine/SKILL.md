@@ -17,11 +17,35 @@ This skill defines the semi-2D target. Inspect the current implementation before
 ## World and SQL
 
 - Build the overhead semi-2D view in Three.js, with 3D assets. Use floor `x/y` and `width/height` for placement and footprints. Movement, collision, and interaction range stay on that 2D plane; model elevation and occlusion stay in the renderer. Preserve saved coordinates and do not use `layer` as elevation.
-- Use a separate game database per floor, not one campaign database partitioned by schema. Bind player queries to the floor occupied when Run is pressed; never let SQL select another game's or floor's database.
-- Make floor records authoritative for every canvas object's gameplay state. Each field has one owner; use a stable `world.scene_objects` projection for generic objects and typed floor tables. Seed the scene from records, never from a parallel hardcoded map. Assets, rendering rules, and transient animation frames can live in code.
-- Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change; updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys and render only committed data. No reload needed.
-- Use one common SQL runner. Treat player SQL and row values as untrusted. Keep floor databases isolated from each other and from saves, mission progress, host capabilities, and external data. Restrict player execution to supported reads and DML on allowed gameplay data, bound execution and output, and use schema constraints for valid world records. Bind parameters for app-generated queries.
-- Keep tutorial progression separate from world editing. Store checkpoint definitions with floor content and completions in private saves. Match SQL by results or committed state, not query text; never expose grading or expected outputs in gameplay. Experimental edits must not auto-complete locked checkpoints. Provide a clearly confirmed floor reset and a recovery path if players delete required objects.
+- Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change once its asset and placement are committed. Updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys and render only committed data. No reload needed.
+- Use one common SQL runner. Treat player SQL and row values as untrusted. Restrict player execution to supported reads and DML on allowed floor data, bound execution and output, and use schema constraints for valid world records. Bind parameters for app-generated queries.
+- Match checkpoints by query results or committed state, not query text. Experimental edits must not auto-complete locked checkpoints. Provide a clearly confirmed floor reset and a recovery path if players delete required objects.
+
+## Database boundaries
+
+This is the target design. See the [README](../../../README.md#how-the-current-build-works) for current behavior.
+
+1. **Floor databases — world state.** Keep one database per floor per save, not one campaign database partitioned by schema. Bind player SQL to the floor occupied when Run is pressed. Typed asset tables hold only IDs and attributes in the [asset specs](../../../docs/assets/). Separate placement records hold position and size (`x`, `y`, `width`, `height`) and reference asset rows by stable ID. Use real foreign keys to the relevant asset table in the same floor database; deleting an asset removes its placement, while deleting a placement need not delete the asset. The stable `world.scene_objects` view combines placement and asset state for the renderer. Seed both from records, not a parallel hardcoded prop map. Models, rendering rules, and transient animation can live in code. Building-wide events are coordinated by game code, not by letting floor SQL reach other stores.
+2. **Gameplay database — authored rules.** Ship mission and milestone definitions, dialogue and guidance, checkpoint criteria, object-to-mission bindings, and unlock order here. It is read-only to the running game and unavailable to player SQL. Only present active guidance and feedback, not grading criteria or expected outputs. This is an app boundary, not a promise of secrecy against browser inspection. Author definitions with floor content; use stable IDs to refer to them across stores, not cross-database foreign keys.
+3. **Player save database — per-save state.** Keep the current floor, active and completed milestones and missions, and resume state here. Player SQL cannot access it. Store committed world edits only in the floor databases during play. For transfer, export one versioned `.sql` file containing progress and committed floor state together; do not include the authored gameplay database or DB internals. A progress-only export could resume a mission in a world that no longer matches the save.
+
+### World and mission lifecycle
+
+- Use separate placement tables keyed by the asset ID when a floor allows one placement per asset. For example, [desktop placement](../../../docs/assets/desktop_workstation.md#example-placement) uses a real foreign key. Do not emulate foreign keys with an asset type and an unchecked ID. A placement is required for rendering, collision, or interaction; an asset row can exist without placement.
+- When a player acts, the game evaluates the active checkpoint against query results or committed floor state. The gameplay database defines what unlocks next; the player save records the result. Resolve object bindings by floor and stable asset ID. If a bound asset or placement is missing, do not advance the mission and offer the floor recovery path.
+- Keep floor reset separate from save import. A confirmed floor reset restores that floor's authored defaults and reconciles affected player progress; it does not rewrite mission definitions or reset unrelated floor databases.
+
+### SQL save transfer
+
+- Offer **Export Save** and **Import Save** outside the gameplay SQL editor. Show save details and compatibility before importing. Import into a new slot by default; require explicit confirmation to replace an existing save.
+- Treat the SQL file as data, not a script to execute. Accept only the game's versioned format with allowlisted tables and literal values. Validate IDs, references, size, and supported versions; rebuild records with parameterized writes. Reject malformed or unsupported files without changing active saves.
+- Finish in-flight writes before exporting and pause updates until progress and floor snapshots are captured. Stage imported progress and floor data together. Make the imported slot available only after validation, any supported migrations, and all writes succeed.
+
+### Upgrade from existing saves
+
+- Migrate existing floor databases in place: backfill placement from current asset rows before removing mixed-in geometry fields. Preserve stable IDs, saved geometry, player edits, and the `world.scene_objects` contract. Do not reintroduce deleted seed records.
+- Move existing completion and resume state into the player save database using versioned migrations. Keep old progress readable until the new save has been validated and written. Do not silently start a new game if migration fails.
+- Verify an upgrade from an edited save and an export/import round trip in a fresh browser profile. Check that imported deletions stay deleted, the active mission resumes against the restored world, and a corrupt file leaves the active save unchanged.
 
 ## Canvas and controls
 
@@ -34,11 +58,11 @@ This skill defines the semi-2D target. Inspect the current implementation before
 
 | Location                   | Owns                                                                             |
 | -------------------------- | -------------------------------------------------------------------------------- |
-| `src/main.ts`, `src/game/` | App wiring; floor lifecycle, routing and private progress                        |
+| `src/main.ts`, `src/game/` | App wiring; floor lifecycle, routing, private gameplay rules and save lifecycle   |
 | `src/engine/`              | Scene contract, reconciliation, Three.js handles, kind registry, and input routing |
-| `src/db/`                  | Worker, typed protocol, SQL policy, storage and shared migrations                |
-| `src/floors/`              | Catalog and per-floor manifest, migrations, seed, dialogue, and mission          |
-| `src/ui/`                  | SQL editor and DOM dialogue overlays                                             |
+| `src/db/`                  | Worker, typed protocol, SQL policy, database storage, migrations and save format   |
+| `src/floors/`              | Catalog and per-floor manifests, migrations, seeds, authored dialogue and missions |
+| `src/ui/`                  | SQL editor, DOM dialogue overlays, save import and export controls                                             |
 | `public/assets/`, `tests/` | Cleared art; unit, real DB integration, and browser tests                        |
 
 - Trace callers, tests, and data contracts before editing; fix the root cause in the owning module. Keep SQL out of Three.js code, Three.js calls out of DB/UI modules, and floor-specific branches out of shared engine code. Floor missions consume events/snapshots and return effects instead of calling renderer or DB directly.
