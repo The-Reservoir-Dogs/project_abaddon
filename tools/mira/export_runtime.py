@@ -227,7 +227,7 @@ data["materials"] = [
         },
         "emissiveTexture": {"index": 2},
         "emissiveFactor": [1, 1, 1],
-        "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 1.65}},
+        "extensions": {"KHR_materials_emissive_strength": {"emissiveStrength": 2.2}},
     }
 ]
 data.setdefault("extensionsUsed", []).append("KHR_materials_emissive_strength")
