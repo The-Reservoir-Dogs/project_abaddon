@@ -67,7 +67,7 @@ export function createCanvas(
   let destroyed = false
   const avatarReady = loader
     .loadAsync(
-      `${import.meta.env.BASE_URL}assets/ground-floor/charcter/brute-mech/brute-mech.glb`,
+      `${import.meta.env.BASE_URL}assets/ground-floor/charcter/frost-hacker/frost-hacker.glb`,
     )
     .then(({ scene: model, animations }) => {
       const dispose = () =>
