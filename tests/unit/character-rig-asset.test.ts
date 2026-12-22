@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-for (const name of ['brute-mech', 'frost-hacker'])
+for (const name of ['brute-mech', 'frost-hacker', 'cyber-brawler'])
   test(`${name} ships a skinned mesh with idle, walk and run clips`, () => {
     const bytes = readFileSync(
       new URL(
