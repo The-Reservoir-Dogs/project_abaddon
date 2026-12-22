@@ -13,6 +13,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { diffScene } from './reconcile.ts'
 import {
   inRooms,
@@ -55,6 +56,7 @@ export function createCanvas(
   const light = new PointLight(0xe2e8f0, 58000, 340, 2)
   scene.add(light)
   const loader = new GLTFLoader()
+  loader.setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
   const avatar = new Group()
   avatar.visible = false
