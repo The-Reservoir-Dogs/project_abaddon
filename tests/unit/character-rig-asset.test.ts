@@ -2,11 +2,17 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 
-for (const name of ['brute-mech', 'frost-hacker', 'cyber-brawler'])
+for (const name of [
+  'brute-mech',
+  'frost-hacker',
+  'cyber-brawler',
+  'cyber-drifter',
+  'neon-operative',
+])
   test(`${name} ships a skinned mesh with idle, walk and run clips`, () => {
     const bytes = readFileSync(
       new URL(
-        `../../public/assets/ground-floor/charcter/${name}/${name}.glb`,
+        `../../public/assets/ground-floor/characters/${name}/${name}.glb`,
         import.meta.url,
       ),
     )

@@ -3,3 +3,14 @@ https://poly.pizza/m/gKLBoRsyKe
 https://creativecommons.org/publicdomain/zero/1.0/
 
 Air Handler, Coolant Pump, and Scanner Gantry: original Abaddon assets authored in Blockbench. Editable sources are included beside the GLB exports.
+
+characters/brute-mech: "Proteus Exosuit" generated on Meshy by the project team.
+https://www.meshy.ai/posts/proteus-exosuit-019feb5b-10f1-7347-9b2c-0b381cf31c98
+
+characters/neon-operative, cyber-brawler, cyber-drifter, frost-hacker: generated on Tripo Studio by the project team.
+https://studio.tripo3d.ai/3d-model/a-female-cyborg-character-wearing-a-slim-fit-black-tactical-bodysuit-f-a87e0679-7298-4e02-9359-46bff08fe17c
+https://studio.tripo3d.ai/3d-model/a-muscular-man-named-ramskulk-wearing-a-black-tank-top-and-dark-tactic-dcd23112-2ce9-4e54-ba10-4d882cdec8bb
+https://studio.tripo3d.ai/3d-model/a-standing-male-cyborg-with-a-highly-detailed-mechanical-prosthetic-le-e56e4a03-2462-4165-8f8a-d40cc6fd8194
+https://studio.tripo3d.ai/3d-model/cyberpunk-female-character-wearing-a-black-and-teal-tactical-jacket-c-0908a973-fa93-4503-afe2-2d309eca951f
+
+Skeletons and idle, walk and run clips for these five characters are original Abaddon work.

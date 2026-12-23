@@ -15,7 +15,7 @@ import {
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 const assetUrl = new URL(
-  '../../public/assets/ground-floor/charcter/mira/mira.glb',
+  '../../public/assets/ground-floor/characters/mira/mira.glb',
   import.meta.url,
 )
 
