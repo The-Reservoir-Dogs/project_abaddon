@@ -13,7 +13,6 @@ import {
   WebGLRenderer,
 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { diffScene } from './reconcile.ts'
 import {
   inRooms,
@@ -31,7 +30,6 @@ import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 
 const turnLeft = 'arrowleft'
 const turnRight = 'arrowright'
-const runKey = 'shift'
 const controls: Record<string, readonly [number, number]> = {
   a: [-1, 0],
   d: [1, 0],
@@ -57,18 +55,15 @@ export function createCanvas(
   const light = new PointLight(0xe2e8f0, 58000, 340, 2)
   scene.add(light)
   const loader = new GLTFLoader()
-  loader.setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
   const avatar = new Group()
   avatar.visible = false
   scene.add(avatar)
   let avatarCleanup: (() => void) | undefined
-  let animateAvatar = (_dt: number, _moving: boolean, _running: boolean) => {}
+  let animateAvatar = (_dt: number, _moving: boolean) => {}
   let destroyed = false
   const avatarReady = loader
-    .loadAsync(
-      `${import.meta.env.BASE_URL}assets/ground-floor/characters/brute-mech/brute-mech.glb`,
-    )
+    .loadAsync(`${import.meta.env.BASE_URL}assets/ground-floor/hoodie.glb`)
     .then(({ scene: model, animations }) => {
       const dispose = () =>
         model.traverse((node) => {
@@ -99,12 +94,9 @@ export function createCanvas(
       const walk = mixer.clipAction(
         animations.find((clip) => clip.name.endsWith('|Walk'))!,
       )
-      const run = mixer.clipAction(
-        animations.find((clip) => clip.name.endsWith('|Run'))!,
-      )
       let action = idle.play()
-      animateAvatar = (dt, moving, running) => {
-        const next = moving ? (running ? run : walk) : idle
+      animateAvatar = (dt, moving) => {
+        const next = moving ? walk : idle
         if (action !== next) {
           action.fadeOut(0.14)
           next.reset().fadeIn(0.14).play()
@@ -131,10 +123,7 @@ export function createCanvas(
       if (
         document.activeElement !== canvas ||
         !gameplayActive() ||
-        (!Object.hasOwn(controls, key) &&
-          key !== turnLeft &&
-          key !== turnRight &&
-          key !== runKey)
+        (!Object.hasOwn(controls, key) && key !== turnLeft && key !== turnRight)
       )
         return
       event.preventDefault()
@@ -374,9 +363,7 @@ export function createCanvas(
     }
     heading += turn * dt * 1.9
     if (player) {
-      const running = keys.has(runKey)
-      const step =
-        ((running ? 400 : 230) * dt) / Math.max(1, Math.hypot(dx, dy))
+      const step = (230 * dt) / Math.max(1, Math.hypot(dx, dy))
       const vx = (Math.cos(heading) * dx - Math.sin(heading) * dy) * step
       const vz = (Math.sin(heading) * dx + Math.cos(heading) * dy) * step
       const beforeX = position.x
@@ -397,7 +384,6 @@ export function createCanvas(
       animateAvatar(
         reducedMotion.matches ? 0 : dt,
         moving && !reducedMotion.matches,
-        running,
       )
       followCamera(x, z)
     }

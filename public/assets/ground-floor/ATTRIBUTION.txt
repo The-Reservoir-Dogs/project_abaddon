@@ -13,4 +13,4 @@ https://studio.tripo3d.ai/3d-model/a-muscular-man-named-ramskulk-wearing-a-black
 https://studio.tripo3d.ai/3d-model/a-standing-male-cyborg-with-a-highly-detailed-mechanical-prosthetic-le-e56e4a03-2462-4165-8f8a-d40cc6fd8194
 https://studio.tripo3d.ai/3d-model/cyberpunk-female-character-wearing-a-black-and-teal-tactical-jacket-c-0908a973-fa93-4503-afe2-2d309eca951f
 
-Skeletons and idle, walk and run clips for these five characters are original Abaddon work.
+Each character folder holds its runtime GLB, a preview PNG and <name>.rig.mjs, the original Abaddon script that adds the skeleton and the Idle, Walk and Run clips.
