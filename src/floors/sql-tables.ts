@@ -1,4 +1,5 @@
 const placement = 'x y width height layer label solid cta_key'
+const assetFields = 'label solid cta_key'
 const assets =
   'player server-rack lockers crate chair bench plant vending cooler sofa meeting-table board server coffee-table stool battery kiosk barrier med-pod bunk reactor air-handler coolant-pump scanner-gantry'
 
@@ -24,13 +25,13 @@ export const objectTables = {
   desktops: {
     name: 'ground_floor.desktops',
     key: 'desktop_id',
-    columns: `desktop_id operator_name ${placement}`,
+    columns: `desktop_id operator_name ${assetFields}`,
     choices: { solid: 'TRUE FALSE', cta_key: "NULL 'desktop-contact'" },
   },
   elevators: {
     name: 'ground_floor.elevators',
     key: 'elevator_id',
-    columns: `elevator_id door_state current_floor ${placement}`,
+    columns: `elevator_id door_state current_floor ${assetFields}`,
     choices: {
       door_state: "'open' 'closed'",
       current_floor: '0 1 2 3 4 5',

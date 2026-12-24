@@ -9,34 +9,76 @@ import annexSeed from '../floors/ground-floor/seed-annex.sql?raw'
 import threeDimensions from '../floors/ground-floor/004_three_dimensions.sql?raw'
 import layout3d from '../floors/ground-floor/layout-3d.sql?raw'
 import fixtureAlignment from '../floors/ground-floor/005_fixture_alignment.sql?raw'
+import placements from '../floors/ground-floor/006_placements.sql?raw'
+import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
-async function seed(tx: Transaction, floorId: string) {
-  if (!Object.hasOwn(floorCatalog, floorId)) return
-  await tx.exec(floorCatalog[floorId as keyof typeof floorCatalog].seed)
-  if (floorId === groundFloor) {
-    await tx.query(
-      `INSERT INTO ground_floor.desktops
-      (desktop_id, label, x, y, width, height, layer, solid, cta_key, operator_name)
-      VALUES ('desk-01', 'Intake Desk', 459, 189, 104, 83, 10, true, 'desktop-contact', $1),
-             ('desk-02', 'Dispatch Desk', 611, 189, 104, 83, 10, true, NULL, 'Nora'),
-             ('desk-03', 'Operations Desk', 763, 189, 104, 83, 10, true, NULL, 'Mina'),
-             ('desk-04', 'Service Desk', 459, 431, 104, 83, 10, true, NULL, 'Jules'),
-             ('desk-05', 'Records Desk', 611, 431, 104, 83, 10, true, NULL, 'Rowan'),
-             ('desk-06', 'Facilities Desk', 763, 431, 104, 83, 10, true, NULL, 'Ivo')`,
-      [playerName],
-    )
-  }
+type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
+
+const groundUpgrades = [
+  { sql: expansion, upgradeSeed: expansionSeed },
+  { sql: annex, upgradeSeed: annexSeed },
+  { sql: threeDimensions, upgradeSeed: layout3d },
+  { sql: fixtureAlignment },
+  { sql: placements },
+]
+
+function floorOf(floorId: string): Floor | undefined {
+  return Object.hasOwn(floorCatalog, floorId)
+    ? floorCatalog[floorId as keyof typeof floorCatalog]
+    : undefined
+}
+
+function migrationsFor(floorId: string, floor: Floor | undefined) {
+  return [
+    { sql: worldMigration },
+    { sql: kindsMigration },
+    ...(floor ? [{ sql: floor.migration, floorSeed: true }] : []),
+    ...(floorId === groundFloor ? groundUpgrades : []),
+  ].map((step, index) => ({ ...step, version: index + 1 }))
+}
+
+async function seedLegacyGroundDesks(tx: Transaction) {
+  await tx.query(
+    `INSERT INTO ground_floor.desktops
+    (desktop_id, label, x, y, width, height, layer, solid, cta_key, operator_name)
+    VALUES ('desk-01', 'Intake Desk', 459, 189, 104, 83, 10, true, 'desktop-contact', $1),
+           ('desk-02', 'Dispatch Desk', 611, 189, 104, 83, 10, true, NULL, 'Nora'),
+           ('desk-03', 'Operations Desk', 763, 189, 104, 83, 10, true, NULL, 'Mina'),
+           ('desk-04', 'Service Desk', 459, 431, 104, 83, 10, true, NULL, 'Jules'),
+           ('desk-05', 'Records Desk', 611, 431, 104, 83, 10, true, NULL, 'Rowan'),
+           ('desk-06', 'Facilities Desk', 763, 431, 104, 83, 10, true, NULL, 'Ivo')`,
+    [playerName],
+  )
+}
+
+async function seedAuthoredGround(tx: Transaction) {
+  await tx.query(
+    `INSERT INTO ground_floor.desktops
+    (desktop_id, label, solid, cta_key, operator_name)
+    VALUES ('desk-01', 'Intake Desk', true, 'desktop-contact', $1),
+           ('desk-02', 'Dispatch Desk', true, NULL, 'Nora'),
+           ('desk-03', 'Operations Desk', true, NULL, 'Mina'),
+           ('desk-04', 'Service Desk', true, NULL, 'Jules'),
+           ('desk-05', 'Records Desk', true, NULL, 'Rowan'),
+           ('desk-06', 'Facilities Desk', true, NULL, 'Ivo')`,
+    [playerName],
+  )
+  await tx.exec(authoredGround)
+}
+
+async function seedNewFloor(tx: Transaction, floorId: string) {
+  if (floorId === groundFloor) return seedAuthoredGround(tx)
+  const floor = floorOf(floorId)
+  if (floor) await tx.exec(floor.seed)
 }
 
 export async function resetFloor(tx: Transaction, floorId: string) {
   await tx.exec('TRUNCATE world.objects, abaddon_internal.departure')
   if (floorId === groundFloor)
     await tx.exec(
-      'TRUNCATE ground_floor.desktops, ground_floor.elevators, world.npcs',
+      'TRUNCATE ground_floor.desktops, ground_floor.elevators, world.npcs CASCADE',
     )
-  await seed(tx, floorId)
-  if (floorId === groundFloor)
-    await tx.exec(expansionSeed + annexSeed + layout3d + fixtureAlignment)
+  await seedNewFloor(tx, floorId)
 }
 
 export async function openFloorStore(
@@ -56,33 +98,24 @@ export async function openFloorStore(
       const { rows } = await tx.query<{ version: number }>(
         'SELECT version FROM abaddon_internal.schema_migrations',
       )
-      const floor = Object.hasOwn(floorCatalog, floorId)
-        ? floorCatalog[floorId as keyof typeof floorCatalog]
-        : undefined
-      for (const [index, sql] of [
-        worldMigration,
-        kindsMigration,
-        floor?.migration,
-        ...(floorId === groundFloor
-          ? [expansion, annex, threeDimensions, fixtureAlignment]
-          : []),
-      ].entries()) {
-        const version = index + 1
-        if (
-          rows.some((row) => row.version === version) ||
-          (version === 3 && !floor)
-        )
-          continue
-        if (sql) await tx.exec(sql)
-        if (version === 3) await seed(tx, floorId)
-        if (version === 4) await tx.exec(expansionSeed)
-        if (version === 5) await tx.exec(annexSeed)
-        if (version === 6) await tx.exec(layout3d)
+      const applied = new Set(rows.map((row) => row.version))
+      const fresh = applied.size === 0
+      const floor = floorOf(floorId)
+      for (const step of migrationsFor(floorId, floor)) {
+        if (applied.has(step.version)) continue
+        if (step.sql) await tx.exec(step.sql)
+        if (!fresh && step.floorSeed && floor) {
+          await tx.exec(floor.seed)
+          if (floorId === groundFloor) await seedLegacyGroundDesks(tx)
+        }
+        if (!fresh && 'upgradeSeed' in step && step.upgradeSeed)
+          await tx.exec(step.upgradeSeed)
         await tx.query(
           'INSERT INTO abaddon_internal.schema_migrations VALUES ($1)',
-          [version],
+          [step.version],
         )
       }
+      if (fresh) await seedNewFloor(tx, floorId)
     })
     return db
   } catch (error) {

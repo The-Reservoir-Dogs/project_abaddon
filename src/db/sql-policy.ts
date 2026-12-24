@@ -6,6 +6,8 @@ const relations = new Set([
   'world.scene_objects',
   'ground_floor.desktops',
   'ground_floor.elevators',
+  'ground_floor.desktop_placements',
+  'ground_floor.elevator_placements',
   'information_schema.columns',
   'information_schema.tables',
 ])
