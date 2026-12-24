@@ -1,3 +1,4 @@
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import {
   AnimationMixer,
   Box3,
@@ -53,7 +54,7 @@ export function createCanvas(
   scene.add(new HemisphereLight(0xc3dcff, 0xa6adb8, 3.55))
   const light = new PointLight(0xe2e8f0, 58000, 340, 2)
   scene.add(light)
-  const loader = new GLTFLoader()
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
   const characters = createCharacters(loader)
   const hero = characters.spawn('rico')

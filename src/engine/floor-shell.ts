@@ -1,3 +1,4 @@
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import {
   BoxGeometry,
   CanvasTexture,
@@ -224,7 +225,7 @@ export function createFloorShell(plan: FloorPlan) {
     pillar: 'wall-pillar',
     light: 'ceiling-light-panel',
   } as const
-  const loader = new GLTFLoader()
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   for (const [group, asset] of Object.entries(assets) as [
     keyof typeof assets,
     string,
