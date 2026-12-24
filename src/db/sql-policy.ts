@@ -8,6 +8,12 @@ const relations = new Set([
   'ground_floor.elevators',
   'ground_floor.desktop_placements',
   'ground_floor.elevator_placements',
+  'ground_floor.pdus',
+  'ground_floor.sectors',
+  'ground_floor.devices',
+  'ground_floor.device_power',
+  'ground_floor.servers',
+  'ground_floor.missions',
   'information_schema.columns',
   'information_schema.tables',
 ])

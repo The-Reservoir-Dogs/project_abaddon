@@ -11,6 +11,10 @@ import layout3d from '../floors/ground-floor/layout-3d.sql?raw'
 import fixtureAlignment from '../floors/ground-floor/005_fixture_alignment.sql?raw'
 import placements from '../floors/ground-floor/006_placements.sql?raw'
 import staff from '../floors/ground-floor/007_staff.sql?raw'
+import devices from '../floors/ground-floor/008_devices.sql?raw'
+import devicesSeed from '../floors/ground-floor/seed-devices.sql?raw'
+import devicesLink from '../floors/ground-floor/008_link.sql?raw'
+import replicaLayout from '../floors/ground-floor/009_replica_layout.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -23,6 +27,8 @@ const groundUpgrades: Migration[] = [
   { sql: fixtureAlignment },
   { sql: placements },
   { sql: staff },
+  { sql: `${devices}\n${devicesSeed}\n${devicesLink}` },
+  { sql: replicaLayout },
 ]
 
 function floorOf(floorId: string): Floor | undefined {
@@ -56,6 +62,7 @@ async function seedLegacyGroundDesks(tx: Transaction) {
 }
 
 async function seedAuthoredGround(tx: Transaction) {
+  await tx.exec(devicesSeed)
   await tx.query(
     `INSERT INTO ground_floor.desktops
     (desktop_id, label, solid, cta_key, operator_name)
@@ -68,6 +75,12 @@ async function seedAuthoredGround(tx: Transaction) {
     [playerName],
   )
   await tx.exec(authoredGround)
+  await tx.exec(`UPDATE ground_floor.desktops AS desktop SET mission_id = assignment.mission_id
+    FROM (VALUES ('desk-01', 'intake-queue'), ('desk-02', 'dispatch-routes'),
+      ('desk-03', 'uptime-report'), ('desk-04', 'service-tickets'),
+      ('desk-05', 'records-audit'), ('desk-06', 'facility-checks'))
+      AS assignment (desktop_id, mission_id)
+    WHERE desktop.desktop_id = assignment.desktop_id`)
 }
 
 async function seedNewFloor(tx: Transaction, floorId: string) {
@@ -80,7 +93,7 @@ export async function resetFloor(tx: Transaction, floorId: string) {
   await tx.exec('TRUNCATE world.objects, abaddon_internal.departure')
   if (floorId === groundFloor)
     await tx.exec(
-      'TRUNCATE ground_floor.desktops, ground_floor.elevators, world.npcs CASCADE',
+      'TRUNCATE ground_floor.desktops, ground_floor.elevators, world.npcs, ground_floor.servers, ground_floor.devices, ground_floor.sectors, ground_floor.pdus, ground_floor.missions CASCADE',
     )
   await seedNewFloor(tx, floorId)
 }
