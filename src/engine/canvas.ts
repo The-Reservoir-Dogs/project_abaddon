@@ -23,21 +23,15 @@ import {
   type Footprint,
 } from './floor-plan.ts'
 import { createFloorShell } from './floor-shell.ts'
-import { readGamepad, type GamepadInput } from './gamepad.ts'
+import {
+  floorMovement,
+  isMovementKey,
+  readGamepad,
+  type GamepadInput,
+} from './gamepad.ts'
 import { createProps } from './props.ts'
 import { interactionRadius, walkNpc, type NpcMotion } from './wander.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
-
-const turnLeft = 'arrowleft'
-const turnRight = 'arrowright'
-const controls: Record<string, readonly [number, number]> = {
-  a: [-1, 0],
-  d: [1, 0],
-  arrowup: [0, -1],
-  w: [0, -1],
-  arrowdown: [0, 1],
-  s: [0, 1],
-}
 
 export function createCanvas(
   canvas: HTMLCanvasElement,
@@ -49,8 +43,8 @@ export function createCanvas(
   const haze = 0x28384b
   renderer.setClearColor(haze)
   const scene = new Scene()
-  scene.fog = new Fog(haze, 350, 1000)
-  const camera = new PerspectiveCamera(65, 1, 2, 1200)
+  scene.fog = new Fog(haze, 900, 1600)
+  const camera = new PerspectiveCamera(50, 1, 2, 2000)
   scene.add(new HemisphereLight(0xc3dcff, 0xa6adb8, 3.55))
   const light = new PointLight(0xe2e8f0, 58000, 340, 2)
   scene.add(light)
@@ -119,11 +113,10 @@ export function createCanvas(
     'keydown',
     (event) => {
       const key = event.key.toLowerCase()
-      if (key === 'escape') releaseMouse()
       if (
         document.activeElement !== canvas ||
         !gameplayActive() ||
-        (!Object.hasOwn(controls, key) && key !== turnLeft && key !== turnRight)
+        !isMovementKey(key)
       )
         return
       event.preventDefault()
@@ -136,64 +129,12 @@ export function createCanvas(
     (event) => keys.delete(event.key.toLowerCase()),
     { signal },
   )
-  let mouseLook = false
-  const releaseMouse = () => {
-    mouseLook = false
-    if (document.pointerLockElement === canvas) document.exitPointerLock()
-  }
-  window.addEventListener(
-    'blur',
-    () => {
-      keys.clear()
-      releaseMouse()
-    },
-    { signal },
-  )
-  canvas.addEventListener(
-    'blur',
-    () => {
-      keys.clear()
-      releaseMouse()
-    },
-    { signal },
-  )
+  window.addEventListener('blur', () => keys.clear(), { signal })
+  canvas.addEventListener('blur', () => keys.clear(), { signal })
   canvas.addEventListener(
     'click',
     () => {
-      if (!gameplayActive()) return
-      canvas.focus()
-      if (mouseLook) return
-      mouseLook = true
-      if (document.pointerLockElement !== canvas) {
-        try {
-          const capture = canvas.requestPointerLock?.()
-          void capture?.catch(() => {})
-        } catch (error) {
-          if (!(error instanceof DOMException)) throw error
-        }
-      }
-    },
-    { signal },
-  )
-  document.addEventListener(
-    'pointerlockchange',
-    () => {
-      mouseLook = document.pointerLockElement === canvas && gameplayActive()
-      if (!mouseLook) releaseMouse()
-    },
-    { signal },
-  )
-  document.addEventListener(
-    'mousemove',
-    (event) => {
-      if (
-        !mouseLook ||
-        !gameplayActive() ||
-        (document.pointerLockElement !== canvas && event.target !== canvas)
-      )
-        return
-      heading += event.movementX * 0.0028
-      pitch = Math.max(-0.28, Math.min(0.47, pitch + event.movementY * 0.0028))
+      if (gameplayActive()) canvas.focus()
     },
     { signal },
   )
@@ -211,8 +152,6 @@ export function createCanvas(
   let initialized = false
   let player: SceneObject | undefined
   let position = { x: 0, y: 0 }
-  let heading = 0
-  let pitch = 0
   let plan = initialPlan
   let shell: ReturnType<typeof createFloorShell> | undefined
   let walls: Footprint[] = []
@@ -233,8 +172,6 @@ export function createCanvas(
           new Vector3(x + width, ceilingHeight, y + height),
         ),
     )
-    heading = 0
-    pitch = 0
   }
   usePlan(initialPlan)
 
@@ -289,32 +226,11 @@ export function createCanvas(
     )
   }
 
-  const target = new Vector3()
-  const shoulder = new Vector3()
-  const eye = new Vector3()
   const ray = new Ray()
   const hit = new Vector3()
   function followCamera(x: number, z: number) {
-    target.set(x + Math.sin(heading) * 26, 53, z - Math.cos(heading) * 26)
-    const radius = 120 * Math.cos(pitch)
-    eye.set(
-      x - Math.sin(heading) * radius,
-      108 + 120 * Math.sin(pitch),
-      z + Math.cos(heading) * radius,
-    )
-    shoulder.set(x, 65, z)
-    ray.set(shoulder, hit.copy(eye).sub(shoulder).normalize())
-    let distance = eye.distanceTo(shoulder)
-    for (const wall of viewWalls) {
-      if (ray.intersectBox(wall, hit))
-        distance = Math.min(distance, shoulder.distanceTo(hit) - 5)
-    }
-    if (distance < 38) {
-      target.set(x, 54, z)
-      eye.set(x, 132, z + 0.01)
-      camera.position.copy(eye)
-    } else ray.at(distance, camera.position)
-    camera.lookAt(target)
+    camera.position.set(x, 560, z + 150)
+    camera.lookAt(x, 0, z)
     camera.updateMatrixWorld()
     light.position.set(x, 133, z)
   }
@@ -339,33 +255,11 @@ export function createCanvas(
     const dt = Math.min(elapsed / 1000, 0.05)
     lastFrame = now
     time += dt
-    let dx = 0
-    let dy = 0
-    for (const key of keys) {
-      const direction = controls[key]
-      if (!direction) continue
-      dx += direction[0]
-      dy += direction[1]
-    }
     const pad = document.hasFocus() ? readGamepad() : undefined
-    let turn = Number(keys.has(turnRight)) - Number(keys.has(turnLeft))
-    if (pad && gameplayActive()) {
-      const axis = (value = 0) => (Math.abs(value) > 0.25 ? value : 0)
-      if (!dx && !dy) {
-        dx =
-          Number(pad.buttons[15]?.pressed) - Number(pad.buttons[14]?.pressed) ||
-          axis(pad.axes[0])
-        dy =
-          Number(pad.buttons[13]?.pressed) - Number(pad.buttons[12]?.pressed) ||
-          axis(pad.axes[1])
-      }
-      turn ||= axis(pad.axes[2])
-    }
-    heading += turn * dt * 1.9
+    const move = floorMovement(keys, gameplayActive() ? pad : undefined)
     if (player) {
-      const step = (230 * dt) / Math.max(1, Math.hypot(dx, dy))
-      const vx = (Math.cos(heading) * dx - Math.sin(heading) * dy) * step
-      const vz = (Math.sin(heading) * dx + Math.cos(heading) * dy) * step
+      const vx = move.x * 230 * dt
+      const vz = move.y * 230 * dt
       const beforeX = position.x
       const beforeY = position.y
       if (vx && canMove(player, position, position.x + vx, position.y))
@@ -420,7 +314,7 @@ export function createCanvas(
             Math.max(-step, Math.min(step, open - handle.opening))
       }
       visual.root.visible =
-        visual.root.position.distanceToSquared(camera.position) < 900 ** 2
+        visual.root.position.distanceToSquared(camera.position) < 1400 ** 2
       if (!visual.root.visible) continue
       visual.animate(
         animationTime,
@@ -499,7 +393,7 @@ export function createCanvas(
         (next.id !== player?.id || next.x !== player.x || next.y !== player.y)
       ) {
         position = { x: next.x, y: next.y }
-        avatar.rotation.y = Math.PI - heading
+        avatar.rotation.y = Math.PI
       }
       player = next
       avatar.visible = Boolean(next)
@@ -558,7 +452,6 @@ export function createCanvas(
       destroyed = true
       renderer.setAnimationLoop(null)
       observer.disconnect()
-      releaseMouse()
       listeners.abort()
       shell?.dispose()
       props.dispose()

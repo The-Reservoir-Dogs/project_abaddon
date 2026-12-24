@@ -42,15 +42,6 @@ export function createFloorShell(plan: FloorPlan) {
     label,
   } of plan.rooms) {
     box(0x181e25, x + width / 2, -5, z + depth / 2, width, 10, depth)
-    box(
-      0x252c35,
-      x + width / 2,
-      ceilingHeight + 5,
-      z + depth / 2,
-      width,
-      10,
-      depth,
-    )
     for (let dx = 0; dx < width; dx += 128) {
       for (let dz = 0; dz < depth; dz += 128) {
         const w = Math.min(128, width - dx)
@@ -58,14 +49,9 @@ export function createFloorShell(plan: FloorPlan) {
         const cx = x + dx + w / 2
         const cz = z + dz + d / 2
         box(color, cx, -1, cz, w - 2, 3, d - 2)
-        box(0x3e495a, cx, ceilingHeight - 1, cz, w - 3, 2, d - 3)
         if ((dx + dz) % 256 !== 0) continue
-        box(0x232e3b, cx, ceilingHeight - 6, cz, 88, 10, 21)
-        const diffuser = (dx + 2 * dz) % 512 === 0 ? 0xaebdcc : accent
-        box(diffuser, cx, ceilingHeight - 12, cz, 74, 4, 9)
         box(accent, cx, 1, cz - d / 2 + 9, 27, 1, 3)
       }
-      box(0x202631, x + dx + 1, ceilingHeight - 8, z + depth / 2, 9, 16, depth)
     }
     const caption = document.createElement('canvas')
     caption.width = 512
@@ -154,9 +140,7 @@ export function createFloorShell(plan: FloorPlan) {
 
   const meshes = Array.from(batches, ([color, matrices]) => {
     const lit =
-      color === 0x72dce7 ||
-      color === 0xaebdcc ||
-      plan.rooms.some((room) => room.accent === color)
+      color === 0x72dce7 || plan.rooms.some((room) => room.accent === color)
     const material = new MeshStandardMaterial({
       color,
       roughness: 0.82,
