@@ -13,8 +13,9 @@ import placements from '../floors/ground-floor/006_placements.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
+type Migration = { sql: string; floorSeed?: boolean; upgradeSeed?: string }
 
-const groundUpgrades = [
+const groundUpgrades: Migration[] = [
   { sql: expansion, upgradeSeed: expansionSeed },
   { sql: annex, upgradeSeed: annexSeed },
   { sql: threeDimensions, upgradeSeed: layout3d },
@@ -29,12 +30,13 @@ function floorOf(floorId: string): Floor | undefined {
 }
 
 function migrationsFor(floorId: string, floor: Floor | undefined) {
-  return [
+  const steps: Migration[] = [
     { sql: worldMigration },
     { sql: kindsMigration },
     ...(floor ? [{ sql: floor.migration, floorSeed: true }] : []),
     ...(floorId === groundFloor ? groundUpgrades : []),
-  ].map((step, index) => ({ ...step, version: index + 1 }))
+  ]
+  return steps.map((step, index) => ({ ...step, version: index + 1 }))
 }
 
 async function seedLegacyGroundDesks(tx: Transaction) {
@@ -108,8 +110,7 @@ export async function openFloorStore(
           await tx.exec(floor.seed)
           if (floorId === groundFloor) await seedLegacyGroundDesks(tx)
         }
-        if (!fresh && 'upgradeSeed' in step && step.upgradeSeed)
-          await tx.exec(step.upgradeSeed)
+        if (!fresh && step.upgradeSeed) await tx.exec(step.upgradeSeed)
         await tx.query(
           'INSERT INTO abaddon_internal.schema_migrations VALUES ($1)',
           [step.version],
