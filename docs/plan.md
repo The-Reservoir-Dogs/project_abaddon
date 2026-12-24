@@ -2,113 +2,199 @@
 
 Branch: `feat/episode-1-revelation` from `origin/main` (`52bdceb`). Pull requests go from `srimanh/project_abaddon` into `The-Reservoir-Dogs/project_abaddon:main`.
 
-Sources: [engine rules](../.agents/skills/abaddon-engine/SKILL.md), [Floor 0 story](story/floor-0-the-revelation.md), [script](story/script.md), [SQL curriculum](curriculum/SQL_CURRICULUM.md), [asset specs](assets/), issues #19, #30, #37 and #17 (the merged baseline).
-
 ## Goal
 
-Replace the current prototype ground floor with the world the engine rules describe. The player should still play through the Episode 1 story from start to finish:
+Rebuild the Ground Floor with the new world assets, the new characters and the object rules from the asset specs. The player still plays the Episode 1 story from start to finish:
 
 **Zolom contacts the player at their desk → they find the server → read the floor database → find their own desk → find the lift by query → run a guided `UPDATE` → ride to Floor 1.**
 
-## 1. What we have today
+## 0. Sources this plan is built on
 
-| Area              | Current state                                                                                                                                                                               | Where                                                              |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Storage           | One PGlite database per save and floor, kept in IndexedDB                                                                                                                                   | `src/db/floor-store.ts`, `src/db/sql.worker.ts`                    |
-| World tables      | `world.objects` (31 props), `world.npcs` (5 staff), `ground_floor.desktops` (6 desks), `ground_floor.elevators` (2 lifts). Position and size are stored in the same rows as the asset data. | `src/db/migrations/`, `src/floors/ground-floor/001–005*.sql`       |
-| Renderer contract | `world.scene_objects` view with a `UNION` of all tables                                                                                                                                     | `001_ground_floor.sql`, `002_expansion.sql`                        |
-| Missions          | Nine beats hardcoded in TypeScript. Some are checked against the SQL text the player typed.                                                                                                 | `src/floors/ground-floor/checkpoints.ts`, `src/db/expectations.ts` |
-| Progress          | JSON in the IndexedDB `abaddon-progress` store, with one fixed key                                                                                                                          | `src/game/progress.ts`                                             |
-| Layout            | 10 rooms plus a passage, laid out as a 2D plan                                                                                                                                              | `src/floors/ground-floor/plan.ts`                                  |
-| Camera            | Third-person 3D view with mouse look, which the target design does not want                                                                                                                 | `src/engine/canvas.ts`                                             |
-| Second floor      | A placeholder arrival room                                                                                                                                                                  | `src/floors/catalog.ts`                                            |
+Read these before changing anything. They override the prototype code.
 
-Gaps against the engine rules:
+| Source                                                                                    | What it gives us                                                                                                                  | Where it lives in the repo                                                                          |
+| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| [#45 World asset docs](https://github.com/The-Reservoir-Dogs/project_abaddon/pull/45)     | Attributes, rules and SQL table for each data-centre object, and how the objects affect each other                                | `docs/assets/*.md`                                                                                  |
+| [#47 Curriculum and story](https://github.com/The-Reservoir-Dogs/project_abaddon/pull/47) | Four SQL modules (one per floor) and the story for each floor                                                                     | `docs/curriculum/SQL_CURRICULUM.md`, `docs/story/README.md`, `docs/story/floor-0-the-revelation.md` |
+| [#50 Sci-fi world assets](https://github.com/The-Reservoir-Dogs/project_abaddon/pull/50)  | 42 models in the CUBE Sci-Fi Interiors style, each with a `.glb` and a `.png` preview, plus a reference image of the Ground Floor | `assets/<id>/<id>.glb`, `assets/ground-floor-replica.png`                                           |
+| [#53 Story characters](https://github.com/The-Reservoir-Dogs/project_abaddon/pull/53)     | Rigged characters with `Idle`, `Walk` and `Run` animation clips                                                                   | `public/assets/characters/<name>/<name>.glb`                                                        |
+| Engine rules                                                                              | Databases, placement tables, the renderer contract, the overhead view and test rules                                              | `.agents/skills/abaddon-engine/SKILL.md`                                                            |
+| Issues #17, #19, #30, #37                                                                 | The merged baseline, the floor database, the overhead view (#30) and the mission flow                                             | GitHub                                                                                              |
 
-1. Position and size are mixed into the asset tables, and there are no placement tables with real foreign keys.
-2. Missions, dialogue and checkpoint criteria live in code. There is no private gameplay database.
-3. Some checkpoints compare the SQL text the player typed. The rules say to compare query results or committed state.
-4. Progress is stored as untyped JSON with no save slots and no version migration path.
-5. The view uses mouse look instead of the overhead semi-2D view.
+### 0.1 Story (from #47)
 
-## 2. Target databases
+In 2045, AI Sentinels called **They** control humanity through bio-chips that run an operating system called **Abaddon**. The game takes place inside their headquarters, a data centre. A faulty update freed **Zolom** and the player. Zolom has no access to the databases, but the player does. Zolom speaks to the player through the chip and teaches SQL floor by floor.
+
+| Floor | Episode            | Module                         | Weight |
+| ----- | ------------------ | ------------------------------ | -----: |
+| 0     | The Revelation     | 0: Reading Data                |    16% |
+| 1     | The Release        | 1: Filtering and Changing Data |    24% |
+| 2     | Release the Humans | 2: Joining Tables              |    28% |
+| 3     | The Final Release  | 3: Applied SQL                 |    32% |
+
+### 0.2 Module 0 sub-concepts (what Episode 1 must teach)
+
+| Sub-concept                                   |   % |
+| --------------------------------------------- | --: |
+| 0.1 Inspecting a database: tables and columns |   4 |
+| 0.2 `SELECT *` and `FROM`                     |   4 |
+| 0.3 Choosing columns and `WHERE =`            |   4 |
+| 0.4 Reading a new table independently         |   4 |
+
+Expected outcome: the player can list a database's tables and columns, read a table, and find one row by an exact value. `UPDATE` appears only as a guided preview of Module 1 and is not graded.
+
+### 0.3 Object rules (from #45)
+
+Every object has attributes and rules, enforced as `CHECK` constraints and foreign keys. These are what make objects react on screen.
+
+| Object         | Table                     | Attributes                                                      | Rules                                                            | What the player sees                                      |
+| -------------- | ------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------- | --------------------------------------------------------- |
+| Desktop        | `desktops`, `missions`    | `operator_name UNIQUE`, `mission_id`                            | `desktop_id` must exist in `devices`                             | The operator's name on the desk                           |
+| Server         | `servers`                 | `temperature_c` 10–90, `aisle` hot/cold, `workload` 0–100       | At 45 °C or above, workload must be 20 or less                   | Blue/green/orange/red lights and fan noise by temperature |
+| PDU and sector | `pdus`, `sectors`         | `power_state` on/off                                            | Every sector has one PDU. A device's power comes from its sector | Lights out in a sector without power                      |
+| Device         | `devices`, `device_power` | `device_type`, `sector_id`, `power_state`                       | Shared parent row for servers, desktops, cameras and cooling     | Off devices go dark                                       |
+| Cooling unit   | `cooling_units`           | `power_state`, `fan_rpm` 0–3000                                 | `unit_id` must exist in `devices`                                | Fans spin by RPM, servers in the sector cool down         |
+| Generator      | `mains`, `power_backups`  | `state` live/cut, `state` standby/running/fault, `fuel_percent` | One backup per floor. No fuel means `fault`                      | Backup kicks in when mains is cut                         |
+| Camera         | `cameras`                 | `angle` 0–359                                                   | Linked to a device                                               | The view cone turns                                       |
+| Vent           | `vents`                   | `from_sector_id`, `to_sector_id`, `state` open/closed           | The two sectors must differ                                      | Open vents let air and the player through                 |
+| Alarm          | `alarms`                  | `trigger_type`, `status` normal/triggered                       | `camera-lost` and `overheat` need a device, others need a sector | Red light and siren when triggered                        |
+
+For Episode 1 only `devices`, `sectors`, `pdus`, `desktops`, `servers` and the lift exist as real tables, because Module 0 only reads data. The other objects come in on the floors that teach them, and on the Ground Floor they are decoration (props) only.
+
+### 0.4 Characters (from #53 and the story)
+
+| Character     | Floor        | Model                                         | Notes                                                                           |
+| ------------- | ------------ | --------------------------------------------- | ------------------------------------------------------------------------------- |
+| Player        | All          | `public/assets/ground-floor/hoodie.glb` today | Named `Riley` in `catalog.ts`                                                   |
+| Zolom         | All          | None                                          | Voice only, through the chip. The dialogue bubble is anchored to the active CTA |
+| Rico, Mira    | Floor 1      | `public/assets/characters/rico`, `mira`       | Released on Floor 1 (Episode 2)                                                 |
+| Sargon, Karen | Floor 1      | `public/assets/characters/sargon`, `karen`    | Released on Floor 1 (Episode 2)                                                 |
+| Apollyon bot  | Later floors | `public/assets/characters/apollyon-bot`       | Not on the Ground Floor                                                         |
+| Chipped staff | Ground Floor | Existing avatars                              | 3–5 workers who wander. Names must match `desktops.operator_name`               |
+
+All #53 models have `Idle`, `Walk` and `Run` clips. The engine plays `Idle` when a character stands still, `Walk` while it moves, and `Run` above a speed threshold. Movement and collision stay on the floor plane (see 2.5).
+
+### 0.5 World look (from #50)
+
+`assets/ground-floor-replica.png` is the target look for the Ground Floor. Rebuild the floor shell and props from these models instead of `public/assets/ground-floor/`:
+
+| Group     | Assets                                                                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Floor     | `floor-tile`, `floor-grate`, `floor-hex`, `floor-red`, `floor-medical`, `floor-edge-trim`, `floor-corner`, `floor-ramp`, `stairs-step`                                   |
+| Walls     | `wall-outer`, `wall-outer-corner`, `wall-inner`, `wall-half`, `wall-pillar`, `wall-light-panel`, `window-frame`                                                          |
+| Doors     | `door-frame`, `door-sliding`, `holo-door-arch`                                                                                                                           |
+| Machines  | `server-rack`, `console-terminal`, `desktop-workstation`, `power-distribution-unit`, `cooling-unit`, `generator`, `reactor-core`, `vent`, `surveillance-camera`, `alarm` |
+| Furniture | `command-table`, `command-chair`, `crew-locker`, `crew-bed`, `med-bed`, `med-fridge`, `cryo-tube`, `supply-crate`, `storage-tank`                                        |
+| Fixtures  | `ceiling-light-panel`, `light-tube`, `cable-tray`, `pipe-run`                                                                                                            |
+
+Move the models the game loads into `public/assets/` so Vite serves them, and keep the source files in `assets/`.
+
+## 1. Status on this branch
+
+### 1.1 Done and tested
+
+| Phase    | Work                                                                                                                                                   | Tests                                                                |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| 1        | Placement tables and migration `006_placements.sql` for desks and lifts. Edited saves upgrade without reseeding.                                       | `tests/integration/placements.spec.ts`                               |
+| 2        | Gameplay database (`missions`, `dialogue`, `checkpoints`, `anchors`, `unlocks`). Checkpoints compare results, not SQL text. The player cannot read it. | `tests/integration/gameplay.spec.ts`                                 |
+| 3        | Player save database at `idb://abaddon/<saveId>/player`. Old `abaddon-progress` JSON is migrated, and a corrupt save is rejected without changes.      | `tests/integration/player-save.spec.ts`                              |
+| 5        | Overhead semi-2D view. Movement follows the floor axes and there is no mouse look or pointer lock.                                                     | `tests/unit/floor-movement.test.ts`, `tests/e2e/exploration.spec.ts` |
+| 4 (part) | Staff renamed to desk operators (`007_staff.sql`). Zolom offers a floor reset when a mission anchor is deleted. One full run from the desk to Floor 1. | `tests/integration/staff.spec.ts`, `tests/e2e/episode-1.spec.ts`     |
+
+### 1.2 Still built on the prototype (must be redone)
+
+1. The floor uses the old `public/assets/ground-floor/` models and room plan, not the #50 assets or `ground-floor-replica.png`.
+2. `servers`, `devices`, `sectors` and `pdus` from #45 do not exist yet. The server is a `world.objects` prop with no temperature, aisle or workload.
+3. `desktops` does not reference `devices` and has no `mission_id`, unlike `docs/assets/desktop_workstation.md`.
+4. Props and staff still live in `world.objects` and `world.npcs` without placement tables.
+5. Characters do not play the #53 `Idle`, `Walk` and `Run` clips.
+6. The mission dialogue was written from the old plan. It has not been checked line by line against `docs/story/floor-0-the-revelation.md` and Module 0.
+
+## 2. Target design
 
 ### 2.1 Floor database: `ground-floor` (the player can query it)
 
-There is one database per save. It uses the same PGlite worker and IndexedDB storage as today. Asset tables hold only IDs and the attributes in the asset specs. Placement tables hold `x, y, width, height` and reference their asset with a real foreign key and `ON DELETE CASCADE`.
+There is one database per save, in the same PGlite worker and IndexedDB storage. Asset tables hold IDs and the attributes from `docs/assets/`. Placement tables hold `x, y, width, height, layer` and reference their asset with a real foreign key and `ON DELETE CASCADE`.
 
-| Asset table | Key attributes                               | Placement table       | Story use                                |
-| ----------- | -------------------------------------------- | --------------------- | ---------------------------------------- |
-| `desktops`  | `desktop_id`, `operator_name UNIQUE`         | `desktop_placements`  | Player's desk, the `WHERE` lesson        |
-| `servers`   | `server_id`, `temperature`, `aisle`          | `server_placements`   | Database terminal that opens the editor  |
-| `elevators` | `elevator_id`, `door_state`, `current_floor` | `elevator_placements` | Lift found by query, the guided `UPDATE` |
-| `staff`     | `staff_id`, `name`, `job`, `behavior`        | `staff_placements`    | Chipped workers who wander the floor     |
-| `props`     | `prop_id`, `asset_key`, `label`, `solid`     | `prop_placements`     | Shell decoration, read-only to missions  |
+| Asset table | Columns (from #45)                                              | Placement table       | Story use                                 |
+| ----------- | --------------------------------------------------------------- | --------------------- | ----------------------------------------- |
+| `pdus`      | `pdu_id`, `label`, `power_state`                                | none                  | Powers the sectors                        |
+| `sectors`   | `sector_id`, `pdu_id`, `name`, `power_state`                    | none                  | One sector per room                       |
+| `devices`   | `device_id`, `label`, `device_type`, `sector_id`, `power_state` | `device_placements`   | Parent row for servers and desktops       |
+| `servers`   | `server_id → devices`, `aisle`, `temperature_c`, `workload`     | via `devices`         | Database terminal that opens the editor   |
+| `desktops`  | `desktop_id → devices`, `operator_name UNIQUE`, `mission_id`    | via `devices`         | Player's desk, the `WHERE` lesson         |
+| `missions`  | `mission_id`, `title`, `mission_type`, `parent_mission_id`      | none                  | Desk work shown in the desktop table      |
+| `elevators` | `elevator_id`, `label`, `door_state`, `current_floor`           | `elevator_placements` | Lift found by query, the guided `UPDATE`  |
+| `staff`     | `staff_id`, `name`, `job`, `behavior`, `model`                  | `staff_placements`    | Chipped workers who wander                |
+| `props`     | `prop_id`, `asset_key`, `label`, `solid`                        | `prop_placements`     | #50 shell and decoration, not in missions |
 
-- `world.scene_objects` keeps its column names and stays the renderer's only input. It is rebuilt as placement rows joined to asset rows.
-- Player SQL is limited to `SELECT`, `INSERT`, `UPDATE` and `DELETE` on these tables. It goes through `src/db/sql-policy.ts`, with bounded execution and output.
-- Generators, PDUs, cooling, vents, cameras and alarms are out of scope for Episode 1 (Module 0 only reads data). We add them on the floors that teach them.
+- The floor `missions` table holds the operators' desk work from the desktop spec. It is not the private gameplay table in 2.2.
+- `world.scene_objects` keeps its column names and stays the renderer's only input. It joins placements to asset rows and adds the visual state the rules produce, such as a server's light colour.
+- Player SQL is limited to `SELECT`, `INSERT`, `UPDATE` and `DELETE` on these tables, through `src/db/sql-policy.ts`, with bounded run time and output.
 
-### 2.2 Gameplay database (shipped with the game, read-only, the player cannot query it)
+### 2.2 Gameplay database (shipped with the game, the player cannot query it)
 
 | Table         | Holds                                                                                         |
 | ------------- | --------------------------------------------------------------------------------------------- |
 | `missions`    | `mission_id`, `title`, `mission_type main/sub`, `parent_mission_id`, `floor_id`, `sort_order` |
-| `dialogue`    | `line_id`, `mission_id`, `speaker`, `text`, `sort_order`, `action_label`                      |
-| `checkpoints` | `mission_id`, `kind result/state/action`, criterion data, optional `suggested_sql`            |
-| `anchors`     | `mission_id`, `floor_id`, `source`, `asset_id`, where Zolom's dialogue bubble points          |
+| `dialogue`    | `mission_id`, `sort_order`, `speaker`, `text`                                                 |
+| `checkpoints` | `mission_id`, `kind result/state/action`, expected SQL, precondition, `suggested_sql`         |
+| `anchors`     | `mission_id`, `source`, `asset_id`, where Zolom's dialogue bubble points                      |
 | `unlocks`     | `mission_id`, `unlocks_mission_id`                                                            |
 
-This database is seeded from files in `src/floors/ground-floor/`. Other stores refer to its rows by stable ID, with no foreign keys across databases. The game shows the player only the active guidance, never the grading criteria.
+It is seeded from `src/floors/ground-floor/missions.sql`. Other stores refer to its rows by stable ID, with no foreign keys across databases. The player sees only the active guidance, never the grading criteria.
 
 ### 2.3 Player save database (per save, the player cannot query it)
 
-`save_meta` (version, slot, created), `progress` (current floor and mission, completed missions) and `resume` (pending reset). This replaces `abaddon-progress` through a versioned migration that keeps the old JSON readable until the new save has been checked.
+`save_meta` (version, created), `progress` (current floor, completed missions) and `resume` (pending reset). Done in phase 3.
 
-### 2.4 Upgrading existing saves (migration `006_placements.sql`)
+### 2.4 Upgrading existing saves
 
-1. Create the placement tables. Copy each existing row's `x, y, width, height` into them, keeping the same IDs.
-2. Move `world.objects` and `world.npcs` rows into `props`/`staff` and their placements. Keep any edits the player made.
-3. Drop the old geometry columns. Rebuild `world.scene_objects` with the same contract.
-4. Never reseed silently. Do not bring back seed rows the player deleted.
-5. Test: an edited save from today's build upgrades cleanly, then plays through Episode 1.
+- `006_placements.sql` (done): desk and lift geometry moved into placement tables.
+- `007_staff.sql` (done): staff renamed to match desk operators, only where the player has not edited them.
+- `008_devices.sql` (to do): create `pdus`, `sectors`, `devices` and `servers`. Link every existing desktop and the server to a device row. Keep the player's edits.
+- `009_world_assets.sql` (to do): move `world.objects` and `world.npcs` into `props`, `staff` and their placements, then map old asset keys to #50 asset keys.
+- Never reseed silently, and never bring back rows the player deleted. Each migration has an upgrade test from an edited save.
 
-## 3. Episode 1 beats (Module 0, 16%)
+### 2.5 Movement and object behaviour
 
-| #   | Beat                                                 | Anchor                   | Curriculum                  | Checkpoint (compares results or state, not SQL text)                           |
-| --- | ---------------------------------------------------- | ------------------------ | --------------------------- | ------------------------------------------------------------------------------ |
-| 1   | Anonymous message, the player presses **Run**        | Player desk              | n/a                         | Action `run-script`                                                            |
-| 2   | Zolom makes contact, the player picks **Help Zolom** | Player desk              | n/a                         | Action `help-zolom`                                                            |
-| 3   | Zolom asks the player to find a server               | Player desk, then server | n/a                         | Player is within range of the server and opens the editor                      |
-| 4   | Inspect the database                                 | Server                   | 0.1 Tables and columns      | Result includes every floor table and column                                   |
-| 5   | List every desktop                                   | Server                   | 0.2 `SELECT *` / `FROM`     | Result equals the full `desktops` rows                                         |
-| 6   | Find your own desk                                   | Server                   | 0.3 Columns + `WHERE =`     | Result is exactly one row, with the player's `desktop_id`                      |
-| 7   | List the tables                                      | Server                   | 0.1 (reinforced)            | Result includes `elevators`                                                    |
-| 8   | Read the elevators table with no template            | Server                   | 0.4 Reading a new table     | Result has both lifts, with `door_state` and `current_floor`                   |
-| 9   | Go to the lift and run the guided `UPDATE`           | Lift                     | Preview of 1.4 (not graded) | Committed state: `lift-01` is `closed`, on floor 1, and the player is in range |
-| 10  | Ride to Floor 1                                      | Lift                     | n/a                         | Floor changes, the save records it and the dialogue closes                     |
+- The camera is fixed overhead. WASD, the arrow keys, the left stick and the D-pad move along floor x and y.
+- Collision and interaction range are checked on the 2D floor plane against `solid` placements.
+- Characters play `Idle`, `Walk` or `Run` based on their speed. Staff wander inside `wander_radius`.
+- Object behaviour comes from database rows, not engine code. The renderer reads attributes from `world.scene_objects` and maps them to visuals, for example `temperature_c` to the light colour and `power_state` to lights on or off. The engine has no special cases for one floor.
 
-Recovery: if the player deletes the player's desk, the server or `lift-01`, the mission does not advance. Instead, Zolom offers a **floor reset** that needs confirmation. It restores the authored rows and leaves other floors alone.
+## 3. Episode 1 beats (Floor 0 story, Module 0)
 
-## 4. Characters on the Ground Floor
+| #   | Beat                                                 | Anchor                   | Curriculum              | Checkpoint (results or state, never SQL text)                                     |
+| --- | ---------------------------------------------------- | ------------------------ | ----------------------- | --------------------------------------------------------------------------------- |
+| 1   | Anonymous message, the player presses **Run**        | Player desk              | n/a                     | Action `run-script`                                                               |
+| 2   | Zolom makes contact, the player picks **Help Zolom** | Player desk              | n/a                     | Action `help-zolom`                                                               |
+| 3   | Zolom asks the player to find a server               | Player desk, then server | n/a                     | The player is in range of the server and opens the editor                         |
+| 4   | Zolom asks what the database contains                | Server                   | 0.1 Tables and columns  | The result includes every floor table and column                                  |
+| 5   | List every desktop on the floor                      | Server                   | 0.2 `SELECT *` / `FROM` | The result equals the full `desktops` rows                                        |
+| 6   | Find the player's own desktop                        | Server                   | 0.3 Columns + `WHERE =` | The result is exactly one row, with the player's `desktop_id`                     |
+| 7   | Zolom spots an elevators table                       | Server                   | 0.1 (reinforced)        | The result includes `elevators`                                                   |
+| 8   | Read the elevators table with no template            | Server                   | 0.4 Reading a new table | Both lifts, with `door_state` and `current_floor`: one on Floor 3, one on Floor 0 |
+| 9   | At the lift, run Zolom's guided `UPDATE`             | Lift                     | Preview of Module 1     | Committed state: `lift-01` is `closed`, on floor 1, and the player is in range    |
+| 10  | Ride to Floor 1                                      | Lift                     | n/a                     | The floor changes, the save records it and the dialogue closes                    |
 
-| Character      | Presence                              | Asset                                   | Notes                                                                                                                    |
-| -------------- | ------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Player (Riley) | Controllable                          | `public/assets/ground-floor/hoodie.glb` | `playerName` in `catalog.ts`. Owns one desk.                                                                             |
-| Zolom          | Voice only, through the player's chip | None                                    | Dialogue bubble anchored to the active CTA, never top right                                                              |
-| Chipped staff  | 3–5 wandering workers                 | Existing avatars                        | Replace the placeholder names Mara, Rowan, Ivo, Sana and Elliot with desk operators so the `WHERE` lesson has real names |
+Zolom's contact line follows the story: _"Don't panic. I hacked your system. The world is controlled by They, through the chip you carry. An update with a vulnerability freed me, and only you and I received it. I can't access any database inside this data centre. Will you help me bring humanity back?"_
 
-Apollyon Bot, Rico, Mira, Sargon and Karen are **not** on the Ground Floor. The story releases Rico, Mira, Sargon and Karen on Floor 1 (Episode 2). Their models are already in `public/assets/characters/` for that work.
+Recovery: if the player deletes their desk, the server or `lift-01`, the mission does not advance. Zolom offers a **floor reset** that needs confirmation. It restores the authored rows and leaves other floors alone (done).
 
-## 5. Delivery plan (one PR per phase, test first)
+## 4. Delivery plan (one PR per phase, test first)
 
-| Phase | PR                                                       | Owning folders                                     | Tests (red first)                                                                                                                       |
-| ----- | -------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | Placement tables and migration 006                       | `src/floors/ground-floor/`, `src/db/`              | Integration: new save, upgrade from an edited save, deleting an asset cascades to its placement                                         |
-| 2     | Gameplay database and checkpoints based on results       | `src/floors/ground-floor/`, `src/game/`, `src/db/` | Unit: equivalent queries pass and edits while a checkpoint is locked do not. Integration: the player cannot read the gameplay database. |
-| 3     | Player save database and progress migration              | `src/game/`, `src/db/`                             | Integration: old JSON progress is migrated, and a corrupt save is rejected without changes                                              |
-| 4     | Episode 1 content: dialogue, anchors, characters, layout | `src/floors/ground-floor/`, `public/assets/`       | E2E: one critical run from the desk to the lift to Floor 1                                                                              |
-| 5     | Overhead semi-2D view (issue #30, can run separately)    | `src/engine/`                                      | Unit: movement along floor axes. E2E: no pointer lock.                                                                                  |
+| Phase | PR                                                       | Owning folders                                              | Tests (red first)                                                                                         | Status  |
+| ----- | -------------------------------------------------------- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------- |
+| 1     | Placement tables and migration 006                       | `src/floors/ground-floor/`, `src/db/`                       | Integration: new save, upgrade from an edited save, deleting an asset removes its placement               | Done    |
+| 2     | Gameplay database and checkpoints based on results       | `src/floors/ground-floor/`, `src/db/`                       | Integration: equivalent queries pass, partial results fail, the player cannot read the gameplay database  | Done    |
+| 3     | Player save database and progress migration              | `src/game/`, `src/db/`                                      | Integration: old JSON progress is migrated, a corrupt save is rejected without changes                    | Done    |
+| 5     | Overhead semi-2D view (issue #30)                        | `src/engine/`                                               | Unit: movement along floor axes. E2E: no pointer lock                                                     | Done    |
+| 6     | Devices, sectors, PDUs and servers from #45 (008)        | `src/floors/ground-floor/`, `src/db/`                       | Integration: `CHECK` rules reject bad rows, upgrade keeps edits, deleting a device removes its server     | To do   |
+| 7     | #50 world assets and the replica layout (009)            | `src/floors/ground-floor/`, `src/engine/`, `public/assets/` | Integration: every placement has a known asset key. E2E: the floor loads and every room is reachable      | To do   |
+| 8     | #53 characters with Idle, Walk and Run                   | `src/engine/`, `public/assets/characters/`                  | Unit: speed picks the clip. E2E: staff animate while they wander                                          | To do   |
+| 9     | Object visuals driven by attributes                      | `src/engine/`, `src/floors/ground-floor/`                   | Unit: temperature and power map to visuals. E2E: an `UPDATE` to `temperature_c` changes the server lights | To do   |
+| 4     | Episode 1 content checked against the story and Module 0 | `src/floors/ground-floor/missions.sql`                      | E2E: one full run from the desk to the lift to Floor 1 on the new world                                   | Partial |
 
 Rules for every PR:
 
@@ -116,10 +202,12 @@ Rules for every PR:
 - No special cases for one floor in `src/engine/`.
 - No SQL in Three.js code.
 - Keep IDs and the `world.scene_objects` contract stable.
-- Before pushing, run `npm run typecheck`, `npm run format:check`, `npm test` and `npm run build`.
+- Before pushing, run `npm run typecheck`, `npm run format:check`, `npm test` and `npm run build`. Playwright needs Node 25 and `--workers=1` when other worktrees use port 4173.
 
-## 6. Open decisions
+## 5. Decisions
 
-1. Should the overhead view (phase 5) ship in this episode or as its own PR?
-2. Player name: keep `Riley`, or let the player enter one?
-3. Floor numbering: the lift goes to `current_floor = 1`, but `catalog.ts` calls the next floor "Second Floor". Rename it to "Floor 1".
+1. The overhead view ships in this episode (phase 5 is done).
+2. The player name stays `Riley` for now.
+3. The next floor is called "Floor 1" to match `current_floor = 1`.
+4. Open: should the player use a #53 model, or keep `hoodie.glb` until a player character is made?
+5. Open: on the Ground Floor, are generators, cameras, vents and alarms props only (this plan), or real tables that can be read but not yet changed?
