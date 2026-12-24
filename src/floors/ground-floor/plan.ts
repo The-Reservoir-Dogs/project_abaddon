@@ -17,7 +17,7 @@ export const groundPlan: FloorPlan = {
       accent: cyan,
     },
     {
-      label: '02 / Systems Lab',
+      label: '02 / Network Core',
       x: 0,
       y: 0,
       width: 896,
@@ -26,7 +26,7 @@ export const groundPlan: FloorPlan = {
       accent: amber,
     },
     {
-      label: '03 / Medical Bay',
+      label: '03 / Cooling Plant',
       x: 896,
       y: 0,
       width: 640,
@@ -35,7 +35,7 @@ export const groundPlan: FloorPlan = {
       accent: cyan,
     },
     {
-      label: '04 / Crew Quarters',
+      label: '04 / Power Room',
       x: 1536,
       y: 256,
       width: 896,
@@ -44,7 +44,7 @@ export const groundPlan: FloorPlan = {
       accent: amber,
     },
     {
-      label: '05 / Lift Annex',
+      label: '05 / Lift Lobby',
       x: 2432,
       y: 256,
       width: 384,
@@ -62,7 +62,7 @@ export const groundPlan: FloorPlan = {
       accent: amber,
     },
     {
-      label: '07 / Command',
+      label: '07 / Sentinel Control',
       x: 896,
       y: 1152,
       width: 1024,
@@ -71,7 +71,7 @@ export const groundPlan: FloorPlan = {
       accent: red,
     },
     {
-      label: '08 / Reactor',
+      label: '08 / Generator Hall',
       x: 1920,
       y: 1152,
       width: 640,
@@ -80,7 +80,7 @@ export const groundPlan: FloorPlan = {
       accent: amber,
     },
     {
-      label: '09 / Cargo',
+      label: '09 / Loading Bay',
       x: 2560,
       y: 1152,
       width: 256,
@@ -89,7 +89,7 @@ export const groundPlan: FloorPlan = {
       accent: cyan,
     },
     {
-      label: '10 / Coolant',
+      label: '10 / Chiller Deck',
       x: 1920,
       y: 1920,
       width: 640,
@@ -98,7 +98,7 @@ export const groundPlan: FloorPlan = {
       accent: cyan,
     },
     {
-      label: 'Passage',
+      label: 'Cold Aisle',
       x: 896,
       y: 640,
       width: 640,

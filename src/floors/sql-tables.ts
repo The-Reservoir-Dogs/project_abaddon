@@ -1,9 +1,8 @@
 const placement = 'x y width height layer label solid cta_key'
 const assetFields = 'label solid cta_key'
 const assets =
-  'player server-rack lockers crate chair bench plant vending cooler sofa meeting-table board server coffee-table stool battery kiosk barrier med-pod bunk reactor air-handler coolant-pump scanner-gantry'
+  'player server server-rack chair console-terminal cooling-unit storage-tank generator reactor-core power-distribution-unit supply-crate wall-light-panel'
 
-// shortcut: hints mirror current migrations; derive them from schema metadata if tables start changing at runtime.
 export const objectTables = {
   objects: {
     name: 'world.objects',

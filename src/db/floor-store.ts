@@ -15,6 +15,8 @@ import devices from '../floors/ground-floor/008_devices.sql?raw'
 import devicesSeed from '../floors/ground-floor/seed-devices.sql?raw'
 import devicesLink from '../floors/ground-floor/008_link.sql?raw'
 import replicaLayout from '../floors/ground-floor/009_replica_layout.sql?raw'
+import datacentreDressing from '../floors/ground-floor/010_datacentre_dressing.sql?raw'
+import datacentreSeed from '../floors/ground-floor/seed-datacentre.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -29,6 +31,7 @@ const groundUpgrades: Migration[] = [
   { sql: staff },
   { sql: `${devices}\n${devicesSeed}\n${devicesLink}` },
   { sql: replicaLayout },
+  { sql: datacentreDressing, upgradeSeed: datacentreSeed },
 ]
 
 function floorOf(floorId: string): Floor | undefined {
