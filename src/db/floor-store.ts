@@ -10,6 +10,7 @@ import threeDimensions from '../floors/ground-floor/004_three_dimensions.sql?raw
 import layout3d from '../floors/ground-floor/layout-3d.sql?raw'
 import fixtureAlignment from '../floors/ground-floor/005_fixture_alignment.sql?raw'
 import placements from '../floors/ground-floor/006_placements.sql?raw'
+import staff from '../floors/ground-floor/007_staff.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -21,6 +22,7 @@ const groundUpgrades: Migration[] = [
   { sql: threeDimensions, upgradeSeed: layout3d },
   { sql: fixtureAlignment },
   { sql: placements },
+  { sql: staff },
 ]
 
 function floorOf(floorId: string): Floor | undefined {

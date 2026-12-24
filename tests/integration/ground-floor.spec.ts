@@ -111,7 +111,7 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
     npcReset: {
       avatar: 'teal',
       behavior: 'wander',
-      job: 'Floor Technician',
+      job: 'Dispatch Operator',
       speed: 45,
       wanderRadius: 110,
     },

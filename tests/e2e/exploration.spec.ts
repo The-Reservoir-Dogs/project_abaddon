@@ -99,9 +99,9 @@ test('nearby NPC opens its own SQL row for inspection', async ({ page }) => {
   await run.click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await page.getByRole('button', { name: 'Close editor' }).click()
-  await page.getByRole('button', { name: 'Inspect Mara' }).click()
-  await expect(page.getByText('Mara · world.npcs')).toBeVisible()
+  await page.getByRole('button', { name: 'Inspect Nora' }).click()
+  await expect(page.getByText('Nora · world.npcs')).toBeVisible()
   await expect(
-    page.getByRole('cell', { name: 'Floor Technician' }),
+    page.getByRole('cell', { name: 'Dispatch Operator' }),
   ).toBeVisible()
 })

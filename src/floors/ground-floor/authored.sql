@@ -66,11 +66,11 @@ INSERT INTO world.objects (id, kind, x, y, width, height, layer, label, solid, a
 ('table-01', 'prop', 1280, 1536, 115, 86, 10, 'Meeting Table', true, 'meeting-table', NULL);
 
 INSERT INTO world.npcs (id, name, job, x, y, avatar, behavior, wander_radius, speed) VALUES
-('elliot', 'Elliot', 'Power Technician', 2350, 1570, 'teal', 'wander', 120, 41),
+('elliot', 'Jules', 'Service Operator', 2350, 1570, 'teal', 'wander', 120, 41),
 ('ivo', 'Ivo', 'Facilities Attendant', 1380, 1780, 'violet', 'wander', 150, 42),
-('mara', 'Mara', 'Floor Technician', 655, 1030, 'teal', 'wander', 110, 45),
+('mara', 'Nora', 'Dispatch Operator', 655, 1030, 'teal', 'wander', 110, 45),
 ('rowan', 'Rowan', 'Records Clerk', 1120, 990, 'amber', 'wander', 96, 48),
-('sana', 'Sana', 'Records Archivist', 2700, 1500, 'violet', 'wander', 115, 38);
+('sana', 'Mina', 'Operations Operator', 2700, 1500, 'violet', 'wander', 115, 38);
 
 INSERT INTO ground_floor.elevators (label, solid, cta_key, elevator_id, door_state, current_floor) VALUES
 ('Ground Floor Lift', true, 'operate-lift', 'lift-01', 'open', 0),
