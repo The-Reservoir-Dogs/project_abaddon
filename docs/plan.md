@@ -92,14 +92,13 @@ Recovery: if the player deletes the player's desk, the server or `lift-01`, the 
 
 ## 4. Characters on the Ground Floor
 
-| Character      | Presence                              | Asset                                    | Notes                                                                                                                    |
-| -------------- | ------------------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Player (Riley) | Controllable                          | `public/assets/ground-floor/hoodie.glb`  | `playerName` in `catalog.ts`. Owns one desk.                                                                             |
-| Zolom          | Voice only, through the player's chip | None                                     | Dialogue bubble anchored to the active CTA, never top right                                                              |
-| Apollyon Bot   | One Sentinel patrolling a fixed route | `public/assets/characters/apollyon-bot/` | Atmosphere only in Episode 1. Not a threat yet.                                                                          |
-| Chipped staff  | 3–5 wandering workers                 | Existing avatars                         | Replace the placeholder names Mara, Rowan, Ivo, Sana and Elliot with desk operators so the `WHERE` lesson has real names |
+| Character      | Presence                              | Asset                                   | Notes                                                                                                                    |
+| -------------- | ------------------------------------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Player (Riley) | Controllable                          | `public/assets/ground-floor/hoodie.glb` | `playerName` in `catalog.ts`. Owns one desk.                                                                             |
+| Zolom          | Voice only, through the player's chip | None                                    | Dialogue bubble anchored to the active CTA, never top right                                                              |
+| Chipped staff  | 3–5 wandering workers                 | Existing avatars                        | Replace the placeholder names Mara, Rowan, Ivo, Sana and Elliot with desk operators so the `WHERE` lesson has real names |
 
-Rico, Mira, Sargon and Karen are **not** on the Ground Floor. The story releases them on Floor 1 (Episode 2). Their models are already in `public/assets/characters/` for that work.
+Apollyon Bot, Rico, Mira, Sargon and Karen are **not** on the Ground Floor. Rico, Mira, Sargon and Karen arrive on Floor 1 (Episode 2). The story releases them on Floor 1 (Episode 2). Their models are already in `public/assets/characters/` for that work.
 
 ## 5. Delivery plan (one PR per phase, test first)
 
@@ -124,4 +123,3 @@ Rules for every PR:
 1. Should the overhead view (phase 5) ship in this episode or as its own PR?
 2. Player name: keep `Riley`, or let the player enter one?
 3. Floor numbering: the lift goes to `current_floor = 1`, but `catalog.ts` calls the next floor "Second Floor". Rename it to "Floor 1".
-4. Does Apollyon Bot appear in Episode 1 or only from Floor 1?
