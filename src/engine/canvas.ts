@@ -27,6 +27,7 @@ import { createFloorShell } from './floor-shell.ts'
 import {
   cameraRelative,
   chaseOffset,
+  clampZoom,
   floorMovement,
   isCameraKey,
   isMovementKey,
@@ -72,6 +73,7 @@ export function createCanvas(
   const staff = new Map<string, ReturnType<typeof characters.spawn>>()
   const ready = Promise.all([avatarReady, props.ready])
   let yaw = 0
+  let zoom = 1
   let dragging: number | undefined
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const keys = new Set<string>()
@@ -99,6 +101,23 @@ export function createCanvas(
   )
   window.addEventListener('blur', () => keys.clear(), { signal })
   canvas.addEventListener('blur', () => keys.clear(), { signal })
+  canvas.addEventListener(
+    'wheel',
+    (event) => {
+      event.preventDefault()
+      zoom = clampZoom(zoom * Math.exp(event.deltaY * 0.0015))
+    },
+    { signal, passive: false },
+  )
+  window.addEventListener(
+    'keydown',
+    (event) => {
+      if (document.activeElement !== canvas) return
+      if (event.key === '=' || event.key === '+') zoom = clampZoom(zoom * 0.85)
+      if (event.key === '-' || event.key === '_') zoom = clampZoom(zoom / 0.85)
+    },
+    { signal },
+  )
   canvas.addEventListener(
     'pointerdown',
     (event) => {
@@ -223,7 +242,7 @@ export function createCanvas(
   const target = new Vector3()
   function followCamera(x: number, z: number, dt: number) {
     target.set(x, 48, z)
-    const offset = chaseOffset(yaw)
+    const offset = chaseOffset(yaw, 150 * zoom, 40 + 70 * zoom)
     eye.set(x + offset.x, offset.height, z + offset.z)
     const distance = eye.distanceTo(target)
     ray.set(target, hit.copy(eye).sub(target).normalize())

@@ -104,3 +104,9 @@ export function chaseOffset(yaw: number, distance = 150, height = 110) {
     height,
   }
 }
+
+export const zoomRange = [0.45, 2.2] as const
+
+export function clampZoom(zoom: number) {
+  return Math.min(zoomRange[1], Math.max(zoomRange[0], zoom))
+}

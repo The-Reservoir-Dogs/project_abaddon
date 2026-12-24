@@ -3,7 +3,9 @@ import { test } from 'node:test'
 import {
   cameraRelative,
   chaseOffset,
+  clampZoom,
   turnInput,
+  zoomRange,
 } from '../../src/engine/gamepad.ts'
 import { gaitFor, runSpeed } from '../../src/engine/characters.ts'
 
@@ -35,4 +37,10 @@ test('speed picks the Idle, Walk or Run clip', () => {
   assert.equal(gaitFor(0), 'Idle')
   assert.equal(gaitFor(60), 'Walk')
   assert.equal(gaitFor(runSpeed + 1), 'Run')
+})
+
+test('zoom stays within the chase camera range', () => {
+  assert.equal(clampZoom(0.1), zoomRange[0])
+  assert.equal(clampZoom(9), zoomRange[1])
+  assert.equal(clampZoom(1), 1)
 })
