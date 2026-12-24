@@ -10,6 +10,7 @@ import {
   MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
+  PointLight,
   SRGBColorSpace,
   Box3,
   Vector3,
@@ -97,6 +98,22 @@ export function createFloorShell(plan: FloorPlan) {
     sign.position.set(x + width / 2, 1.4, z + depth / 2 + 96)
     signs.push(sign)
     root.add(sign)
+    // Room fill light tinted by accent, like the replica's coloured rooms.
+    const fill = new PointLight(accent, 26000, Math.max(width, depth) * 0.9, 2)
+    fill.position.set(x + width / 2, ceilingHeight - 24, z + depth / 2)
+    root.add(fill)
+    // Glowing floor-standing light pillars in the room corners.
+    for (const [fx, fz] of [
+      [x + 28, z + 28],
+      [x + width - 28, z + depth - 28],
+    ]) {
+      tag = 'glow'
+      box(0xffd27a, fx, 40, fz, 8, 70, 8)
+      tag = ''
+      box(0x1e2630, fx, 3, fz, 18, 6, 18)
+    }
+    // Cable tray strip along the north wall.
+    box(0x2a3642, x + width / 2, ceilingHeight - 40, z + 14, width - 40, 4, 10)
   }
 
   for (const section of wallSections(plan)) {
@@ -206,7 +223,9 @@ export function createFloorShell(plan: FloorPlan) {
     const [code, group] = key.split(':')
     const color = Number(code)
     const lit =
-      color === 0x72dce7 || plan.rooms.some((room) => room.accent === color)
+      color === 0x72dce7 ||
+      color === 0xffd27a ||
+      plan.rooms.some((room) => room.accent === color)
     const material = new MeshStandardMaterial({
       color,
       roughness: 0.82,

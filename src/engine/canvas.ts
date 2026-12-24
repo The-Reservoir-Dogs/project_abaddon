@@ -52,12 +52,12 @@ export function createCanvas(
   gameplayActive: () => boolean,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true })
-  const haze = 0x28384b
+  const haze = 0x1a1420
   renderer.setClearColor(haze)
   const scene = new Scene()
   scene.fog = new Fog(haze, 500, 1300)
   const camera = new PerspectiveCamera(62, 1, 1, 2000)
-  scene.add(new HemisphereLight(0xc3dcff, 0xa6adb8, 3.55))
+  scene.add(new HemisphereLight(0xc3dcff, 0x6a7080, 2.6))
   const light = new PointLight(0xe2e8f0, 58000, 340, 2)
   scene.add(light)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
