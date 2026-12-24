@@ -1,9 +1,12 @@
 import type { SceneObject } from '../engine/world.ts'
 import type { Guidance } from './gameplay.ts'
+import type { FloorState } from './save-file.ts'
 
 type FloorRequest = { saveId: string; floorId: string }
 export type RunnerRequest =
   | { type: 'guidance'; floorId: string }
+  | { type: 'export'; saveId: string }
+  | { type: 'import'; saveId: string; floors: FloorState[] }
   | (FloorRequest &
       (
         | { type: 'snapshot' | 'reset' }
@@ -26,4 +29,6 @@ export type RunnerReply =
       refreshFailed?: boolean
     }
   | { type: 'guidance'; guidance: Guidance[] }
+  | { type: 'export'; floors: FloorState[] }
+  | { type: 'imported' }
   | { type: 'error'; message: string }

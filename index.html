@@ -25,6 +25,9 @@
       <div id="controls">
         <button id="open-editor" type="button" disabled>SQL editor (E)</button>
         <button id="reset" type="button" disabled>Reset Ground Floor</button>
+        <button id="export-save" type="button" disabled>Export Save</button>
+        <button id="import-save" type="button" disabled>Import Save</button>
+        <input id="import-file" type="file" accept=".sql,text/plain" hidden />
       </div>
       <section id="dialogue" aria-labelledby="speaker" hidden>
         <header class="speaker-card">
@@ -97,6 +100,14 @@
           </p>
           <button autofocus value="cancel">Cancel</button>
           <button value="reset">Reset floor</button>
+        </form>
+      </dialog>
+      <dialog id="import-dialog">
+        <form method="dialog">
+          <p>Import this save into a new slot, or replace the current save?</p>
+          <button autofocus value="cancel">Cancel</button>
+          <button value="new">New slot</button>
+          <button value="replace">Replace current save</button>
         </form>
       </dialog>
     </main>

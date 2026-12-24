@@ -17,6 +17,7 @@ import {
 import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
 import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
+import { activeSlot, bindSaveButtons } from './game/save-transfer.ts'
 import { element, place, showResult } from './ui/overlays.ts'
 import './ui/game.css'
 
@@ -47,7 +48,7 @@ const queryStatus = element('query-status')
 const results = element('results')
 const parameter = element('parameter')
 const floorTitle = element('floor-title')
-const saveId = 'default'
+const saveId = activeSlot()
 let floorId: keyof typeof floorCatalog = groundFloor
 let progress = emptyProgress()
 let checkpoints: Guidance[] = []
@@ -268,6 +269,7 @@ function refreshControls() {
   storyAction.disabled = locked
   worldAction.disabled = locked
   resetButton.disabled = locked
+  refreshSaveButtons()
 }
 
 function showEditor(prefill = false) {
@@ -458,6 +460,25 @@ editor.onsubmit = (event) => {
   }, queryStatus)
 }
 
+const refreshSaveButtons = bindSaveButtons(
+  element<HTMLButtonElement>('export-save'),
+  element<HTMLButtonElement>('import-save'),
+  element<HTMLInputElement>('import-file'),
+  element<HTMLDialogElement>('import-dialog'),
+  {
+    saveId,
+    locked: controlsLocked,
+    prepare: async () => {
+      await store.flush()
+      return progress
+    },
+    release: () => store.close(),
+    report: (message) => {
+      status.textContent = message
+    },
+  },
+)
+
 openButton.onclick = () => showEditor()
 closeButton.onclick = closeEditor
 resetButton.onclick = () => {
@@ -529,7 +550,7 @@ window.addEventListener(
 )
 
 try {
-  store = await openProgress()
+  store = await openProgress(saveId)
   progress = await store.read()
   checkpoints = await loadMissionGuidance(groundFloor)
   const [, initial] = await Promise.all([

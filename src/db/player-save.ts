@@ -175,9 +175,24 @@ export async function openPlayerSave(saveId: string, initial: PlayerSave) {
     await db.close()
     throw error
   }
+  let pending: Promise<unknown> = Promise.resolve()
+  const track = <T>(task: Promise<T>) => {
+    pending = pending.then(
+      () => task,
+      () => task,
+    )
+    return task
+  }
   return {
     read: () => read(db),
-    save: (value: PlayerSave) => write(db, value),
-    close: () => db.close(),
+    save: (value: PlayerSave) => track(write(db, value)),
+    flush: async () => {
+      await pending.catch(() => undefined)
+      await db.syncToFs()
+    },
+    close: async () => {
+      await pending.catch(() => undefined)
+      await db.close()
+    },
   }
 }

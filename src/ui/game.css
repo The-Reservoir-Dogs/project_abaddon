@@ -122,7 +122,8 @@ button:disabled {
 #status,
 #dialogue,
 #editor,
-#reset-dialog {
+#reset-dialog,
+#import-dialog {
   border: 2px solid var(--edge);
   background: var(--panel);
   box-shadow: 4px 4px 0 var(--shadow);
@@ -327,10 +328,12 @@ th {
   color: var(--accent);
 }
 
-#reset-dialog {
+#reset-dialog,
+#import-dialog {
   max-width: min(24rem, calc(100% - 3rem));
 }
 
-#reset-dialog::backdrop {
+#reset-dialog::backdrop,
+#import-dialog::backdrop {
   background: #10191dbb;
 }

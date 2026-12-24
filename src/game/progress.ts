@@ -1,5 +1,6 @@
 import { groundFloor } from '../floors/catalog.ts'
 import { openPlayerSave, type PlayerSave } from '../db/player-save.ts'
+import { activeSlot } from './save-transfer.ts'
 
 export type Progress = PlayerSave
 
@@ -10,6 +11,6 @@ export const emptyProgress = (): Progress => ({
   resetPending: false,
 })
 
-export function openProgress(saveId = 'default') {
+export function openProgress(saveId = activeSlot()) {
   return openPlayerSave(saveId, emptyProgress())
 }

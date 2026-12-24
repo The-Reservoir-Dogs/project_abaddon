@@ -3,14 +3,44 @@ import type { Transaction } from '@electric-sql/pglite'
 import { loadModule } from 'libpg-query'
 import parserWasm from '../../node_modules/libpg-query/wasm/libpg-query.wasm?url'
 import { isSceneObject } from '../engine/world.ts'
-import { playerName } from '../floors/catalog.ts'
+import { floorCatalog, playerName } from '../floors/catalog.ts'
 import { liftDeparted, matchesResult } from './expectations.ts'
 import { loadCriterion, loadGuidance } from './gameplay.ts'
 import { openFloorStore, resetFloor } from './floor-store.ts'
 import type { QueryResult, RunnerReply, RunnerRequest } from './protocol.ts'
 import { playerStatement } from './sql-policy.ts'
+import { dumpFloor, restoreFloor } from './save-file.ts'
 
 const worker = self as DedicatedWorkerGlobalScope
+
+async function exportFloors(saveId: string) {
+  const floors = []
+  for (const floorId of Object.keys(floorCatalog)) {
+    const db = await openFloorStore(saveId, floorId)
+    try {
+      floors.push(await dumpFloor(db, floorId))
+    } finally {
+      await db.close()
+    }
+  }
+  return floors
+}
+
+async function importFloors(
+  saveId: string,
+  floors: Extract<RunnerRequest, { type: 'import' }>['floors'],
+) {
+  if (!Array.isArray(floors)) throw new Error('Invalid save import')
+  for (const floor of floors) {
+    const db = await openFloorStore(saveId, floor.floorId)
+    try {
+      await restoreFloor(db, floor)
+      await db.syncToFs()
+    } finally {
+      await db.close()
+    }
+  }
+}
 
 async function snapshot(tx: Transaction) {
   const { rows } = await tx.query(
@@ -45,8 +75,25 @@ const boundRead = (sql: string) =>
 
 worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
   try {
-    if (!data || !['guidance', 'snapshot', 'reset', 'run'].includes(data.type))
+    if (
+      !data ||
+      !['guidance', 'snapshot', 'reset', 'run', 'export', 'import'].includes(
+        data.type,
+      )
+    )
       throw new Error('Invalid floor request')
+    if (data.type === 'export') {
+      worker.postMessage({
+        type: 'export',
+        floors: await exportFloors(data.saveId),
+      } satisfies RunnerReply)
+      return
+    }
+    if (data.type === 'import') {
+      await importFloors(data.saveId, data.floors)
+      worker.postMessage({ type: 'imported' } satisfies RunnerReply)
+      return
+    }
     if (data.type === 'guidance') {
       worker.postMessage({
         type: 'guidance',
