@@ -2,8 +2,8 @@ import type { FloorPlan } from '../../engine/floor-plan.ts'
 
 const steel = 0x344453
 const cyan = 0x63dce2
-const amber = 0xffa84e
-const red = 0xf45359
+const amber = 0xeaf6ff
+const red = 0xff3a4a
 
 export const groundPlan: FloorPlan = {
   rooms: [

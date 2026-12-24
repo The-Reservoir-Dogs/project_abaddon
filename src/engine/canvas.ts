@@ -53,13 +53,13 @@ export function createCanvas(
   gameplayActive: () => boolean,
 ) {
   const renderer = new WebGLRenderer({ canvas, antialias: true })
-  const haze = 0x1a1420
+  const haze = 0x9fb4cc
   renderer.setClearColor(haze)
   const scene = new Scene()
-  scene.fog = new Fog(haze, 500, 1300)
+  scene.fog = new Fog(haze, 700, 1800)
   const camera = new PerspectiveCamera(62, 1, 1, 2000)
-  scene.add(new HemisphereLight(0xc3dcff, 0x6a7080, 2.6))
-  const light = new PointLight(0xe2e8f0, 58000, 340, 2)
+  scene.add(new HemisphereLight(0xe4f0ff, 0x8ea2bc, 3.4))
+  const light = new PointLight(0xf4f8ff, 72000, 420, 2)
   scene.add(light)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
@@ -71,6 +71,7 @@ export function createCanvas(
   let destroyed = false
   const avatarReady = hero.ready
   const staff = new Map<string, ReturnType<typeof characters.spawn>>()
+  scene.add(props.root)
   const ready = Promise.all([avatarReady, props.ready])
   let yaw = 0
   let zoom = 1
@@ -316,6 +317,7 @@ export function createCanvas(
     }
     const animationTime = reducedMotion.matches ? 0 : time
     props.pulse(animationTime)
+    props.sync()
     for (const [key, handle] of handles) {
       const { object, visual } = handle
       const { attrs } = object
@@ -404,6 +406,7 @@ export function createCanvas(
       for (const object of removed) {
         const key = objectKey(object)
         handles.get(key)?.visual.root.removeFromParent()
+        handles.get(key)?.visual.release()
         handles.delete(key)
         npcs.delete(key)
         staff.get(key)?.dispose()
@@ -413,6 +416,7 @@ export function createCanvas(
         const key = objectKey(object)
         const old = handles.get(key)
         old?.visual.root.removeFromParent()
+        old?.visual.release()
         if (object.kind !== 'npc') npcs.delete(key)
         if (object.kind === 'player') {
           handles.delete(key)
