@@ -48,9 +48,47 @@ export function turnToward(
   return current + delta * (1 - Math.exp(-rate * dt))
 }
 
-const looks: Record<Look, { dim: number }> = {
-  operator: { dim: 1 },
-  chipped: { dim: 0.78 },
+const looks: Record<
+  Look,
+  { tint: [number, number, number]; keep: number; desaturate: number }
+> = {
+  operator: { tint: [0.22, 0.3, 0.52], keep: 0.15, desaturate: 0.55 },
+  chipped: { tint: [0.6, 0.68, 0.78], keep: 0.1, desaturate: 0.85 },
+}
+
+export function idHash(id: string) {
+  let hash = 2166136261
+  for (const c of id) hash = Math.imul(hash ^ c.charCodeAt(0), 16777619)
+  return (hash >>> 0) / 4294967295
+}
+
+export function lookScale(look: Look | undefined, id: string) {
+  if (look === 'chipped') return 0.95 + idHash(id) * 0.1
+  if (look === 'operator') return 1.03
+  return 1
+}
+
+export const chippedHeadDrop = 0.35
+
+function tinted(source: MeshStandardMaterial, look: Look) {
+  const copy = source.clone()
+  const { tint, keep, desaturate } = looks[look]
+  copy.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <map_fragment>',
+      `#include <map_fragment>
+      {
+        vec3 c = diffuseColor.rgb;
+        float l = dot(c, vec3(0.299, 0.587, 0.114));
+        float warm = smoothstep(0.03, 0.12, c.r - c.b) * smoothstep(0.0, 0.05, c.g - c.b) * smoothstep(0.08, 0.2, l);
+        vec3 cloth = mix(c, vec3(l), ${desaturate.toFixed(3)}) * vec3(${tint.map((v) => (v * 2.2).toFixed(3)).join(', ')});
+        cloth = mix(cloth, c, ${keep.toFixed(3)});
+        diffuseColor.rgb = mix(cloth, c, warm);
+      }`,
+    )
+  }
+  copy.customProgramCacheKey = () => `look-${look}`
+  return copy
 }
 
 function dress(model: Object3D, look: Look, scale: number) {
@@ -58,17 +96,16 @@ function dress(model: Object3D, look: Look, scale: number) {
   model.traverse((node) => {
     if (!(node instanceof Mesh)) return
     node.castShadow = true
-    if (look !== 'chipped') return
     const materials = Array.isArray(node.material)
       ? node.material
       : [node.material]
-    const dimmed = materials.map((source) => {
-      const copy = source.clone()
-      if ('color' in copy) copy.color.multiplyScalar(looks[look].dim)
+    const dressed = materials.map((source) => {
+      if (!(source instanceof MeshStandardMaterial)) return source
+      const copy = tinted(source, look)
       owned.push(copy)
       return copy
     })
-    node.material = Array.isArray(node.material) ? dimmed : dimmed[0]
+    node.material = Array.isArray(node.material) ? dressed : dressed[0]
   })
   if (look !== 'chipped') return owned
   let neck: Object3D | undefined
@@ -110,6 +147,7 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
     Promise<{ scene: Object3D; animations: AnimationClip[] }>
   >()
   const loaded: Object3D[] = []
+  let spawned = 0
   function load(name: CharacterModel) {
     let model = models.get(name)
     if (!model) {
@@ -126,13 +164,16 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
     return model
   }
 
-  function spawn(name: CharacterModel, look?: Look) {
+  function spawn(name: CharacterModel, look?: Look, id = `${spawned++}`) {
     const root = new Group()
     let mixer: AnimationMixer | undefined
     let actions = new Map<Gait, AnimationAction>()
     let current: AnimationAction | undefined
     let gait: Gait = 'Idle'
     let owned: { dispose(): void }[] = []
+    let head: Object3D | undefined
+    const size = lookScale(look, id)
+    root.scale.setScalar(size)
     const ready = load(name).then(({ scene, animations }) => {
       const model = clone(scene)
       const bounds = new Box3().setFromObject(model)
@@ -145,6 +186,10 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
         -center.z * scale,
       )
       if (look) owned = dress(model, look, scale)
+      if (look === 'chipped')
+        model.traverse((node) => {
+          if (!head && /^head$/i.test(node.name)) head = node
+        })
       root.add(model)
       mixer = new AnimationMixer(model)
       for (const clip of animations) {
@@ -157,7 +202,7 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
     return {
       root,
       ready,
-      top: height,
+      top: height * size,
       gait: () => gait,
       update(dt: number, speed: number) {
         const next = gaitFor(speed)
@@ -172,6 +217,7 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
         }
         if (current) current.timeScale = clipTimeScale(gait, speed)
         mixer?.update(dt)
+        if (head) head.rotation.x += chippedHeadDrop
       },
       dispose() {
         mixer?.stopAllAction()

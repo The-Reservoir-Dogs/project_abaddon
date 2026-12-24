@@ -3,6 +3,7 @@ import { test } from 'node:test'
 import {
   chippedSpeed,
   clipTimeScale,
+  lookScale,
   playerModel,
   staffModel,
   turnToward,
@@ -28,4 +29,27 @@ test('staff never uses the Apollyon bot and player has its own rig', () => {
   for (const id of ['a', 'bb', 'ccc', 'dddd'])
     assert.notEqual(staffModel('', id), 'apollyon-bot')
   assert.notEqual(playerModel, 'apollyon-bot')
+})
+
+test('staff model is deterministic per id and never the bot', () => {
+  for (let i = 0; i < 200; i++) {
+    const id = `npc-${i}`
+    const model = staffModel('', id)
+    assert.notEqual(model, 'apollyon-bot')
+    assert.equal(staffModel('', id), model)
+    assert.notEqual(staffModel('teal', id), 'apollyon-bot')
+  }
+})
+
+test('chipped scale stays in range and is deterministic per id', () => {
+  const sizes = new Set<number>()
+  for (let i = 0; i < 200; i++) {
+    const id = `npc-${i}`
+    const size = lookScale('chipped', id)
+    assert.ok(size >= 0.95 && size <= 1.05)
+    assert.equal(lookScale('chipped', id), size)
+    sizes.add(size)
+  }
+  assert.ok(sizes.size > 50)
+  assert.notEqual(lookScale('operator', 'x'), 1)
 })
