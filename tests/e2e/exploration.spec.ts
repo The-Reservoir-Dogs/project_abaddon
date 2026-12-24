@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('mouse orbits the player and opening SQL releases pointer lock', async ({
+test('arrow keys move along floor axes without pointer lock', async ({
   page,
 }) => {
   await page.goto('./')
@@ -8,25 +8,21 @@ test('mouse orbits the player and opening SQL releases pointer lock', async ({
   await expect(canvas).toBeFocused({ timeout: 20_000 })
   const inspect = page.getByRole('button', { name: 'Inspect Intake Desk' })
   await expect(inspect).toBeVisible()
-  const before = (await inspect.boundingBox())!.x
+  const before = (await inspect.boundingBox())!
   await canvas.click({ position: { x: 75, y: 210 } })
-  await expect
-    .poll(() =>
-      canvas.evaluate((element) => document.pointerLockElement === element),
-    )
-    .toBe(true)
-  await canvas.dispatchEvent('mousemove', { movementX: 100 })
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
+  await page.keyboard.down('ArrowRight')
   await expect
     .poll(async () => {
       const after = await inspect.boundingBox()
-      return after ? Math.abs(after.x - before) : 0
+      return after ? before.x - after.x : 0
     })
     .toBeGreaterThan(10)
+  await page.keyboard.up('ArrowRight')
+  const after = (await inspect.boundingBox())!
+  expect(Math.abs(after.y - before.y)).toBeLessThan(2)
   await page.keyboard.press('e')
   await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
-  await expect
-    .poll(() => page.evaluate(() => document.pointerLockElement === null))
-    .toBe(true)
 })
 
 test('unmapped Kzly gamepad walks through a portal and controls SQL', async ({

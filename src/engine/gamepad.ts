@@ -34,3 +34,40 @@ export function readGamepad(): GamepadInput | undefined {
       throw error
   }
 }
+
+const floorKeys: Record<string, readonly [number, number]> = {
+  a: [-1, 0],
+  arrowleft: [-1, 0],
+  d: [1, 0],
+  arrowright: [1, 0],
+  w: [0, -1],
+  arrowup: [0, -1],
+  s: [0, 1],
+  arrowdown: [0, 1],
+}
+
+export function isMovementKey(key: string) {
+  return Object.hasOwn(floorKeys, key)
+}
+
+export function floorMovement(keys: Iterable<string>, pad?: GamepadInput) {
+  let x = 0
+  let y = 0
+  for (const key of keys) {
+    const direction = floorKeys[key]
+    if (!direction) continue
+    x += direction[0]
+    y += direction[1]
+  }
+  if (pad && !x && !y) {
+    const axis = (value = 0) => (Math.abs(value) > 0.25 ? value : 0)
+    x =
+      Number(pad.buttons[15]?.pressed) - Number(pad.buttons[14]?.pressed) ||
+      axis(pad.axes[0])
+    y =
+      Number(pad.buttons[13]?.pressed) - Number(pad.buttons[12]?.pressed) ||
+      axis(pad.axes[1])
+  }
+  const length = Math.max(1, Math.hypot(x, y))
+  return { x: x / length + 0, y: y / length + 0 }
+}
