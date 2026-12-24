@@ -121,6 +121,7 @@ async function migrate(db: PGlite, initial: PlayerSave) {
       [initial.resetPending],
     )
   })
+  await db.syncToFs()
 }
 
 async function read(db: PGlite) {
@@ -150,6 +151,7 @@ async function write(db: PGlite, value: PlayerSave) {
     ])
     await tx.query('UPDATE resume SET reset_pending = $1', [save.resetPending])
   })
+  await db.syncToFs()
 }
 
 export async function openPlayerSave(saveId: string, initial: PlayerSave) {

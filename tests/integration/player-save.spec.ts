@@ -143,3 +143,22 @@ test('corrupt legacy progress rejects without a save and stays untouched', async
   )
   expect(names.filter((name) => name.includes('player'))).toEqual([])
 })
+
+test('saved progress survives a reload without closing the store', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await openFixture(page)
+  await page.evaluate(async () => {
+    const path = '/src/game/progress.ts'
+    const { openProgress } = (await import(
+      path
+    )) as typeof import('../../src/game/progress.ts')
+    const store = await openProgress('reload')
+    await store.save({ ...(await store.read()), completed: ['contact'] })
+  })
+  await page.reload()
+  expect(await openAndRead(page, 'reload')).toMatchObject({
+    completed: ['contact'],
+  })
+})
