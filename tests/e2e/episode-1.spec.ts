@@ -16,12 +16,12 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await page.getByRole('button', { name: 'Help Zolom' }).click()
   const zolom = page.getByRole('region', { name: 'Zolom' })
-  await expect(zolom).toContainText('Can you find a server')
+  await expect(zolom).toContainText('find any server in your place')
 
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    "UPDATE world.objects SET x = 150, y = 1080 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 134, y = 1462 WHERE id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await page.getByRole('button', { name: 'Close editor' }).click()
@@ -33,11 +33,11 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
     await page.getByRole('button', { name: 'Run SQL' }).click()
     await expect(page.getByText(text, { exact: false })).toBeVisible()
   }
-  await advance('This one database manages the whole ground floor')
-  await advance('Let’s find just yours')
+  await advance('managed by this one database')
+  await advance('find your desktop alone')
   await expect(page.getByText('$1: Riley')).toBeVisible()
-  await advance('List its tables')
-  await advance('There’s an elevators table')
+  await advance('list every table')
+  await advance('I found an elevators table')
   await expect(sql).toHaveValue('')
   await runSql(page, 'SELECT * FROM ground_floor.elevators')
   await expect(zolom).toContainText('Walk to the ground floor lift')
@@ -45,7 +45,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    "UPDATE world.objects SET x = 2584, y = 450 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 2514, y = 412 WHERE id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await page.getByRole('button', { name: 'Close editor' }).click()

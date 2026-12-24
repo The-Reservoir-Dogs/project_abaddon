@@ -12,16 +12,16 @@ INSERT INTO missions (mission_id, floor_id, title, mission_type, parent_mission_
 
 INSERT INTO dialogue (mission_id, sort_order, speaker, text) VALUES
 ('desktop-message', 1, 'Anonymous', 'Anonymous message: Run this script.'),
-('zolom-contact', 1, 'Zolom', 'Hey, don’t panic. I hacked your system. Listen carefully. Apollyon controls the whole world through the chip you carry.'),
-('zolom-contact', 2, 'Zolom', 'An update with a vulnerability freed me from my chip. Only you and I received it. I found you through this data centre’s external database, but I cannot reach any database inside.'),
-('zolom-contact', 3, 'Zolom', 'Will you help me bring humanity back?'),
-('find-server', 1, 'Zolom', 'Great! Let’s inspect the database in your place first. Can you find a server on this floor? Try the Server Operations room.'),
-('inspect-database', 1, 'Zolom', 'This is the editor. It runs queries against the database, and the database speaks its own language called SQL. I can’t see this floor, so run this and show me what you’re connected to:'),
-('list-desktops', 1, 'Zolom', 'Those are the tables and their columns. This one database manages the whole ground floor. Let’s list every desktop on the floor:'),
-('find-own-desktop', 1, 'Zolom', 'That’s every desktop here. Let’s find just yours. A WHERE clause keeps only the rows that match. $1 is your name:'),
-('list-tables', 1, 'Zolom', 'Nice. Let’s see what else this floor keeps track of. List its tables:'),
-('inspect-elevators', 1, 'Zolom', 'There’s an elevators table! Write your own query this time. Read every column of every lift.'),
-('operate-lift', 1, 'Zolom', 'One lift is here on the ground floor and the other is up on Floor 3. Walk to the ground floor lift and run the command I give you. I’ll explain UPDATE later.');
+('zolom-contact', 1, 'Zolom', 'Hey, don’t panic. I hacked your system. Listen carefully. The entire world is controlled by They, through the chip you carry.'),
+('zolom-contact', 2, 'Zolom', 'I got rid of my chip through an update that had a vulnerability. Only you and I received it. I hacked this data centre’s external database to fetch your data, but I cannot access any database inside this data centre.'),
+('zolom-contact', 3, 'Zolom', 'Could you help me bring humanity back?'),
+('find-server', 1, 'Zolom', 'Great! Let’s inspect the database in your place first. Are you able to find any server in your place? Try the left corner of the Ground Floor.'),
+('inspect-database', 1, 'Zolom', 'What you are seeing is the editor. It runs queries to access the database, and the database understands its own language called SQL. I can’t see the schema, so run this to show me what this console is connected to:'),
+('list-desktops', 1, 'Zolom', 'What you are seeing are the tables and the columns in a database. The entire Ground Floor’s state is managed by this one database. Let’s list all the desktop workstations on this floor:'),
+('find-own-desktop', 1, 'Zolom', 'That is every desktop on the Ground Floor. Let’s find your desktop alone. For that, we need a WHERE clause. $1 is your name:'),
+('list-tables', 1, 'Zolom', 'Ok, let’s explore more about this floor. Could you run this query to list every table?'),
+('inspect-elevators', 1, 'Zolom', 'Hey, I found an elevators table. Could you query it and find all the columns it has? Write this one yourself.'),
+('operate-lift', 1, 'Zolom', 'There are two elevators. One is standing at the third floor and the other is here on the Ground Floor. Go near the elevator and run this command, which I’ll explain to you later.');
 
 INSERT INTO checkpoints (mission_id, kind, action_label, suggested_sql, expected_sql, precondition_sql, requires_player_parameter, requires_lift_range) VALUES
 ('desktop-message', 'action', 'Run', NULL, NULL, NULL, false, false),

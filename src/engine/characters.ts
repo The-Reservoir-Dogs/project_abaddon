@@ -48,19 +48,27 @@ export function turnToward(
   return current + delta * (1 - Math.exp(-rate * dt))
 }
 
-const looks: Record<
-  Look,
-  { color: number; roughness: number; metalness: number }
-> = {
-  operator: { color: 0x0f4f52, roughness: 0.55, metalness: 0.15 },
-  chipped: { color: 0x6e7176, roughness: 0.85, metalness: 0.05 },
+const looks: Record<Look, { dim: number }> = {
+  operator: { dim: 1 },
+  chipped: { dim: 0.78 },
 }
 
 function dress(model: Object3D, look: Look, scale: number) {
-  const material = new MeshStandardMaterial(looks[look])
-  const owned: { dispose(): void }[] = [material]
+  const owned: { dispose(): void }[] = []
   model.traverse((node) => {
-    if (node instanceof Mesh) node.material = material
+    if (!(node instanceof Mesh)) return
+    node.castShadow = true
+    if (look !== 'chipped') return
+    const materials = Array.isArray(node.material)
+      ? node.material
+      : [node.material]
+    const dimmed = materials.map((source) => {
+      const copy = source.clone()
+      if ('color' in copy) copy.color.multiplyScalar(looks[look].dim)
+      owned.push(copy)
+      return copy
+    })
+    node.material = Array.isArray(node.material) ? dimmed : dimmed[0]
   })
   if (look !== 'chipped') return owned
   let neck: Object3D | undefined

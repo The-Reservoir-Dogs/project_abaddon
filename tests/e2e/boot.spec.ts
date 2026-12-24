@@ -42,7 +42,7 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
       inspect.y + inspect.height <= bubble.y,
   ).toBe(true)
   await page.getByRole('button', { name: 'Help Zolom' }).click()
-  const nextLine = page.getByText('Can you find a server', { exact: false })
+  const nextLine = page.getByText('find any server in your place', { exact: false })
   await expect(nextLine).toBeVisible()
   await page.reload()
   await expect(nextLine).toBeVisible()
