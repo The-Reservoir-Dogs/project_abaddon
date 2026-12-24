@@ -55,3 +55,28 @@ test('picks a random destination, pauses near the player, then resumes', () => {
   )
   assert.equal(motion.x, 104)
 })
+
+test('chipped workers walk out, return home and rest', () => {
+  const motion: NpcMotion = { ...home }
+  walkNpc(
+    motion,
+    home,
+    { ...settings, speed: 500 },
+    0.1,
+    false,
+    () => true,
+    () => 0,
+  )
+  for (let i = 0; i < 60 && (motion.rest ?? 0) < 2.5; i++)
+    walkNpc(
+      motion,
+      home,
+      { ...settings, speed: 500 },
+      0.1,
+      false,
+      () => true,
+      () => 0,
+    )
+  assert.ok(Math.abs(motion.x - home.x) < 1e-9)
+  assert.ok((motion.rest ?? 0) >= 2.5)
+})

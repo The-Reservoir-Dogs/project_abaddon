@@ -3,6 +3,8 @@ import {
   Box3,
   Group,
   Mesh,
+  MeshStandardMaterial,
+  SphereGeometry,
   Vector3,
   type AnimationAction,
   type AnimationClip,
@@ -22,6 +24,72 @@ export type CharacterModel = (typeof characterModels)[number]
 export type Gait = 'Idle' | 'Walk' | 'Run'
 
 export const runSpeed = 150
+export const walkClipSpeed = 88
+export const runClipSpeed = 300
+export const chippedSpeed = 70
+export type Look = 'operator' | 'chipped'
+
+export function clipTimeScale(gait: Gait, speed: number) {
+  if (gait === 'Idle') return 1
+  const natural = gait === 'Run' ? runClipSpeed : walkClipSpeed
+  return Math.min(2, Math.max(0.5, speed / natural))
+}
+
+export function turnToward(
+  current: number,
+  target: number,
+  dt: number,
+  rate = 10,
+) {
+  const delta = Math.atan2(
+    Math.sin(target - current),
+    Math.cos(target - current),
+  )
+  return current + delta * (1 - Math.exp(-rate * dt))
+}
+
+const looks: Record<
+  Look,
+  { color: number; roughness: number; metalness: number }
+> = {
+  operator: { color: 0x0f4f52, roughness: 0.55, metalness: 0.15 },
+  chipped: { color: 0x6e7176, roughness: 0.85, metalness: 0.05 },
+}
+
+function dress(model: Object3D, look: Look, scale: number) {
+  const material = new MeshStandardMaterial(looks[look])
+  const owned: { dispose(): void }[] = [material]
+  model.traverse((node) => {
+    if (node instanceof Mesh) node.material = material
+  })
+  if (look !== 'chipped') return owned
+  let neck: Object3D | undefined
+  model.traverse((node) => {
+    if (!neck && /neck/i.test(node.name)) neck = node
+  })
+  model.traverse((node) => {
+    if (!neck && /head/i.test(node.name)) neck = node
+  })
+  const chipMaterial = new MeshStandardMaterial({
+    color: 0xff2a2a,
+    emissive: 0xff1a1a,
+    emissiveIntensity: 2.4,
+  })
+  const chipGeometry = new SphereGeometry(1.4, 12, 8)
+  const chip = new Mesh(chipGeometry, chipMaterial)
+  owned.push(chipMaterial, chipGeometry)
+  if (neck) {
+    const world = new Vector3()
+    neck.getWorldScale(world)
+    chip.scale.setScalar(1 / (world.x * scale || 1))
+    chip.position.set(0, 0, -6 / (world.x * scale || 1))
+    neck.add(chip)
+  } else {
+    chip.position.set(0, 58 / scale, -6 / scale)
+    model.add(chip)
+  }
+  return owned
+}
 
 export function gaitFor(speed: number): Gait {
   if (speed <= 1) return 'Idle'
@@ -50,12 +118,13 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
     return model
   }
 
-  function spawn(name: CharacterModel) {
+  function spawn(name: CharacterModel, look?: Look) {
     const root = new Group()
     let mixer: AnimationMixer | undefined
     let actions = new Map<Gait, AnimationAction>()
     let current: AnimationAction | undefined
     let gait: Gait = 'Idle'
+    let owned: { dispose(): void }[] = []
     const ready = load(name).then(({ scene, animations }) => {
       const model = clone(scene)
       const bounds = new Box3().setFromObject(model)
@@ -67,6 +136,7 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
         -bounds.min.y * scale,
         -center.z * scale,
       )
+      if (look) owned = dress(model, look, scale)
       root.add(model)
       mixer = new AnimationMixer(model)
       for (const clip of animations) {
@@ -92,11 +162,14 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
             current = action
           }
         }
+        if (current) current.timeScale = clipTimeScale(gait, speed)
         mixer?.update(dt)
       },
       dispose() {
         mixer?.stopAllAction()
         actions = new Map()
+        for (const item of owned) item.dispose()
+        owned = []
         root.removeFromParent()
       },
     }
@@ -122,11 +195,13 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
   }
 }
 
+export const playerModel: CharacterModel = 'sargon'
+
 export function staffModel(avatar: string, id: string): CharacterModel {
-  const pool: CharacterModel[] = ['mira', 'sargon', 'karen']
+  const pool: CharacterModel[] = ['mira', 'karen', 'rico']
   const byAvatar: Record<string, CharacterModel> = {
     teal: 'mira',
-    amber: 'sargon',
+    amber: 'rico',
     violet: 'karen',
   }
   return (

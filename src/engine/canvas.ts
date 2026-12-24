@@ -34,7 +34,13 @@ import {
   readGamepad,
   type GamepadInput,
 } from './gamepad.ts'
-import { createCharacters, staffModel } from './characters.ts'
+import {
+  chippedSpeed,
+  createCharacters,
+  playerModel,
+  staffModel,
+  turnToward,
+} from './characters.ts'
 import { createProps } from './props.ts'
 import { interactionRadius, walkNpc, type NpcMotion } from './wander.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
@@ -57,7 +63,7 @@ export function createCanvas(
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
   const characters = createCharacters(loader)
-  const hero = characters.spawn('rico')
+  const hero = characters.spawn(playerModel, 'operator')
   const avatar = hero.root
   avatar.visible = false
   scene.add(avatar)
@@ -274,9 +280,11 @@ export function createCanvas(
         position.y += vz
       const moved = Math.hypot(position.x - beforeX, position.y - beforeY)
       if (moved > 0)
-        avatar.rotation.y = Math.atan2(
-          position.x - beforeX,
-          position.y - beforeY,
+        avatar.rotation.y = turnToward(
+          avatar.rotation.y,
+          Math.atan2(position.x - beforeX, position.y - beforeY),
+          reducedMotion.matches ? 1 : dt,
+          reducedMotion.matches ? 100 : 12,
         )
       const x = position.x + player.width / 2
       const z = position.y + player.height / 2
@@ -313,13 +321,17 @@ export function createCanvas(
           0.6,
           at.y + object.height / 2,
         )
-        body.root.rotation.y = [0, -Math.PI / 2, Math.PI / 2, Math.PI][
-          npc?.direction ?? 0
-        ]
+        if (npc?.heading !== undefined)
+          body.root.rotation.y = turnToward(
+            body.root.rotation.y,
+            npc.heading,
+            reducedMotion.matches ? 1 : dt,
+            reducedMotion.matches ? 100 : 6,
+          )
         body.update(
           reducedMotion.matches ? 0 : dt,
           walking && !reducedMotion.matches && attrs && 'speed' in attrs
-            ? attrs.speed
+            ? Math.min(attrs.speed, chippedSpeed)
             : 0,
         )
       }
@@ -410,6 +422,7 @@ export function createCanvas(
                   : '',
                 object.id,
               ),
+              'chipped',
             )
             scene.add(body.root)
             staff.set(key, body)
