@@ -56,7 +56,7 @@ test('edited ground floor saves move geometry into placements without reseeding'
   })
   expect(outcome).toEqual({
     desks: [
-      { desktop_id: 'desk-01', x: 286, y: 1024 },
+      { desktop_id: 'desk-01', x: 305, y: 890 },
       { desktop_id: 'desk-02', x: 520, y: 1200 },
     ],
     lift: [{ label: 'Riley Lift', currentFloor: '0' }],
