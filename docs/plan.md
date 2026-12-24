@@ -98,7 +98,7 @@ Recovery: if the player deletes the player's desk, the server or `lift-01`, the 
 | Zolom          | Voice only, through the player's chip | None                                    | Dialogue bubble anchored to the active CTA, never top right                                                              |
 | Chipped staff  | 3–5 wandering workers                 | Existing avatars                        | Replace the placeholder names Mara, Rowan, Ivo, Sana and Elliot with desk operators so the `WHERE` lesson has real names |
 
-Apollyon Bot, Rico, Mira, Sargon and Karen are **not** on the Ground Floor. Rico, Mira, Sargon and Karen arrive on Floor 1 (Episode 2). The story releases them on Floor 1 (Episode 2). Their models are already in `public/assets/characters/` for that work.
+Apollyon Bot, Rico, Mira, Sargon and Karen are **not** on the Ground Floor. The story releases Rico, Mira, Sargon and Karen on Floor 1 (Episode 2). Their models are already in `public/assets/characters/` for that work.
 
 ## 5. Delivery plan (one PR per phase, test first)
 
