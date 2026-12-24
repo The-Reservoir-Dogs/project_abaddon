@@ -423,6 +423,7 @@ export function createCanvas(
                 object.id,
               ),
               'chipped',
+              object.id,
             )
             scene.add(body.root)
             staff.set(key, body)
