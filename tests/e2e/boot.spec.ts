@@ -110,10 +110,15 @@ test('failed reset blocks writes until reload finishes recovery', async ({
     await expect(reset).toBeEnabled({ timeout: 15_000 })
     await page.evaluate((afterCommit) => {
       if (afterCommit) {
+        let resetSent = false
+        const post = Worker.prototype.postMessage
+        Worker.prototype.postMessage = function (message: unknown) {
+          if ((message as { type: string }).type === 'reset') resetSent = true
+          Reflect.apply(post, this, [message])
+        }
         const put = IDBObjectStore.prototype.put
         IDBObjectStore.prototype.put = function (value, key) {
-          if (this.name === 'floors' && value.resetPending === false)
-            this.transaction.abort()
+          if (resetSent) this.transaction.abort()
           return put.call(this, value, key)
         }
       } else {
