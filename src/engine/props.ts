@@ -4,12 +4,17 @@ import {
   BoxGeometry,
   CylinderGeometry,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
+  type BufferGeometry,
+  type Material,
   MeshStandardMaterial,
   Vector3,
 } from 'three'
 import type { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { SceneObject } from './world.ts'
+import { mergeModel } from './merge-model.ts'
 
 const iron = 0x1c2630
 const steel = 0x4c5f6f
@@ -30,6 +35,9 @@ const worldModels: Record<string, [string, number]> = {
   'supply-crate': ['supply-crate', 40],
   'wall-light-panel': ['wall-light-panel', 120],
   chair: ['command-chair', 40],
+  'command-table': ['command-table', 60],
+  'command-chair': ['command-chair', 40],
+  'light-tube': ['light-tube', 140],
   'door-frame': ['door-frame', 150],
   'door-sliding': ['door-sliding', 130],
   default: ['supply-crate', 34],
@@ -49,6 +57,58 @@ export function createProps(loader: GLTFLoader) {
   const signals = new Set<MeshStandardMaterial>()
   const models = new Map<string, { gltf: GLTF; bounds: Box3; height: number }>()
   let disposed = false
+  const root = new Group()
+  const batches = new Map<
+    string,
+    {
+      geometry: BufferGeometry
+      material: Material
+      matrices: Map<object, Matrix4[]>
+      mesh?: InstancedMesh
+      dirty: boolean
+    }
+  >()
+  const dimmed = new Map<Material, Material>()
+  function batch(owner: object, node: Mesh) {
+    const material = node.material as Material
+    const key = `${node.geometry.uuid}:${material.uuid}`
+    let entry = batches.get(key)
+    if (!entry) {
+      entry = {
+        geometry: node.geometry,
+        material,
+        matrices: new Map(),
+        dirty: true,
+      }
+      batches.set(key, entry)
+    }
+    const list = entry.matrices.get(owner) ?? []
+    list.push(node.matrixWorld.clone())
+    entry.matrices.set(owner, list)
+    entry.dirty = true
+    return entry
+  }
+  function sync() {
+    for (const entry of batches.values()) {
+      if (!entry.dirty) continue
+      entry.dirty = false
+      entry.mesh?.removeFromParent()
+      entry.mesh?.dispose()
+      entry.mesh = undefined
+      const all = [...entry.matrices.values()].flat()
+      if (!all.length) continue
+      const mesh = new InstancedMesh(entry.geometry, entry.material, all.length)
+      all.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
+      mesh.computeBoundingSphere()
+      entry.mesh = mesh
+      root.add(mesh)
+    }
+  }
+  function disposeGeometries(scene: GLTF['scene']) {
+    scene.traverse((node) => {
+      if (node instanceof Mesh) node.geometry.dispose()
+    })
+  }
   function disposeModel({ scene }: GLTF) {
     const geometries = new Set<BoxGeometry>()
     const materials = new Set<MeshStandardMaterial>()
@@ -72,6 +132,13 @@ export function createProps(loader: GLTFLoader) {
           .catch(() => undefined)
         if (!gltf) return
         if (disposed) return disposeModel(gltf)
+        if (!gltf.animations.length) {
+          const merged = mergeModel(gltf.scene)
+          if (merged !== gltf.scene) {
+            disposeGeometries(gltf.scene)
+            gltf.scene = merged
+          }
+        }
         models.set(asset, {
           gltf,
           height: 0,
@@ -132,6 +199,7 @@ export function createProps(loader: GLTFLoader) {
 
   function build(object: SceneObject) {
     const root = new Group()
+    let held: ReturnType<typeof batch>[] = []
     const body = new Group()
     root.add(body)
     const { width: w, height: d, attrs } = object
@@ -192,8 +260,14 @@ export function createProps(loader: GLTFLoader) {
       if (power === 'off')
         model.traverse((node) => {
           if (node instanceof Mesh && node.material.emissive) {
-            node.material = node.material.clone()
-            node.material.emissiveIntensity = 0
+            let off = dimmed.get(node.material)
+            if (!off) {
+              const copy = node.material.clone()
+              copy.emissiveIntensity = 0
+              off = copy as Material
+              dimmed.set(node.material, off)
+            }
+            node.material = off
           }
         })
       else if (typeof temperature === 'number') {
@@ -257,9 +331,31 @@ export function createProps(loader: GLTFLoader) {
     const bounds = new Box3().setFromObject(body)
     body.scale.x = Math.min(1, w / (2 * Math.max(-bounds.min.x, bounds.max.x)))
     body.scale.z = Math.min(1, d / (2 * Math.max(-bounds.min.z, bounds.max.z)))
+    if (
+      !doors &&
+      !limbs &&
+      !mixer &&
+      !object.ctaKey &&
+      key !== 'desktop' &&
+      key !== 'console-terminal'
+    ) {
+      root.position.set(object.x + w / 2, 0.6, object.y + d / 2)
+      root.updateMatrixWorld(true)
+      root.traverse((node) => {
+        if (node instanceof Mesh) held.push(batch(root, node))
+      })
+      body.clear()
+    }
     return {
       root,
       top,
+      release() {
+        for (const entry of held) {
+          entry.matrices.delete(root)
+          entry.dirty = true
+        }
+        held = []
+      },
       animate(
         time: number,
         dt: number,
@@ -287,6 +383,8 @@ export function createProps(loader: GLTFLoader) {
 
   return {
     ready,
+    root,
+    sync,
     build,
     pulse(time: number) {
       for (const signal of signals)
@@ -294,6 +392,10 @@ export function createProps(loader: GLTFLoader) {
     },
     dispose() {
       disposed = true
+      for (const entry of batches.values()) entry.mesh?.dispose()
+      batches.clear()
+      root.clear()
+      for (const material of dimmed.values()) material.dispose()
       for (const { gltf } of models.values()) disposeModel(gltf)
       models.clear()
       cube.dispose()

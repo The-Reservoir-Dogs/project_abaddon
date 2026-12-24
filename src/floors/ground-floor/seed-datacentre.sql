@@ -279,3 +279,15 @@ INSERT INTO world.objects (id, kind, x, y, width, height, layer, label, solid, a
 ('deck-tank-305', 'prop', 2400, 2110, 44, 44, 10, 'Glycol Tank', true, 'storage-tank', NULL),
 ('deck-tank-306', 'prop', 2460, 2110, 44, 44, 10, 'Glycol Tank', true, 'storage-tank', NULL)
 ON CONFLICT (id) DO NOTHING;
+INSERT INTO world.objects (id, kind, x, y, width, height, layer, label, solid, asset_key, cta_key) VALUES
+('ring-table-n', 'prop', 1378, 1950, 60, 30, 10, 'Command Table', true, 'command-table', NULL),
+('ring-table-s', 'prop', 1378, 2050, 60, 30, 10, 'Command Table', true, 'command-table', NULL),
+('ring-table-w', 'prop', 1320, 1990, 30, 44, 10, 'Command Table', true, 'command-table', NULL),
+('ring-table-e', 'prop', 1466, 1990, 30, 44, 10, 'Command Table', true, 'command-table', NULL),
+('ring-chair-w', 'prop', 1358, 2005, 25, 27, 10, 'Command Chair', true, 'command-chair', NULL),
+('ring-chair-e', 'prop', 1430, 2005, 25, 27, 10, 'Command Chair', true, 'command-chair', NULL),
+('ring-tube-nw', 'prop', 1290, 1940, 16, 16, 10, 'Light Tube', true, 'light-tube', NULL),
+('ring-tube-ne', 'prop', 1510, 1940, 16, 16, 10, 'Light Tube', true, 'light-tube', NULL),
+('ring-tube-sw', 'prop', 1290, 2070, 16, 16, 10, 'Light Tube', true, 'light-tube', NULL),
+('ring-tube-se', 'prop', 1510, 2070, 16, 16, 10, 'Light Tube', true, 'light-tube', NULL)
+ON CONFLICT (id) DO NOTHING;

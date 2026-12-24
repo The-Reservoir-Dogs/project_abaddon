@@ -1,7 +1,7 @@
 const placement = 'x y width height layer label solid cta_key'
 const assetFields = 'label solid cta_key'
 const assets =
-  'player server server-rack chair console-terminal cooling-unit storage-tank generator reactor-core power-distribution-unit supply-crate wall-light-panel'
+  'player server server-rack chair console-terminal cooling-unit storage-tank generator reactor-core power-distribution-unit supply-crate wall-light-panel command-table command-chair light-tube'
 
 export const objectTables = {
   objects: {
