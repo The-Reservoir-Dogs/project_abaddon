@@ -71,3 +71,36 @@ export function floorMovement(keys: Iterable<string>, pad?: GamepadInput) {
   const length = Math.max(1, Math.hypot(x, y))
   return { x: x / length + 0, y: y / length + 0 }
 }
+
+const turnKeys: Record<string, number> = { q: 1, c: -1, z: 1 }
+
+export function isCameraKey(key: string) {
+  return Object.hasOwn(turnKeys, key) || key === 'shift'
+}
+
+export function turnInput(keys: Iterable<string>, pad?: GamepadInput) {
+  let turn = 0
+  for (const key of keys) turn += turnKeys[key] ?? 0
+  if (!turn && pad) {
+    const value = pad.axes[2] ?? 0
+    turn = Math.abs(value) > 0.25 ? -value : 0
+  }
+  return Math.max(-1, Math.min(1, turn)) + 0
+}
+
+export function cameraRelative(move: { x: number; y: number }, yaw: number) {
+  const cos = Math.cos(yaw)
+  const sin = Math.sin(yaw)
+  return {
+    x: move.x * cos + move.y * sin + 0,
+    y: -move.x * sin + move.y * cos + 0,
+  }
+}
+
+export function chaseOffset(yaw: number, distance = 150, height = 110) {
+  return {
+    x: Math.sin(yaw) * distance,
+    z: Math.cos(yaw) * distance,
+    height,
+  }
+}
