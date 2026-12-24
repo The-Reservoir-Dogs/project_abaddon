@@ -3,9 +3,9 @@ import type { Transaction } from '@electric-sql/pglite'
 import { loadModule } from 'libpg-query'
 import parserWasm from '../../node_modules/libpg-query/wasm/libpg-query.wasm?url'
 import { isSceneObject } from '../engine/world.ts'
-import { groundFloor, playerName } from '../floors/catalog.ts'
-import { checkpoints, liftRows } from '../floors/ground-floor/checkpoints.ts'
+import { playerName } from '../floors/catalog.ts'
 import { liftDeparted, matchesResult } from './expectations.ts'
+import { loadCriterion, loadGuidance } from './gameplay.ts'
 import { openFloorStore, resetFloor } from './floor-store.ts'
 import type { QueryResult, RunnerReply, RunnerRequest } from './protocol.ts'
 import { playerStatement } from './sql-policy.ts'
@@ -38,13 +38,22 @@ async function query(
   }
 }
 
+const liftRows = 'SELECT * FROM ground_floor.elevators ORDER BY elevator_id'
+
 const boundRead = (sql: string) =>
   `SELECT * FROM (\n${sql}\n) AS floor_result LIMIT 201`
 
 worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
   try {
-    if (!data || !['snapshot', 'reset', 'run'].includes(data.type))
+    if (!data || !['guidance', 'snapshot', 'reset', 'run'].includes(data.type))
       throw new Error('Invalid floor request')
+    if (data.type === 'guidance') {
+      worker.postMessage({
+        type: 'guidance',
+        guidance: await loadGuidance(data.floorId),
+      } satisfies RunnerReply)
+      return
+    }
     if (data.type === 'run') {
       const response = await fetch(parserWasm)
       if (!response.ok) throw new Error('SQL parser could not load')
@@ -52,6 +61,10 @@ worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
     }
     const statement =
       data.type === 'run' ? await playerStatement(data.sql) : undefined
+    const criterion =
+      data.type === 'run' && data.checkpoint
+        ? await loadCriterion(data.floorId, data.checkpoint)
+        : undefined
     const db = await openFloorStore(data.saveId, data.floorId)
     let reply: RunnerReply
     try {
@@ -64,15 +77,12 @@ worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
         if (!statement || data.type !== 'run')
           return { type: 'result', objects: await snapshot(tx), departed }
 
-        const beat =
-          data.floorId === groundFloor
-            ? checkpoints.find((beat) => beat.id === data.checkpoint)
-            : undefined
         const departing =
           !departed &&
           statement.write &&
-          data.nearLift === true &&
-          beat?.id === 'operate-lift'
+          criterion?.kind === 'state' &&
+          criterion.liftRange &&
+          data.nearLift === true
         const before = departing
           ? (await tx.query<Record<string, unknown>>(liftRows)).rows
           : []
@@ -80,7 +90,7 @@ worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
           "SET LOCAL statement_timeout = '2s'; SET LOCAL search_path = pg_catalog; SET LOCAL ROLE abaddon_player",
         )
         const params =
-          beat?.id === 'find-own-desktop' && statement.playerParameter
+          criterion?.playerParameter && statement.playerParameter
             ? [playerName]
             : []
         const result = await query(
@@ -91,20 +101,16 @@ worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
         if (result.rows.length > 200 || JSON.stringify(result).length > 100_000)
           throw new Error('Result too large. Select fewer rows or columns.')
         let matched = false
-        if (!statement.write && beat?.expectation) {
+        if (!statement.write && criterion?.expected) {
           const expected = await query(
             tx,
-            boundRead(beat.expectation),
-            beat.id === 'find-own-desktop' ? [playerName] : [],
+            boundRead(criterion.expected),
+            criterion.playerParameter ? [playerName] : [],
           )
           matched = matchesResult(result, expected)
-          if (beat.id === 'inspect-elevators') {
-            matched &&=
-              expected.rows.some(
-                (row) => row[0] === 'lift-01' && row[3] === 0,
-              ) &&
-              expected.rows.some((row) => row[0] === 'lift-02' && row[3] === 3)
-          }
+          if (matched && criterion.precondition)
+            matched =
+              (await query(tx, criterion.precondition, [])).rows.length > 0
         }
         await tx.exec('RESET ROLE')
         if (!statement.write)

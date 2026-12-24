@@ -1,4 +1,9 @@
-import { FloorDisconnectedError, requestFloor } from './db/floor-client.ts'
+import {
+  FloorDisconnectedError,
+  loadMissionGuidance,
+  requestFloor,
+} from './db/floor-client.ts'
+import type { Guidance } from './db/gameplay.ts'
 import type { RunnerRequest } from './db/protocol.ts'
 import { createCanvas } from './engine/canvas.ts'
 import type { GamepadInput } from './engine/gamepad.ts'
@@ -8,11 +13,6 @@ import {
   playerName,
   secondFloor,
 } from './floors/catalog.ts'
-import {
-  checkpoints,
-  liftAnchor,
-  serverAnchor,
-} from './floors/ground-floor/checkpoints.ts'
 import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
 import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
@@ -49,6 +49,7 @@ const floorTitle = element('floor-title')
 const saveId = 'default'
 let floorId: keyof typeof floorCatalog = groundFloor
 let progress = emptyProgress()
+let checkpoints: Guidance[] = []
 let store: Awaited<ReturnType<typeof openProgress>>
 let ready = false
 let busy = false
@@ -63,6 +64,10 @@ const beat = () =>
   floorId === groundFloor
     ? checkpoints.find((item) => !progress.completed.includes(item.id))
     : undefined
+const guidanceAnchor = (id: string) =>
+  checkpoints.find((item) => item.id === id)?.anchor
+const liftAnchor = () => guidanceAnchor('operate-lift')
+const serverAnchor = () => guidanceAnchor('inspect-database')
 const request = (
   data:
     | Omit<Extract<RunnerRequest, { type: 'run' }>, 'saveId' | 'floorId'>
@@ -141,9 +146,9 @@ function updateOverlays() {
   if (roomName.textContent !== room) roomName.textContent = room
   const current = beat()
   const lift =
-    current?.id === 'operate-lift' && engine.nearest('operate-lift', liftAnchor)
+    current?.liftRange && engine.nearest('operate-lift', liftAnchor())
   const storyAnchor =
-    current?.id === 'operate-lift' && !lift ? serverAnchor : current?.anchor
+    current?.liftRange && !lift ? serverAnchor() : current?.anchor
   const storyPoint =
     !waitingForLift && storyAnchor ? engine.anchor(storyAnchor) : undefined
   const showStory =
@@ -156,8 +161,7 @@ function updateOverlays() {
   if (key !== lastDialogue) {
     lastDialogue = key
     dialogue.dataset.anonymous = String(current?.id === 'desktop-message')
-    speaker.textContent =
-      current?.id === 'desktop-message' ? 'Anonymous' : 'Zolom'
+    speaker.textContent = current?.speaker ?? 'Zolom'
     const text = showStory ? (current?.text ?? []) : []
     lines.replaceChildren(
       ...text.map((value) => {
@@ -175,7 +179,7 @@ function updateOverlays() {
   place(dialogue, storyPoint, ceiling)
   const terminal =
     current?.id === 'find-server' &&
-    engine.nearest('open-db-editor', serverAnchor)
+    engine.nearest('open-db-editor', serverAnchor())
   const prop =
     (current?.action && engine.nearest('inspect', current.anchor)) ||
     engine.nearest('inspect')
@@ -228,8 +232,7 @@ function refreshControls() {
 function showEditor(prefill = false) {
   if (controlsLocked()) return
   if (prefill) sql.value = beat()?.sql ?? ''
-  else if (!sql.value && beat()?.id !== 'operate-lift')
-    sql.value = beat()?.sql ?? ''
+  else if (!sql.value && !beat()?.liftRange) sql.value = beat()?.sql ?? ''
   const table = objectTable(action?.source)
   predictions.setContext(
     table && action
@@ -251,7 +254,7 @@ function showEditor(prefill = false) {
   )
   editor.hidden = false
   floorTitle.textContent = floorCatalog[floorId].title
-  parameter.hidden = beat()?.id !== 'find-own-desktop'
+  parameter.hidden = !beat()?.playerParameter
   parameter.textContent = `$1: ${playerName}`
   sql.focus()
 }
@@ -370,7 +373,7 @@ editor.onsubmit = (event) => {
       type: 'run',
       sql: sql.value,
       checkpoint: current?.id ?? '',
-      nearLift: Boolean(engine.nearest('operate-lift', liftAnchor)),
+      nearLift: Boolean(engine.nearest('operate-lift', liftAnchor())),
     })
     if (reply.query) showResult(results, reply.query)
     if (reply.departed) {
@@ -394,10 +397,10 @@ editor.onsubmit = (event) => {
       if (reply.matched && current) {
         await complete(current.id)
         const next = beat()
-        sql.value = next?.id === 'operate-lift' ? '' : (next?.sql ?? '')
+        sql.value = next?.liftRange ? '' : (next?.sql ?? '')
         predictions.refresh()
-        parameter.hidden = next?.id !== 'find-own-desktop'
-        if (next?.id === 'operate-lift') closeEditor()
+        parameter.hidden = !next?.playerParameter
+        if (next?.liftRange) closeEditor()
       }
     }
     if (reply.refreshFailed && !reply.departed) {
@@ -470,8 +473,7 @@ window.addEventListener(
       event.preventDefault()
       showEditor(
         Boolean(
-          beat()?.id === 'operate-lift' &&
-          engine.nearest('operate-lift', liftAnchor),
+          beat()?.liftRange && engine.nearest('operate-lift', liftAnchor()),
         ),
       )
     }
@@ -482,6 +484,7 @@ window.addEventListener(
 try {
   store = await openProgress()
   progress = await store.read()
+  checkpoints = await loadMissionGuidance(groundFloor)
   const [, initial] = await Promise.all([
     engine.ready,
     request({ type: progress.resetPending ? 'reset' : 'snapshot' }),

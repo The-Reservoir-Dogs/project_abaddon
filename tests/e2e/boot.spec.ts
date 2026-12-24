@@ -42,7 +42,7 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
       inspect.y + inspect.height <= bubble.y,
   ).toBe(true)
   await page.getByRole('button', { name: 'Help Zolom' }).click()
-  const nextLine = page.getByText('Can you find any server', { exact: false })
+  const nextLine = page.getByText('Can you find a server', { exact: false })
   await expect(nextLine).toBeVisible()
   await page.reload()
   await expect(nextLine).toBeVisible()
@@ -82,14 +82,14 @@ test('Reset Ground Floor is available after departure and returns to the opening
   })
   await page.reload()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Second Floor' }),
+    page.getByRole('status').filter({ hasText: 'Floor 1' }),
   ).toBeVisible({ timeout: 15_000 })
   const reset = page.getByRole('button', { name: 'Reset Ground Floor' })
   await expect(reset).toBeEnabled()
   await reset.click()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Second Floor' }),
+    page.getByRole('status').filter({ hasText: 'Floor 1' }),
   ).toBeVisible()
   await reset.click()
   await page.getByRole('button', { name: 'Reset floor', exact: true }).click()
