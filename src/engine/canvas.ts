@@ -314,7 +314,7 @@ export function createCanvas(
             Math.max(-step, Math.min(step, open - handle.opening))
       }
       visual.root.visible =
-        visual.root.position.distanceToSquared(camera.position) < 1400 ** 2
+        visual.root.position.distanceToSquared(camera.position) < 900 ** 2
       if (!visual.root.visible) continue
       visual.animate(
         animationTime,
