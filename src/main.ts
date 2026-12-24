@@ -5,6 +5,7 @@ import {
 } from './db/floor-client.ts'
 import type { Guidance } from './db/gameplay.ts'
 import type { RunnerRequest } from './db/protocol.ts'
+import type { SceneObject } from './engine/world.ts'
 import { createCanvas } from './engine/canvas.ts'
 import type { GamepadInput } from './engine/gamepad.ts'
 import {
@@ -50,6 +51,8 @@ const saveId = 'default'
 let floorId: keyof typeof floorCatalog = groundFloor
 let progress = emptyProgress()
 let checkpoints: Guidance[] = []
+let scene: readonly SceneObject[] = []
+const labels = new Map<string, string>()
 let store: Awaited<ReturnType<typeof openProgress>>
 let ready = false
 let busy = false
@@ -66,6 +69,28 @@ const beat = () =>
     : undefined
 const guidanceAnchor = (id: string) =>
   checkpoints.find((item) => item.id === id)?.anchor
+const show = (
+  objects: readonly SceneObject[],
+  plan?: Parameters<typeof engine.apply>[1],
+) => {
+  scene = objects
+  for (const object of objects)
+    if (object.label) labels.set(object.id, object.label)
+  engine.apply(objects, plan)
+}
+const missingAnchor = () => {
+  if (floorId !== groundFloor || !ready) return undefined
+  return checkpoints
+    .filter((item) => !progress.completed.includes(item.id))
+    .map((item) => item.anchor)
+    .find(
+      (anchor) =>
+        !scene.some(
+          (object) =>
+            object.source === anchor.source && object.id === anchor.id,
+        ),
+    )
+}
 const liftAnchor = () => guidanceAnchor('operate-lift')
 const serverAnchor = () => guidanceAnchor('inspect-database')
 const request = (
@@ -144,25 +169,40 @@ function updateOverlays() {
   if (!ready || disposed) return
   const room = engine.roomLabel() ?? ''
   if (roomName.textContent !== room) roomName.textContent = room
-  const current = beat()
+  const missing = missingAnchor()
+  const current = missing ? undefined : beat()
   const lift =
     current?.liftRange && engine.nearest('operate-lift', liftAnchor())
   const storyAnchor =
     current?.liftRange && !lift ? serverAnchor() : current?.anchor
-  const storyPoint =
-    !waitingForLift && storyAnchor ? engine.anchor(storyAnchor) : undefined
+  const fallback = missing && beat()?.anchor
+  const storyPoint = waitingForLift
+    ? undefined
+    : missing
+      ? fallback && engine.anchor(fallback)
+      : storyAnchor && engine.anchor(storyAnchor)
   const showStory =
     storyPoint &&
     storyPoint.x >= 0 &&
     storyPoint.x <= innerWidth &&
     storyPoint.y >= 0 &&
     storyPoint.y <= innerHeight
-  const key = showStory ? (current?.id ?? '') : ''
+  const key = showStory
+    ? missing
+      ? `missing:${missing.id}`
+      : (current?.id ?? '')
+    : ''
   if (key !== lastDialogue) {
     lastDialogue = key
     dialogue.dataset.anonymous = String(current?.id === 'desktop-message')
     speaker.textContent = current?.speaker ?? 'Zolom'
-    const text = showStory ? (current?.text ?? []) : []
+    const text = !showStory
+      ? []
+      : missing
+        ? [
+            `The ${labels.get(missing.id) ?? missing.id} is gone, so we can’t go on. Reset the floor to put it back.`,
+          ]
+        : (current?.text ?? [])
     lines.replaceChildren(
       ...text.map((value) => {
         const line = document.createElement('p')
@@ -170,8 +210,9 @@ function updateOverlays() {
         return line
       }),
     )
-    storyAction.hidden = !showStory || !current?.action
-    storyAction.textContent = current?.action ?? ''
+    const label = missing ? 'Reset floor' : current?.action
+    storyAction.hidden = !showStory || !label
+    storyAction.textContent = label ?? ''
   }
   const ceiling = editor.hidden
     ? innerHeight
@@ -284,7 +325,7 @@ async function enterSecondFloor() {
   if (!reply.objects) throw new Error('Missing destination scene.')
   await complete('operate-lift')
   floorId = secondFloor
-  engine.apply(reply.objects, floorCatalog[secondFloor].plan)
+  show(reply.objects, floorCatalog[secondFloor].plan)
   sql.value = ''
   results.replaceChildren()
   queryStatus.textContent = ''
@@ -314,12 +355,18 @@ async function perform(task: () => Promise<void>, output = status) {
   }
 }
 
-storyAction.onclick = () =>
+storyAction.onclick = () => {
+  if (missingAnchor()) {
+    resetDialog.returnValue = ''
+    resetDialog.showModal()
+    return
+  }
   void perform(async () => {
     const current = beat()
     if (current?.action) await complete(current.id)
     canvas.focus()
   })
+}
 
 function inspectQuery(query: string) {
   sql.value = query
@@ -378,7 +425,7 @@ editor.onsubmit = (event) => {
     if (reply.query) showResult(results, reply.query)
     if (reply.departed) {
       const delay = engine.closeLift()
-      if (reply.objects) engine.apply(reply.objects)
+      if (reply.objects) show(reply.objects)
       waitingForLift = true
       closeEditor()
       try {
@@ -393,7 +440,7 @@ editor.onsubmit = (event) => {
         waitingForLift = false
       }
     } else {
-      if (reply.objects) engine.apply(reply.objects)
+      if (reply.objects) show(reply.objects)
       if (reply.matched && current) {
         await complete(current.id)
         const next = beat()
@@ -430,7 +477,7 @@ resetDialog.onclose = () => {
     await saveProgress(emptyProgress())
     floorId = groundFloor
     engine.apply([])
-    engine.apply(reply.objects, floorCatalog[groundFloor].plan)
+    show(reply.objects, floorCatalog[groundFloor].plan)
     status.textContent = floorCatalog[groundFloor].title
     sql.value = ''
     queryStatus.textContent = ''
@@ -493,7 +540,7 @@ try {
   if (initial.departed) await enterSecondFloor()
   else {
     if (!initial.objects) throw new Error('Missing Ground Floor scene.')
-    engine.apply(initial.objects)
+    show(initial.objects)
     status.textContent = 'Ground Floor'
   }
   ready = true
