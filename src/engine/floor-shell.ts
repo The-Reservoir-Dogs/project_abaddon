@@ -7,12 +7,12 @@ import {
   Mesh,
   MeshStandardMaterial,
   Object3D,
-  PointLight,
   Box3,
   Vector3,
   type BufferGeometry,
   type Material,
 } from 'three'
+import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
 
@@ -80,15 +80,7 @@ export function createFloorShell(plan: FloorPlan) {
     batches.set(key, batch)
   }
 
-  for (const {
-    x,
-    y: z,
-    width,
-    height: depth,
-    color,
-    accent,
-    label,
-  } of plan.rooms) {
+  for (const { x, y: z, width, height: depth, color, label } of plan.rooms) {
     box(0x181e25, x + width / 2, -5, z + depth / 2, width, 10, depth)
     const surface: keyof typeof placements =
       /aisle|core|operations|spine/i.test(label)
@@ -108,9 +100,6 @@ export function createFloorShell(plan: FloorPlan) {
         place(surface, cx, -2.5, cz, w, 3, d)
       }
     }
-    const fill = new PointLight(accent, 26000, Math.max(width, depth) * 0.9, 2)
-    fill.position.set(x + width / 2, ceilingHeight - 24, z + depth / 2)
-    root.add(fill)
     for (let dz = 96; dz < depth - 48; dz += 192)
       for (let dx = 96; dx < width - 48; dx += 192)
         place('light', x + dx, ceilingHeight - 8, z + dz, 96, 8, 24)
@@ -235,6 +224,7 @@ export function createFloorShell(plan: FloorPlan) {
       emissive: lit ? color : 0,
       emissiveIntensity: 0.75,
     })
+    owned.push(material)
     const mesh = new InstancedMesh(cube, material, matrices.length)
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
     mesh.name = group
@@ -274,8 +264,13 @@ export function createFloorShell(plan: FloorPlan) {
     if (!targets.length) continue
     loader
       .loadAsync(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
-      .then(({ scene }) => {
+      .then((gltf) => {
         if (disposed) return
+        const scene = mergeModel(gltf.scene)
+        if (scene !== gltf.scene)
+          gltf.scene.traverse((node: Object3D) => {
+            if (node instanceof Mesh) node.geometry.dispose()
+          })
         scene.updateMatrixWorld(true)
         const bounds = new Box3().setFromObject(scene)
         const size = bounds.getSize(new Vector3())
@@ -288,6 +283,7 @@ export function createFloorShell(plan: FloorPlan) {
         scene.traverse((node: Object3D) => {
           if (!(node instanceof Mesh)) return
           const base = fit.clone().multiply(node.matrixWorld)
+          owned.push(node.geometry, node.material)
           const mesh = new InstancedMesh(
             node.geometry,
             node.material,
@@ -296,7 +292,6 @@ export function createFloorShell(plan: FloorPlan) {
           targets.forEach((matrix, i) =>
             mesh.setMatrixAt(i, matrix.clone().multiply(base)),
           )
-          owned.push(node.geometry, node.material)
           extra.push(mesh)
           root.add(mesh)
         })
@@ -318,10 +313,7 @@ export function createFloorShell(plan: FloorPlan) {
       disposed = true
       for (const mesh of extra) mesh.dispose()
       for (const item of owned) item.dispose()
-      for (const mesh of meshes) {
-        mesh.dispose()
-        mesh.material.dispose()
-      }
+      for (const mesh of meshes) mesh.dispose()
       cube.dispose()
     },
   }
