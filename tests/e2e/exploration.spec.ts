@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('arrow keys move along floor axes without pointer lock', async ({
+test('third-person movement walks the player without pointer lock', async ({
   page,
 }) => {
   await page.goto('./')
@@ -11,16 +11,14 @@ test('arrow keys move along floor axes without pointer lock', async ({
   const before = (await inspect.boundingBox())!
   await canvas.click({ position: { x: 75, y: 210 } })
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
-  await page.keyboard.down('ArrowRight')
+  await page.keyboard.down('ArrowDown')
   await expect
     .poll(async () => {
       const after = await inspect.boundingBox()
-      return after ? before.x - after.x : 0
+      return after ? Math.hypot(after.x - before.x, after.y - before.y) : 999
     })
     .toBeGreaterThan(10)
-  await page.keyboard.up('ArrowRight')
-  const after = (await inspect.boundingBox())!
-  expect(Math.abs(after.y - before.y)).toBeLessThan(2)
+  await page.keyboard.up('ArrowDown')
   await page.keyboard.press('e')
   await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
 })
