@@ -20,11 +20,37 @@ const amber = 0xffa74d
 const red = 0xda5559
 const canvas = 0x5b3e48
 
-const machineHeights = {
-  'air-handler': 95,
-  'coolant-pump': 67,
-  'scanner-gantry': 96,
+const worldModels: Record<string, [string, number]> = {
+  server: ['server-rack', 112],
+  'server-rack': ['server-rack', 112],
+  terminal: ['console-terminal', 70],
+  kiosk: ['console-terminal', 70],
+  desktop: ['desktop-workstation', 72],
+  reactor: ['reactor-core', 150],
+  battery: ['generator', 75],
+  lockers: ['crew-locker', 82],
+  vending: ['med-fridge', 82],
+  cooler: ['med-fridge', 82],
+  bunk: ['crew-bed', 40],
+  'med-pod': ['med-bed', 52],
+  chair: ['command-chair', 40],
+  stool: ['command-chair', 34],
+  'meeting-table': ['command-table', 42],
+  'coffee-table': ['command-table', 24],
+  'air-handler': ['cooling-unit', 95],
+  'coolant-pump': ['storage-tank', 67],
+  'scanner-gantry': ['cryo-tube', 96],
+  barrier: ['power-distribution-unit', 60],
+  crate: ['supply-crate', 34],
+  default: ['supply-crate', 34],
 }
+
+const heat = [
+  [30, 0x4d9dff],
+  [45, 0x52e08a],
+  [70, 0xffa74d],
+  [Infinity, 0xff4d4d],
+] as const
 
 export function createProps(loader: GLTFLoader) {
   const cube = new BoxGeometry()
@@ -49,18 +75,21 @@ export function createProps(loader: GLTFLoader) {
     }
   }
   const ready = Promise.all(
-    Object.entries(machineHeights).map(async ([key, height]) => {
-      const gltf = await loader.loadAsync(
-        `${import.meta.env.BASE_URL}assets/ground-floor/${key}.glb`,
-      )
-      if (disposed) return disposeModel(gltf)
-      models.set(key, {
-        gltf,
-        height,
-        bounds: new Box3().setFromObject(gltf.scene),
-      })
-    }),
-  )
+    [...new Set(Object.values(worldModels).map(([asset]) => asset))].map(
+      async (asset) => {
+        const gltf = await loader
+          .loadAsync(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
+          .catch(() => undefined)
+        if (!gltf) return
+        if (disposed) return disposeModel(gltf)
+        models.set(asset, {
+          gltf,
+          height: 0,
+          bounds: new Box3().setFromObject(gltf.scene),
+        })
+      },
+    ),
+  ).then(() => undefined)
 
   function block(
     parent: Group,
@@ -127,7 +156,12 @@ export function createProps(loader: GLTFLoader) {
     let rotor: Mesh | undefined
     let mixer: AnimationMixer | undefined
     const key = object.assetKey ?? object.kind
-    const machine = models.get(key)
+    const entry =
+      key === 'elevator' || key === 'npc' || key === 'plant'
+        ? undefined
+        : (worldModels[key] ?? worldModels.default)
+    const loaded = entry && models.get(entry[0])
+    const machine = loaded && { ...loaded, height: entry[1] }
     if (machine) {
       const { gltf, bounds, height } = machine
       const model = gltf.scene.clone()
@@ -140,9 +174,27 @@ export function createProps(loader: GLTFLoader) {
         -center.z * model.scale.z,
       )
       body.add(model)
-      mixer = new AnimationMixer(model)
-      mixer.clipAction(gltf.animations[0]).play()
+      if (gltf.animations.length) {
+        mixer = new AnimationMixer(model)
+        mixer.clipAction(gltf.animations[0]).play()
+      }
       top = height
+      const state = (attrs ?? {}) as Record<string, unknown>
+      const temperature = state.temperatureC ?? state.temperature_c
+      const power = state.powerState ?? state.power_state
+      if (power === 'off')
+        model.traverse((node) => {
+          if (node instanceof Mesh && node.material.emissive) {
+            node.material = node.material.clone()
+            node.material.emissiveIntensity = 0
+          }
+        })
+      else if (typeof temperature === 'number') {
+        const color = heat.find(([limit]) => temperature < limit)![1]
+        for (const side of [-1, 1])
+          for (let y = 20; y < height - 8; y += 18)
+            box(color, -0.3, y, side * 0.5, 0.2, 2.5, 0.02, false, 2)
+      }
     } else
       switch (key) {
         case 'desktop':

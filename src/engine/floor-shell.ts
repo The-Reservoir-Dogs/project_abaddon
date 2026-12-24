@@ -7,15 +7,31 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  Object3D,
   PlaneGeometry,
   SRGBColorSpace,
+  Box3,
+  Vector3,
+  type BufferGeometry,
+  type Material,
 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
 
 export function createFloorShell(plan: FloorPlan) {
   const root = new Group()
   const cube = new BoxGeometry()
-  const batches = new Map<number, Matrix4[]>()
+  const batches = new Map<string, Matrix4[]>()
+  const placements = {
+    floor: [] as Matrix4[],
+    wall: [] as Matrix4[],
+    pillar: [] as Matrix4[],
+    light: [] as Matrix4[],
+  }
+  let disposed = false
+  const extra: InstancedMesh[] = []
+  const owned: (BufferGeometry | Material)[] = []
+  let tag = ''
   const signs: Mesh<PlaneGeometry, MeshBasicMaterial>[] = []
   const box = (
     color: number,
@@ -27,9 +43,10 @@ export function createFloorShell(plan: FloorPlan) {
     d: number,
   ) => {
     if (w <= 0 || d <= 0) return
-    const batch = batches.get(color) ?? []
+    const key = `${color}:${tag}`
+    const batch = batches.get(key) ?? []
     batch.push(new Matrix4().makeScale(w, h, d).setPosition(x, y, z))
-    batches.set(color, batch)
+    batches.set(key, batch)
   }
 
   for (const {
@@ -48,7 +65,12 @@ export function createFloorShell(plan: FloorPlan) {
         const d = Math.min(128, depth - dz)
         const cx = x + dx + w / 2
         const cz = z + dz + d / 2
+        tag = 'floor'
         box(color, cx, -1, cz, w - 2, 3, d - 2)
+        tag = ''
+        placements.floor.push(
+          new Matrix4().makeScale(w, 3, d).setPosition(cx, -2.5, cz),
+        )
         if ((dx + dz) % 256 !== 0) continue
         box(accent, cx, 1, cz - d / 2 + 9, 27, 1, 3)
       }
@@ -109,8 +131,48 @@ export function createFloorShell(plan: FloorPlan) {
       box(0xffa24f, cx, 1.7, cz, w, 2, d)
       continue
     }
+    tag = 'wall'
     box(0x26313d, cx, ceilingHeight / 2, cz, w, ceilingHeight, d)
     const run = horizontal ? w : d
+    const thick = horizontal ? d : w
+    const angle = horizontal ? 0 : Math.PI / 2
+    const count = Math.max(1, Math.round(run / 96))
+    const step = run / count
+    for (let i = 0; i < count; i++) {
+      const along = -run / 2 + step * (i + 0.5)
+      const at = (y: number) =>
+        new Matrix4()
+          .makeTranslation(
+            horizontal ? cx + along : cx,
+            y,
+            horizontal ? cz : cz + along,
+          )
+          .multiply(new Matrix4().makeRotationY(angle))
+      placements.wall.push(
+        at(0).multiply(new Matrix4().makeScale(step, ceilingHeight, thick)),
+      )
+      if (i % 2 === 0)
+        placements.light.push(
+          at(ceilingHeight - 30).multiply(
+            new Matrix4().makeScale(step * 0.5, 6, thick + 6),
+          ),
+        )
+    }
+    for (let i = 0; i <= count; i++) {
+      const along = -run / 2 + step * i
+      placements.pillar.push(
+        new Matrix4()
+          .makeTranslation(
+            horizontal ? cx + along : cx,
+            0,
+            horizontal ? cz : cz + along,
+          )
+          .multiply(new Matrix4().makeRotationY(angle))
+          .multiply(
+            new Matrix4().makeScale(thick + 6, ceilingHeight, thick + 6),
+          ),
+      )
+    }
     for (let start = 4; start < run - 8; start += 96) {
       const span = Math.min(89, run - start - 4)
       const px = horizontal ? x + start + span / 2 : cx
@@ -134,11 +196,14 @@ export function createFloorShell(plan: FloorPlan) {
         horizontal ? d + 2 : span,
       )
     }
+    tag = ''
     box(0x191f29, cx, 7, cz, w + 2, 14, d + 2)
     box(0x1e2630, cx, ceilingHeight - 6, cz, w + 4, 12, d + 4)
   }
 
-  const meshes = Array.from(batches, ([color, matrices]) => {
+  const meshes = Array.from(batches, ([key, matrices]) => {
+    const [code, group] = key.split(':')
+    const color = Number(code)
     const lit =
       color === 0x72dce7 || plan.rooms.some((room) => room.accent === color)
     const material = new MeshStandardMaterial({
@@ -149,12 +214,64 @@ export function createFloorShell(plan: FloorPlan) {
     })
     const mesh = new InstancedMesh(cube, material, matrices.length)
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
+    mesh.name = group
     root.add(mesh)
     return mesh
   })
+  const assets = {
+    floor: 'floor-tile',
+    wall: 'wall-outer',
+    pillar: 'wall-pillar',
+    light: 'ceiling-light-panel',
+  } as const
+  const loader = new GLTFLoader()
+  for (const [group, asset] of Object.entries(assets) as [
+    keyof typeof assets,
+    string,
+  ][]) {
+    const targets = placements[group]
+    if (!targets.length) continue
+    loader
+      .loadAsync(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
+      .then(({ scene }) => {
+        if (disposed) return
+        scene.updateMatrixWorld(true)
+        const bounds = new Box3().setFromObject(scene)
+        const size = bounds.getSize(new Vector3())
+        const center = bounds.getCenter(new Vector3())
+        const fit = new Matrix4()
+          .makeScale(1 / (size.x || 1), 1 / (size.y || 1), 1 / (size.z || 1))
+          .multiply(
+            new Matrix4().makeTranslation(-center.x, -bounds.min.y, -center.z),
+          )
+        scene.traverse((node: Object3D) => {
+          if (!(node instanceof Mesh)) return
+          const base = fit.clone().multiply(node.matrixWorld)
+          const mesh = new InstancedMesh(
+            node.geometry,
+            node.material,
+            targets.length,
+          )
+          targets.forEach((matrix, i) =>
+            mesh.setMatrixAt(i, matrix.clone().multiply(base)),
+          )
+          owned.push(node.geometry, node.material)
+          extra.push(mesh)
+          root.add(mesh)
+        })
+        if (group === 'floor' || group === 'wall') {
+          for (const mesh of meshes)
+            if (mesh.name === group) mesh.visible = false
+        }
+      })
+      .catch(() => undefined)
+  }
   return {
     root,
     dispose() {
+      disposed = true
+      for (const mesh of extra) mesh.dispose()
+      for (const item of owned) item.dispose()
       for (const mesh of meshes) {
         mesh.dispose()
         mesh.material.dispose()
