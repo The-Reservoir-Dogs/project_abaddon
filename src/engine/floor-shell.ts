@@ -6,6 +6,7 @@ import {
   PointLight,
   Group,
   InstancedMesh,
+  MeshBasicMaterial,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -37,8 +38,8 @@ const innerColor = 0xc9d3de
 const frameColor = 0x14181f
 const stripColor = 0xf4f8ff
 
-function tint(base: number, accent: number) {
-  return new Color(base).lerp(new Color(accent), 0.18).getHex()
+function tint(base: number, accent: number, amount: number) {
+  return new Color(base).lerp(new Color(accent), amount).getHex()
 }
 
 export function createFloorShell(plan: FloorPlan) {
@@ -46,10 +47,14 @@ export function createFloorShell(plan: FloorPlan) {
   const cube = new BoxGeometry()
   const octagon = new CylinderGeometry(0.5, 0.5, 1, 8)
   octagon.rotateY(Math.PI / 8)
+  const disc = new CylinderGeometry(0.5, 0.5, 1, 24)
   const batches = new Map<string, Matrix4[]>()
+  const discs: Matrix4[] = []
+  let discColor = 0
   const placements = {
     hex: [] as Matrix4[],
     grate: [] as Matrix4[],
+    panel: [] as Matrix4[],
   }
   const place = (
     group: keyof typeof placements,
@@ -63,9 +68,9 @@ export function createFloorShell(plan: FloorPlan) {
     placements[group].push(
       new Matrix4().makeScale(w, h, d).setPosition(x, y, z),
     )
-  const largest = plan.rooms.reduce((a, b) =>
-    b.width * b.height > a.width * a.height ? b : a,
-  )
+  const largest = plan.rooms
+    .filter((room) => !/sentinel/i.test(room.label))
+    .reduce((a, b) => (b.width * b.height > a.width * a.height ? b : a))
   let disposed = false
   const extra: InstancedMesh[] = []
   const owned: (BufferGeometry | Material)[] = []
@@ -88,10 +93,20 @@ export function createFloorShell(plan: FloorPlan) {
 
   for (const room of plan.rooms) {
     const { x, y: z, width, height: depth, accent, label } = room
+    const focal = /sentinel/i.test(label)
+    if (focal) {
+      const size = Math.min(width, depth)
+      discs.push(
+        new Matrix4()
+          .makeScale(size * 0.42, 1, size * 0.42)
+          .setPosition(x + width / 2, 0.4, z + depth / 2),
+      )
+      discColor = accent
+    }
     const grate = room === largest || /spine|corridor|aisle/i.test(label)
     box(
       grate ? 'grate' : 'floor',
-      grate ? 0x1b1f26 : tint(0xaab3bf, accent),
+      grate ? 0x1b1f26 : tint(0xaab3bf, accent, focal ? 0.5 : 0.18),
       x + width / 2,
       -5,
       z + depth / 2,
@@ -183,15 +198,27 @@ export function createFloorShell(plan: FloorPlan) {
     joint(...along(-run / 2))
     joint(...along(run / 2))
     if (!outer)
-      for (let offset = -run / 2 + 24; offset < run / 2 - 16; offset += 40)
+      for (let offset = -run / 2 + 40; offset < run / 2 - 32; offset += 64)
         for (const side of [-1, 1]) {
           const [px, pz] = along(offset)
+          const ox = horizontal ? 0 : (side * (thick + 2)) / 2
+          const oz = horizontal ? (side * (thick + 2)) / 2 : 0
+          placements.panel.push(
+            new Matrix4()
+              .makeTranslation(px + ox, 18, pz + oz)
+              .multiply(
+                new Matrix4().makeRotationY(
+                  (horizontal ? 0 : Math.PI / 2) + (side < 0 ? Math.PI : 0),
+                ),
+              )
+              .multiply(new Matrix4().makeScale(8, ceilingHeight * 0.7, 3)),
+          )
           box(
             'strip',
             stripColor,
-            horizontal ? px : px + (side * (thick + 1)) / 2,
+            px + ox,
             ceilingHeight * 0.45,
-            horizontal ? pz + (side * (thick + 1)) / 2 : pz,
+            pz + oz,
             horizontal ? 2 : 1,
             ceilingHeight * 0.7,
             horizontal ? 1 : 2,
@@ -202,9 +229,9 @@ export function createFloorShell(plan: FloorPlan) {
   for (const [x, z] of joints.values()) {
     pillars.push(
       new Matrix4()
-        .makeScale(34, ceilingHeight, 34)
+        .makeScale(44, ceilingHeight, 44)
         .setPosition(x, ceilingHeight / 2, z),
-      new Matrix4().makeScale(46, 16, 46).setPosition(x, ceilingHeight + 6, z),
+      new Matrix4().makeScale(60, 18, 60).setPosition(x, ceilingHeight + 6, z),
     )
   }
 
@@ -220,6 +247,18 @@ export function createFloorShell(plan: FloorPlan) {
     owned.push(made)
     return made
   }
+  const glow = (color: number) => {
+    const made = new MeshBasicMaterial({
+      color,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false,
+    })
+    owned.push(made)
+    return made
+  }
+  const panelMaterial = new MeshBasicMaterial({ color: stripColor })
+  owned.push(panelMaterial)
   const instance = (
     geometry: BufferGeometry,
     made: Material,
@@ -241,10 +280,12 @@ export function createFloorShell(plan: FloorPlan) {
       return instance(cube, material(color, kind === 'strip'), matrices, kind)
     }).flat(),
     ...instance(octagon, material(0x9db3d1, false), pillars, 'pillar'),
+    ...instance(disc, glow(discColor), discs, 'disc'),
   ]
   const assets = {
     hex: 'floor-hex',
     grate: 'floor-grate',
+    panel: 'wall-light-panel',
   } as const
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   for (const [group, asset] of Object.entries(assets) as [
@@ -253,7 +294,7 @@ export function createFloorShell(plan: FloorPlan) {
   ][]) {
     const targets = placements[group]
     if (!targets.length) continue
-    if (softwareRenderer) continue
+    if (softwareRenderer && group !== 'panel') continue
     loader
       .loadAsync(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
       .then((gltf) => {
@@ -279,7 +320,7 @@ export function createFloorShell(plan: FloorPlan) {
           for (const chunk of chunks(targets)) {
             const mesh = new InstancedMesh(
               node.geometry,
-              node.material,
+              group === 'panel' ? panelMaterial : tierMaterial(node.material),
               chunk.length,
             )
             chunk.forEach((matrix, i) =>
@@ -290,6 +331,9 @@ export function createFloorShell(plan: FloorPlan) {
             root.add(mesh)
           }
         })
+        if (group === 'panel')
+          for (const mesh of meshes)
+            if (mesh.name === 'strip') mesh.visible = false
       })
       .catch(() => undefined)
   }
@@ -302,6 +346,7 @@ export function createFloorShell(plan: FloorPlan) {
       for (const mesh of meshes) mesh.dispose()
       cube.dispose()
       octagon.dispose()
+      disc.dispose()
     },
   }
 }
