@@ -528,6 +528,7 @@ export function createFloorShell(source: FloorPlan) {
   } as const
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const authoredShell = source.shell
+  let authoredScene: Object3D | undefined
   if (authoredShell)
     shellBuffer(authoredShell.asset)
       .then((buffer) => loader.parseAsync(buffer, ''))
@@ -571,6 +572,7 @@ export function createFloorShell(source: FloorPlan) {
           return
         }
         owned.push(...resources)
+        authoredScene = gltf.scene
         root.add(gltf.scene)
       })
       .catch(() => undefined)
@@ -625,6 +627,9 @@ export function createFloorShell(source: FloorPlan) {
   }
   return {
     root,
+    get authoredScene() {
+      return authoredScene
+    },
     dispose() {
       disposed = true
       surfaces.dispose()

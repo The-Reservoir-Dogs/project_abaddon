@@ -12,6 +12,7 @@ import {
   PerspectiveCamera,
   PointLight,
   Ray,
+  Raycaster,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -318,6 +319,10 @@ export function createCanvas(
   const hit = new Vector3()
   const eye = new Vector3()
   const target = new Vector3()
+  const shellRay = new Raycaster()
+  const shellLook = new Vector3(Infinity, Infinity, Infinity)
+  let shellView: Object3D | undefined
+  let shellReach = Infinity
   function followCamera(x: number, z: number, dt: number) {
     target.set(x, 48, z)
     const reachOut = cameraDistance
@@ -349,12 +354,27 @@ export function createCanvas(
     for (const wall of viewWalls)
       if (ray.intersectBox(wall, hit))
         reach = Math.min(reach, target.distanceTo(hit) - 6)
-    eye.lerpVectors(target, eye, Math.max(0.2, reach / distance))
+    const view = shell?.authoredScene
+    if (view !== shellView || shellLook.distanceToSquared(target) >= 4) {
+      shellView = view
+      shellLook.copy(target)
+      shellReach = Infinity
+      if (view) {
+        shellRay.set(target, ray.direction)
+        shellRay.near = 12
+        shellRay.far = distance + 4
+        const obstacle = shellRay.intersectObject(view)[0]
+        if (obstacle) shellReach = obstacle.distance - 10
+      }
+    }
+    reach = Math.min(reach, shellReach)
+    eye.lerpVectors(target, eye, Math.max(0.05, reach / distance))
     if (dt > 0 && camera.position.lengthSq() > 0) {
       const closer =
         camera.position.distanceToSquared(target) >
         eye.distanceToSquared(target)
-      camera.position.lerp(eye, Math.min(1, dt * (closer ? 20 : 5)))
+      if (closer && reach < distance) camera.position.copy(eye)
+      else camera.position.lerp(eye, Math.min(1, dt * 5))
     } else camera.position.copy(eye)
     camera.lookAt(target)
     camera.updateMatrixWorld()
