@@ -72,7 +72,8 @@ export function createProps(loader: GLTFLoader) {
   const dimmed = new Map<Material, Material>()
   function batch(owner: object, node: Mesh) {
     const material = node.material as Material
-    const key = `${node.geometry.uuid}:${material.uuid}`
+    const { elements: e } = node.matrixWorld
+    const key = `${node.geometry.uuid}:${material.uuid}:${Math.floor(e[12] / 320)}:${Math.floor(e[14] / 320)}`
     let entry = batches.get(key)
     if (!entry) {
       entry = {
@@ -352,6 +353,7 @@ export function createProps(loader: GLTFLoader) {
     return {
       root,
       top,
+      still: held.length > 0,
       release() {
         for (const entry of held) {
           entry.matrices.delete(root)
@@ -390,6 +392,7 @@ export function createProps(loader: GLTFLoader) {
     sync,
     build,
     pulse(time: number) {
+      if (!signals.size) return
       for (const signal of signals)
         signal.emissiveIntensity = 0.9 + 0.45 * Math.sin(time * 3)
     },

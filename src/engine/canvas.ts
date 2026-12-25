@@ -271,7 +271,7 @@ export function createCanvas(
     if (!width || !height) return
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(software ? 1 : Math.min(devicePixelRatio, 1.5))
+    renderer.setPixelRatio(software ? 0.5 : Math.min(devicePixelRatio, 1.5))
     renderer.setSize(width, height, false)
   }
   const observer = new ResizeObserver(resize)
@@ -325,6 +325,7 @@ export function createCanvas(
     props.pulse(animationTime)
     props.sync()
     for (const [key, handle] of handles) {
+      if (handle.visual.still) continue
       const { object, visual } = handle
       const { attrs } = object
       const npc = npcs.get(key)

@@ -12,10 +12,24 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three'
-import { tierMaterial } from './render-tier.ts'
+import { softwareRenderer, tierMaterial } from './render-tier.ts'
 import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
+
+function chunks(matrices: Matrix4[]) {
+  const groups = new Map<string, Matrix4[]>()
+  for (const matrix of matrices) {
+    const { elements: e } = matrix
+    const key = `${Math.floor(e[12] / 320)}:${Math.floor(e[14] / 320)}`
+    const group = groups.get(key) ?? []
+    group.push(matrix)
+    groups.set(key, group)
+  }
+  return [...groups.values()]
+}
+
+const cheap = new Set(['floor', 'hex', 'grate', 'tray', 'pipe', 'light'])
 
 export function createFloorShell(plan: FloorPlan) {
   const root = new Group()
@@ -228,12 +242,15 @@ export function createFloorShell(plan: FloorPlan) {
       }),
     )
     owned.push(material)
-    const mesh = new InstancedMesh(cube, material, matrices.length)
-    matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
-    mesh.name = group
-    root.add(mesh)
-    return mesh
-  })
+    return chunks(matrices).map((chunk) => {
+      const mesh = new InstancedMesh(cube, material, chunk.length)
+      chunk.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
+      mesh.computeBoundingSphere()
+      mesh.name = group
+      root.add(mesh)
+      return mesh
+    })
+  }).flat()
   const assets = {
     floor: 'floor-tile',
     hex: 'floor-hex',
@@ -265,6 +282,7 @@ export function createFloorShell(plan: FloorPlan) {
   ][]) {
     const targets = placements[group]
     if (!targets.length) continue
+    if (softwareRenderer && cheap.has(group)) continue
     loader
       .loadAsync(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
       .then((gltf) => {
@@ -287,16 +305,19 @@ export function createFloorShell(plan: FloorPlan) {
           if (!(node instanceof Mesh)) return
           const base = fit.clone().multiply(node.matrixWorld)
           owned.push(node.geometry, node.material)
-          const mesh = new InstancedMesh(
-            node.geometry,
-            node.material,
-            targets.length,
-          )
-          targets.forEach((matrix, i) =>
-            mesh.setMatrixAt(i, matrix.clone().multiply(base)),
-          )
-          extra.push(mesh)
-          root.add(mesh)
+          for (const chunk of chunks(targets)) {
+            const mesh = new InstancedMesh(
+              node.geometry,
+              node.material,
+              chunk.length,
+            )
+            chunk.forEach((matrix, i) =>
+              mesh.setMatrixAt(i, matrix.clone().multiply(base)),
+            )
+            mesh.computeBoundingSphere()
+            extra.push(mesh)
+            root.add(mesh)
+          }
         })
         const hides =
           group === 'floor' || group === 'grate' || group === 'hex'
