@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { test } from 'node:test'
+import { Box3, Raycaster, Vector3 } from 'three'
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
+  characterDeckY,
   chippedSpeed,
   clipTimeScale,
+  createCharacters,
   lookScale,
   playerModel,
   staffModel,
@@ -52,4 +58,55 @@ test('chipped scale stays in range and is deterministic per id', () => {
   }
   assert.ok(sizes.size > 50)
   assert.notEqual(lookScale('operator', 'x'), 1)
+})
+
+test('authored deck meets the animated character soles', async () => {
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  // Geometry and clips are enough here. Node has no browser image decoder.
+  loader.register((parser) => ({
+    name: 'skip-textures',
+    async beforeRoot() {
+      for (const material of parser.json.materials) {
+        delete material.normalTexture
+        delete material.occlusionTexture
+        const pbr = material.pbrMetallicRoughness
+        if (pbr) {
+          delete pbr.baseColorTexture
+          delete pbr.metallicRoughnessTexture
+        }
+      }
+    },
+  }))
+  const parse = async (path: string) => {
+    const file = await readFile(new URL(`../../public${path}`, import.meta.url))
+    return loader.parseAsync(new Uint8Array(file).buffer, '')
+  }
+  loader.loadAsync = parse
+  const { scene } = await parse('/assets/world/ground-floor-shell.glb')
+  scene.updateMatrixWorld(true)
+  const ray = new Raycaster(new Vector3(500, 14, 560), new Vector3(0, -1, 0))
+  const deck = ray.intersectObject(scene)[0].point.y
+  assert.ok(Math.abs(characterDeckY('ground-floor-shell') - deck) < 0.01)
+  assert.equal(characterDeckY(), 0.6)
+
+  const characters = createCharacters(loader)
+  for (const model of [playerModel, 'rico', 'mira', 'karen'] as const) {
+    const body = characters.spawn(
+      model,
+      model === playerModel ? 'operator' : 'chipped',
+    )
+    body.root.position.y = characterDeckY('ground-floor-shell')
+    await body.ready
+    const [rig, contact] = body.root.children
+    for (let frame = 0; frame < 16; frame++) {
+      body.root.updateMatrixWorld(true)
+      const sole = new Box3().setFromObject(rig, true).min.y
+      assert.ok(sole >= deck && sole < deck + 1.5, `${model} sole y=${sole}`)
+      body.update(0.1, 0)
+    }
+    const contactY = contact.getWorldPosition(new Vector3()).y
+    assert.ok(contactY > deck && contactY < deck + 0.2)
+    body.dispose()
+  }
+  characters.dispose()
 })
