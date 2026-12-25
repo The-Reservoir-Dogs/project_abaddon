@@ -177,6 +177,7 @@ export function openShellPortals(shell: Object3D, doors: readonly ShellDoor[]) {
   )
   const trim = new MeshBasicMaterial({ color: 0xa6e9f3 })
   for (const door of doors) {
+    if (door.frame === false) continue
     const horizontal = door.axis === 'x'
     const span = horizontal ? door.width : door.height
     const depth = horizontal ? door.height : door.width

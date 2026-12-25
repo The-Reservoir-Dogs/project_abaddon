@@ -27,6 +27,8 @@ import generatorLiftClearance from '../floors/ground-floor/016_generator_lift_cl
 import operationsSpawnClearance from '../floors/ground-floor/017_operations_spawn_clearance.sql?raw'
 import operationsRackAisle from '../floors/ground-floor/018_operations_rack_aisle.sql?raw'
 import generatorLiftBay from '../floors/ground-floor/019_generator_lift_bay.sql?raw'
+import serverRoom from '../floors/ground-floor/020_server_room.sql?raw'
+import singleLiftAndRackAisles from '../floors/ground-floor/021_single_lift_and_rack_aisles.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -51,6 +53,8 @@ const groundUpgrades: Migration[] = [
   { sql: operationsSpawnClearance },
   { sql: operationsRackAisle },
   { sql: generatorLiftBay },
+  { sql: serverRoom },
+  { sql: singleLiftAndRackAisles },
 ]
 
 function floorOf(floorId: string): Floor | undefined {
@@ -104,6 +108,8 @@ async function seedAuthoredGround(tx: Transaction) {
   await tx.exec(operationsSpawnClearance)
   await tx.exec(operationsRackAisle)
   await tx.exec(generatorLiftBay)
+  await tx.exec(serverRoom)
+  await tx.exec(singleLiftAndRackAisles)
   await tx.exec(`UPDATE ground_floor.desktops AS desktop SET mission_id = assignment.mission_id
     FROM (VALUES ('desk-01', 'intake-queue'), ('desk-02', 'dispatch-routes'),
       ('desk-03', 'uptime-report'), ('desk-04', 'service-tickets'),

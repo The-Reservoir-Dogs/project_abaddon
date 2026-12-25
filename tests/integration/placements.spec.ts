@@ -59,7 +59,7 @@ test('edited ground floor saves move geometry into placements without reseeding'
       { desktop_id: 'desk-01', x: 190, y: 440 },
       { desktop_id: 'desk-02', x: 520, y: 1200 },
     ],
-    lift: [{ label: 'Riley Lift', currentFloor: '0' }],
+    lift: [],
     geometry: [],
     cascaded: [],
     unplaced: [{ asset: 1, scene: 0 }],

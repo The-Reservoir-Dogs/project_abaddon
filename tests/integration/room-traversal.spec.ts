@@ -38,7 +38,7 @@ test('authored Ground Floor rooms are connected from the saved spawn', async ({
     crossing: true,
     wallBlocked: true,
     liftBlocked: true,
-    furnitureBlocked: true,
+    bakedFurnitureClear: true,
     outsideBlocked: true,
   })
 })
@@ -71,11 +71,11 @@ test('Ground Floor clearance upgrades preserve edited lift, rack and staff place
           width === 100 ? 560 : 597,
         ])
         await previous.query(
-          "UPDATE world.objects SET x = $1 WHERE id = 'rack-01'",
+          "UPDATE world.objects SET x = $1, y = 420 WHERE id = 'rack-01'",
           [width === 100 ? 380 : 370],
         )
         await previous.exec(
-          'DELETE FROM abaddon_internal.schema_migrations WHERE version >= (SELECT max(version) - 3 FROM abaddon_internal.schema_migrations)',
+          'DELETE FROM abaddon_internal.schema_migrations WHERE version >= (SELECT max(version) - 5 FROM abaddon_internal.schema_migrations)',
         )
       } finally {
         await previous.close()
@@ -93,7 +93,7 @@ test('Ground Floor clearance upgrades preserve edited lift, rack and staff place
     return results
   })
   expect(placements).toEqual([
-    { x: 1288, y: 680, width: 100, staff_y: 604, rack_x: 360 },
+    { x: 1288, y: 680, width: 100, staff_y: 604, rack_x: 540 },
     { x: 1090, y: 708, width: 96, staff_y: 597, rack_x: 370 },
   ])
 })

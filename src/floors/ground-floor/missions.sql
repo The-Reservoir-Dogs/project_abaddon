@@ -21,7 +21,7 @@ INSERT INTO dialogue (mission_id, sort_order, speaker, text) VALUES
 ('find-own-desktop', 1, 'Zolom', 'That is every desktop on the Ground Floor. Let’s find your desktop alone. For that, we need a WHERE clause. $1 is your name:'),
 ('list-tables', 1, 'Zolom', 'Ok, let’s explore more about this floor. Could you run this query to list every table?'),
 ('inspect-elevators', 1, 'Zolom', 'Hey, I found an elevators table. Could you query it and find all the columns it has? Write this one yourself.'),
-('operate-lift', 1, 'Zolom', 'There are two elevators. One is standing at the third floor and the other is here on the Ground Floor. Go near the elevator and run this command, which I’ll explain to you later.');
+('operate-lift', 1, 'Zolom', 'There is one elevator, here on the Ground Floor. Go near the elevator and run this command, which I’ll explain to you later.');
 
 INSERT INTO checkpoints (mission_id, kind, action_label, suggested_sql, expected_sql, precondition_sql, requires_player_parameter, requires_lift_range) VALUES
 ('desktop-message', 'action', 'Run', NULL, NULL, NULL, false, false),
@@ -51,13 +51,13 @@ WHERE table_schema = ''ground_floor'' AND table_type = ''BASE TABLE''',
 ('inspect-elevators', 'result', NULL, NULL,
  'SELECT elevator_id, label, door_state, current_floor FROM ground_floor.elevators',
  'SELECT 1 FROM ground_floor.elevators
-WHERE (elevator_id, current_floor) IN ((''lift-01'', 0), (''lift-02'', 3))
-HAVING count(*) = 2',
+WHERE elevator_id = ''lift-02'' AND current_floor = 0
+HAVING count(*) = 1',
  false, false),
 ('operate-lift', 'state', NULL,
  'UPDATE ground_floor.elevators
 SET door_state = ''closed'', current_floor = 1
-WHERE elevator_id = ''lift-01'' AND door_state = ''open'' AND current_floor = 0',
+WHERE elevator_id = ''lift-02'' AND door_state = ''open'' AND current_floor = 0',
  NULL, NULL, false, true);
 
 INSERT INTO anchors (mission_id, source, asset_id) VALUES
@@ -69,7 +69,7 @@ INSERT INTO anchors (mission_id, source, asset_id) VALUES
 ('find-own-desktop', 'objects', 'server-01'),
 ('list-tables', 'objects', 'server-01'),
 ('inspect-elevators', 'objects', 'server-01'),
-('operate-lift', 'elevators', 'lift-01');
+('operate-lift', 'elevators', 'lift-02');
 
 INSERT INTO unlocks (mission_id, unlocks_mission_id) VALUES
 ('desktop-message', 'zolom-contact'),

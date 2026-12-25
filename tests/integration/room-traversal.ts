@@ -16,7 +16,7 @@ const interiors = [
   [144, 536],
   [672, 544],
   [1280, 816],
-  [864, 864],
+  [704, 944],
 ] as const
 
 export function traceRooms(
@@ -86,8 +86,8 @@ export function traceRooms(
     crossing,
     wallBlocked: !stand(1216, 864),
     liftBlocked: !stand(1312, 720),
-    furnitureBlocked:
-      furnitureOverlap(grid, { x: 568, y: 240, width, height }) > 0,
+    bakedFurnitureClear:
+      furnitureOverlap(grid, { x: 568, y: 240, width, height }) === 0,
     outsideBlocked: !stand(64, 1000),
   }
 }
