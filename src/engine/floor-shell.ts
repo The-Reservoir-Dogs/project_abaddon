@@ -75,8 +75,38 @@ const groundFloorEmission: ReadonlyMap<string, [number, number]> = new Map([
   ['ring', [0x901828, 0.075]],
   ['ringFloor', [0xff3045, 0.46]],
   ['lamp', [0xffb65d, 0.9]],
-  ['screen', [0xc2f6ff, 0.9]],
+  ['screen', [0xc2f6ff, 1.4]],
 ])
+
+// Selected glass/indicator bands on the authored static equipment. The GLB
+// shares these materials with other rooms, so keep emission local to the model.
+function finishEquipment(material: Material, sourceName: string) {
+  const bands: Record<string, string> = {
+    wallIn:
+      'p.x > 69.0 && p.x < 116.0 && p.z > 66.0 && p.z < 123.0 && p.y > 40.0 && p.y < 106.0',
+    cryo: 'p.x > 1280.0 && p.x < 1383.0 && p.z < 249.0 && p.y > 32.0 && p.y < 119.0',
+    dark: 'p.x > 1038.0 && p.x < 1120.0 && p.z > 778.0 && p.z < 855.0 && p.y > 52.0 && p.y < 72.0',
+    bedRed:
+      'p.x > 1038.0 && p.x < 1120.0 && p.z > 778.0 && p.z < 855.0 && p.y > 55.0 && p.y < 75.0',
+  }
+  const band = bands[sourceName]
+  if (!band) return
+  material.customProgramCacheKey = () => `shell-equipment-${sourceName}`
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      `varying vec3 vShellPoint;\n${shader.vertexShader}`.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\n vShellPoint = position;',
+      )
+    shader.fragmentShader =
+      `varying vec3 vShellPoint;\n${shader.fragmentShader}`.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+       vec3 p = vShellPoint;
+       if (${band}) totalEmissiveRadiance += vec3(0.065, 0.62, 0.79);`,
+      )
+  }
+}
 
 function tint(base: number, accent: number, amount: number) {
   return new Color(base).lerp(new Color(accent), amount).getHex()
@@ -618,6 +648,8 @@ export function createFloorShell(source: FloorPlan) {
               resources.add(node.geometry)
             }
             const rendered = tierMaterial(material)
+            if (authoredShell.asset === 'ground-floor-shell')
+              finishEquipment(rendered, material.name)
             if (
               source.shell?.asset === 'ground-floor-shell' &&
               material.name === 'floor' &&

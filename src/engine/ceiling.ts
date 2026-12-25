@@ -132,11 +132,11 @@ export function createCeiling(plan: FloorPlan) {
   }
   if (groundFloor) {
     fixtures.push(
-      { x: 108, y: 65, z: 77, tint: 0x56ecff, intensity: 15200, range: 108 },
-      { x: 1304, y: 72, z: 228, tint: 0x44e2ff, intensity: 26000, range: 150 },
-      { x: 1160, y: 66, z: 754, tint: 0x4fcaff, intensity: 22000, range: 154 },
-      { x: 704, y: 34, z: 968, tint: 0xff3248, intensity: 8700, range: 122 },
-      { x: 840, y: 60, z: 861, tint: 0xff5260, intensity: 17000, range: 128 },
+      { x: 125, y: 52, z: 133, tint: 0x56ecff, intensity: 9600, range: 125 },
+      { x: 1323, y: 66, z: 235, tint: 0x44e2ff, intensity: 14400, range: 155 },
+      { x: 1085, y: 46, z: 825, tint: 0x4fcaff, intensity: 23000, range: 158 },
+      { x: 704, y: 37, z: 962, tint: 0xff2239, intensity: 15500, range: 108 },
+      { x: 840, y: 54, z: 867, tint: 0xff3450, intensity: 18500, range: 134 },
     )
   }
   const resources: { dispose(): void }[] = [geometry]
