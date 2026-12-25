@@ -29,7 +29,6 @@ import { createFloorShell } from './floor-shell.ts'
 import {
   cameraRelative,
   chaseOffset,
-  clampZoom,
   floorMovement,
   isCameraKey,
   isMovementKey,
@@ -47,6 +46,9 @@ import {
 import { createProps } from './props.ts'
 import { interactionRadius, walkNpc, type NpcMotion } from './wander.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
+
+const cameraDistance = 96
+const cameraHeight = 82
 
 export function createCanvas(
   canvas: HTMLCanvasElement,
@@ -84,7 +86,6 @@ export function createCanvas(
   scene.add(props.root)
   const ready = Promise.all([avatarReady, props.ready])
   let yaw = 0
-  let zoom = 1
   let dragging: number | undefined
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const keys = new Set<string>()
@@ -112,23 +113,6 @@ export function createCanvas(
   )
   window.addEventListener('blur', () => keys.clear(), { signal })
   canvas.addEventListener('blur', () => keys.clear(), { signal })
-  canvas.addEventListener(
-    'wheel',
-    (event) => {
-      event.preventDefault()
-      zoom = clampZoom(zoom * Math.exp(event.deltaY * 0.0015))
-    },
-    { signal, passive: false },
-  )
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (document.activeElement !== canvas) return
-      if (event.key === '=' || event.key === '+') zoom = clampZoom(zoom * 0.85)
-      if (event.key === '-' || event.key === '_') zoom = clampZoom(zoom / 0.85)
-    },
-    { signal },
-  )
   canvas.addEventListener(
     'pointerdown',
     (event) => {
@@ -243,8 +227,23 @@ export function createCanvas(
           prop !== object &&
           prop.solid &&
           overlap(footprint, prop) > overlap(before, prop),
+      ) &&
+      !bodies(object).some(
+        (body) => overlap(footprint, body) > overlap(before, body),
       )
     )
+  }
+
+  function bodies(except: SceneObject) {
+    const out: Footprint[] = []
+    if (player && except !== player)
+      out.push({ ...position, width: player.width, height: player.height })
+    for (const { object } of handles.values()) {
+      if (object === except || object.kind !== 'npc') continue
+      const at = npcs.get(objectKey(object)) ?? object
+      out.push({ x: at.x, y: at.y, width: object.width, height: object.height })
+    }
+    return out
   }
 
   const ray = new Ray()
@@ -252,8 +251,31 @@ export function createCanvas(
   const eye = new Vector3()
   const target = new Vector3()
   function followCamera(x: number, z: number, dt: number) {
+    if (location.search.includes('overview')) {
+      const xs = plan.rooms.flatMap((r) => [r.x, r.x + r.width])
+      const ys = plan.rooms.flatMap((r) => [r.y, r.y + r.height])
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2
+      const cz = (Math.min(...ys) + Math.max(...ys)) / 2
+      const span = Math.max(
+        Math.max(...xs) - Math.min(...xs),
+        Math.max(...ys) - Math.min(...ys),
+      )
+      camera.far = 20000
+      camera.updateProjectionMatrix()
+      scene.fog = null
+      camera.position.set(cx - span * 0.12, span * 0.52, cz + span * 0.42)
+      renderer.setClearColor(0x1a1216)
+      camera.lookAt(cx, 0, cz)
+      camera.updateMatrixWorld()
+      light.position.set(cx, 600, cz)
+      if (shell)
+        shell.root.traverse((n) => {
+          if (n.position.y > 150) n.visible = false
+        })
+      return
+    }
     target.set(x, 48, z)
-    const offset = chaseOffset(yaw, 150 * zoom, 40 + 70 * zoom)
+    const offset = chaseOffset(yaw, cameraDistance, cameraHeight)
     eye.set(x + offset.x, offset.height, z + offset.z)
     const distance = eye.distanceTo(target)
     ray.set(target, hit.copy(eye).sub(target).normalize())
@@ -382,7 +404,8 @@ export function createCanvas(
       }
       visual.root.visible =
         object.kind !== 'npc' &&
-        visual.root.position.distanceToSquared(camera.position) < 900 ** 2
+        (location.search.includes('overview') ||
+          visual.root.position.distanceToSquared(camera.position) < 900 ** 2)
       if (!visual.root.visible) continue
       visual.animate(
         animationTime,
