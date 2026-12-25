@@ -243,7 +243,7 @@ export function createProps(loader: GLTFLoader) {
     let mixer: AnimationMixer | undefined
     const key = object.assetKey ?? object.kind
     const entry =
-      key === 'elevator' || key === 'npc'
+      key === 'elevator' || key === 'npc' || key === 'command-table'
         ? undefined
         : (worldModels[key] ?? worldModels.default)
     const loaded = entry && models.get(entry[0])
@@ -318,6 +318,13 @@ export function createProps(loader: GLTFLoader) {
             false,
             1,
           )
+          break
+        }
+        case 'command-table': {
+          top = 30
+          box(0x3a1016, 0, 11, 0, 1, 22, 1)
+          box(0x5a1a22, 0, 24, 0, 1.04, 4, 1.08)
+          box(0xff3a4a, 0, 26.5, -0.3, 0.8, 1, 0.12, false, 1)
           break
         }
         case 'npc': {

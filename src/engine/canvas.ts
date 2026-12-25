@@ -5,6 +5,7 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  DirectionalLight,
   Mesh,
   PerspectiveCamera,
   PointLight,
@@ -64,7 +65,10 @@ export function createCanvas(
   const scene = new Scene()
   scene.fog = new Fog(haze, 700, 950)
   const camera = new PerspectiveCamera(62, 1, 4, 950)
-  scene.add(new HemisphereLight(0xe6f1ff, 0x5a6c88, software ? 2 : 2.8))
+  scene.add(new HemisphereLight(0xc8dcff, 0x1c2438, software ? 1.1 : 1.4))
+  const key = new DirectionalLight(0xf2f6ff, software ? 1.6 : 2)
+  key.position.set(-600, 900, -300)
+  scene.add(key)
   const light = new PointLight(0xf4f8ff, 72000, 420, 2)
   scene.add(light)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)

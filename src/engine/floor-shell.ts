@@ -60,6 +60,8 @@ export function createFloorShell(plan: FloorPlan) {
   const batches = new Map<string, Matrix4[]>()
   const discs: Matrix4[] = []
   const halos: Matrix4[] = []
+  const seams: Matrix4[] = []
+  const cyanDiscs: Matrix4[] = []
   let discColor = 0
   const placements = {
     hex: [] as Matrix4[],
@@ -119,7 +121,7 @@ export function createFloorShell(plan: FloorPlan) {
     const grate = /generator|corridor|spine/i.test(label)
     box(
       grate ? 'grate' : 'floor',
-      grate ? 0x1b1f26 : focal ? 0x8c4652 : tint(0xb4bfcc, accent, 0.14),
+      grate ? 0x2a2f37 : focal ? 0x5e2a33 : tint(0x6f7d8e, accent, 0.1),
       x + width / 2,
       -5,
       z + depth / 2,
@@ -141,6 +143,46 @@ export function createFloorShell(plan: FloorPlan) {
           d,
         )
       }
+    if (!grate) {
+      const r = 72
+      const hx = r * 1.5
+      const hz = r * Math.sqrt(3)
+      for (let col = 0; col * hx < width + hx; col++)
+        for (let row = 0; row * hz < depth + hz; row++) {
+          const px = x + col * hx
+          const pz = z + row * hz + (col % 2 ? hz / 2 : 0)
+          for (const edge of [0, 1, 2]) {
+            const angle = (edge * Math.PI) / 3
+            const ex = px + Math.cos(angle + Math.PI / 6) * r * 0.866
+            const ez = pz + Math.sin(angle + Math.PI / 6) * r * 0.866
+            if (
+              ex < x + 4 ||
+              ex > x + width - 4 ||
+              ez < z + 4 ||
+              ez > z + depth - 4
+            )
+              continue
+            seams.push(
+              new Matrix4()
+                .makeTranslation(ex, 0.3, ez)
+                .multiply(
+                  new Matrix4().makeRotationY(-angle - (2 * Math.PI) / 3),
+                )
+                .multiply(new Matrix4().makeScale(r, 0.4, 1.6)),
+            )
+          }
+        }
+    }
+    if (/cryo/i.test(label))
+      cyanDiscs.push(
+        new Matrix4()
+          .makeScale(
+            Math.min(width, depth) * 0.9,
+            1,
+            Math.min(width, depth) * 0.9,
+          )
+          .setPosition(x + width / 2, 0.4, z + depth / 2),
+      )
     if (!softwareRenderer) {
       const fill = new PointLight(
         focal ? sentinelRed : accent,
@@ -391,6 +433,8 @@ export function createFloorShell(plan: FloorPlan) {
     }).flat(),
     ...instance(octagon, pillarMaterial, pillars, 'pillar'),
     ...instance(disc, glow(discColor, 0.22), discs, 'disc'),
+    ...instance(disc, glow(0x40d8f0, 0.3), cyanDiscs, 'cyan'),
+    ...instance(cube, material(0x262c36, false), seams, 'seam'),
     ...(softwareRenderer
       ? []
       : instance(plane, glow(0xdfeaff, 0.12), halos, 'halo')),
