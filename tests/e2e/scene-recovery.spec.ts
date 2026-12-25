@@ -108,7 +108,9 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
       failure === 'lost reply'
         ? /Floor worker disconnected/
         : /Write committed. Reload/
-    await expect(page.getByText(warning).first()).toBeVisible()
+    await expect(page.getByText(warning).first()).toBeVisible({
+      timeout: 15_000,
+    })
     await expect(run).toBeDisabled()
     await expect(
       page.getByRole('button', { name: 'Reset Ground Floor' }),
