@@ -61,6 +61,26 @@ const glowing = new Set([
   'med-fridge',
 ])
 
+type FixtureFinish = { color: number; emission?: number }
+const paleCyan: FixtureFinish = { color: 0xb7f7ff, emission: 1.35 }
+const equipmentFinishes = new Map<string, Record<string, FixtureFinish>>([
+  [
+    'server-rack',
+    { cyan: paleCyan, white: paleCyan, trim: { color: 0x131b22 } },
+  ],
+  ['crew-bed', { maroon: { color: 0x64bdce, emission: 0.16 } }],
+  ['med-bed', { mint: { color: 0x78cbd8, emission: 0.2 }, cyan: paleCyan }],
+  [
+    'cryo-tube',
+    { mint: { color: 0x5dc9d9, emission: 0.27 }, screen: paleCyan },
+  ],
+  [
+    'generator',
+    { orange: { color: 0x82e4f3, emission: 0.95 }, white: paleCyan },
+  ],
+  ['reactor-core', { cyan: paleCyan }],
+])
+
 const heat = [
   [30, 0x4d9dff],
   [45, 0x52e08a],
@@ -151,15 +171,29 @@ export function createProps(loader: GLTFLoader) {
           .catch(() => undefined)
         if (!gltf) return
         if (disposed) return disposeModel(gltf)
-        if (glowing.has(asset))
+        const finishes = equipmentFinishes.get(asset)
+        if (finishes || glowing.has(asset))
           gltf.scene.traverse((node) => {
-            if (
-              node instanceof Mesh &&
-              node.material.emissive &&
-              node.material.color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6
-            ) {
-              node.material.emissive.copy(node.material.color)
-              node.material.emissiveIntensity = 0.9
+            if (!(node instanceof Mesh)) return
+            const materials = Array.isArray(node.material)
+              ? node.material
+              : [node.material]
+            for (const material of materials) {
+              if (!(material instanceof MeshStandardMaterial)) continue
+              const finish = finishes?.[material.name]
+              if (finish) {
+                material.color.setHex(finish.color)
+                if (finish.emission !== undefined) {
+                  material.emissive.setHex(finish.color)
+                  material.emissiveIntensity = finish.emission
+                }
+              } else if (
+                glowing.has(asset) &&
+                material.color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6
+              ) {
+                material.emissive.copy(material.color)
+                material.emissiveIntensity = 0.9
+              }
             }
           })
         if (!gltf.animations.length) {

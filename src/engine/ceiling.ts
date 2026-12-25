@@ -28,6 +28,7 @@ function fixtureStyle(label: string) {
 }
 
 const stripColor = {
+  neutral: '#eff6ff',
   warm: '#ffce93',
   cool: '#79ddf7',
   alert: '#ff987c',
@@ -74,6 +75,7 @@ function panelTexture(kind: PanelKind) {
 export function createCeiling(plan: FloorPlan) {
   const root = new Group()
   const height = roofHeight(plan)
+  const groundFloor = plan.shell?.asset === 'ground-floor-shell'
   const geometry = new PlaneGeometry()
   // Front faces point down; the roof never masks a view from above.
   geometry.rotateX(Math.PI / 2)
@@ -90,7 +92,7 @@ export function createCeiling(plan: FloorPlan) {
     const rows = Math.ceil(room.height / panelSpan)
     const width = room.width / cols
     const depth = room.height / rows
-    const style = fixtureStyle(room.label)
+    const style = groundFloor ? 'neutral' : fixtureStyle(room.label)
     const industrial = /generator/i.test(room.label)
     let nearest = Infinity
     let fixture: (typeof fixtures)[number] | undefined
@@ -110,11 +112,12 @@ export function createCeiling(plan: FloorPlan) {
             fixture = {
               x,
               z,
-              tint: industrial
-                ? 0xffe3c4
-                : parseInt(stripColor[style].slice(1), 16),
-              intensity: industrial ? 36000 : 21000,
-              range: industrial ? 320 : 230,
+              tint:
+                industrial && !groundFloor
+                  ? 0xffe3c4
+                  : parseInt(stripColor[style].slice(1), 16),
+              intensity: groundFloor ? 27000 : industrial ? 36000 : 21000,
+              range: groundFloor ? 205 : industrial ? 320 : 230,
             }
           }
         }

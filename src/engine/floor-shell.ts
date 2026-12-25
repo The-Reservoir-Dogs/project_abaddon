@@ -49,13 +49,31 @@ const frameColor = 0x14181f
 const stripColor = 0xf4f8ff
 
 const groundFloorPalette: ReadonlyMap<string, number> = new Map([
-  ['wallIn', 0x536f8e],
-  ['capIn', 0x6685a6],
-  ['floor', 0x3d4d67],
-  ['grate', 0x566778],
-  ['dark', 0x39414c],
-  ['teal', 0x536f70],
-  ['bedRed', 0x6d4745],
+  ['wallOut', 0x687684],
+  ['cap', 0xa0adba],
+  ['wallIn', 0xa4b2be],
+  ['capIn', 0xb8c4cf],
+  ['floor', 0x929faa],
+  ['opsFloor', 0x788793],
+  ['sentFloor', 0x939da7],
+  ['sentWall', 0xa6b0bb],
+  ['grate', 0x7f8d99],
+  ['dark', 0x424d57],
+  ['teal', 0x608c97],
+  ['bedRed', 0x647d89],
+  // The shell shares this material across the vault floor and tank shell.
+  // Keep its emission restrained so the separate tank prop reads brightest.
+  ['cryo', 0x699da8],
+  ['ring', 0x602631],
+  ['lamp', 0xff4a56],
+  ['screen', 0xc2f6ff],
+])
+
+const groundFloorEmission: ReadonlyMap<string, [number, number]> = new Map([
+  ['cryo', [0x69bdd0, 0.12]],
+  ['ring', [0xff3448, 0.27]],
+  ['lamp', [0xff3a4a, 0.65]],
+  ['screen', [0xc2f6ff, 0.9]],
 ])
 
 function tint(base: number, accent: number, amount: number) {
@@ -576,6 +594,11 @@ export function createFloorShell(source: FloorPlan) {
             ) {
               const color = groundFloorPalette.get(material.name)
               if (color !== undefined) material.color.setHex(color)
+              const emission = groundFloorEmission.get(material.name)
+              if (emission) {
+                material.emissive.setHex(emission[0])
+                material.emissiveIntensity = emission[1]
+              }
               if (/^(dark|teal|bedRed)$/.test(material.name))
                 material.roughness = 0.82
               if (!disposed) surfaces.apply(node, material)
