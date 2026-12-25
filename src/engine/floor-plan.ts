@@ -17,6 +17,7 @@ export type FloorPlan = {
   }[]
   shell?: {
     asset: string
+    deckY?: number
     doors: readonly ShellDoor[]
     infillWalls?: readonly Footprint[]
   }

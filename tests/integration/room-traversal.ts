@@ -1,13 +1,17 @@
 import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
-import { planShellGrid, shellBlocks } from '../../src/engine/shell-grid.ts'
+import {
+  furnitureOverlap,
+  planShellGrid,
+  shellBlocks,
+} from '../../src/engine/shell-grid.ts'
 import { overlap, type Footprint } from '../../src/engine/floor-plan.ts'
 
 // In-room standing positions, not door thresholds or labels' nearest tile.
 const interiors = [
   [144, 248],
-  [528, 224],
+  [524, 224],
   [864, 392],
-  [1128, 404],
+  [1128, 408],
   [696, 408],
   [144, 536],
   [672, 544],
@@ -27,7 +31,9 @@ export function traceRooms(
   const stand = (x: number, y: number) => {
     const area = { x, y, width, height }
     return (
-      !shellBlocks(grid, area) && !props.some((prop) => overlap(area, prop))
+      !shellBlocks(grid, area) &&
+      !furnitureOverlap(grid, area) &&
+      !props.some((prop) => overlap(area, prop))
     )
   }
   // Use cardinal steps aligned to half cells. At these positions, passability
@@ -79,7 +85,9 @@ export function traceRooms(
     ),
     crossing,
     wallBlocked: !stand(1216, 864),
-    liftBlocked: !stand(1100, 720),
+    liftBlocked: !stand(1312, 720),
+    furnitureBlocked:
+      furnitureOverlap(grid, { x: 568, y: 240, width, height }) > 0,
     outsideBlocked: !stand(64, 1000),
   }
 }

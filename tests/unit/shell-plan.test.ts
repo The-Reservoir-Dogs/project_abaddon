@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
-import { planShellGrid, shellBlocks } from '../../src/engine/shell-grid.ts'
+import {
+  furnitureOverlap,
+  planShellGrid,
+  shellBlocks,
+} from '../../src/engine/shell-grid.ts'
 
 const bytes = readFileSync('public/assets/world/ground-floor-shell.glb')
 const grid = planShellGrid(
@@ -20,6 +24,16 @@ test('the central passage fits the full player with room to steer', () => {
   for (const x of [688, 704, 720])
     for (let y = 434; y <= 514; y += 4)
       assert(!shellBlocks(grid, { x, y, width: 32, height: 40 }), `${x},${y}`)
+})
+
+test('the Med Bay bed is solid and the opening walkway is clear', () => {
+  const body = { x: 568, y: 240, width: 32, height: 40 }
+  assert(furnitureOverlap(grid, body) > 0, 'bed blocks the body')
+  assert.equal(furnitureOverlap(grid, { ...body, x: 524, y: 224 }), 0)
+  for (let y = 312; y <= 536; y += 4) {
+    const area = { ...body, x: 144, y }
+    assert(!shellBlocks(grid, area) && !furnitureOverlap(grid, area), `${y}`)
+  }
 })
 
 test('every Ground Floor room is reachable inside the shell', () => {

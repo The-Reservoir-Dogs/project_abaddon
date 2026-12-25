@@ -95,6 +95,7 @@ export const groundPlan: FloorPlan = {
   bulkheads: [],
   shell: {
     asset: 'ground-floor-shell',
+    deckY: 6.34,
     // Bridge the missing exterior wall between the Med Bay and Cryo columns.
     infillWalls: [{ x: 808, y: 160, width: 408, height: 16 }],
     doors: [
