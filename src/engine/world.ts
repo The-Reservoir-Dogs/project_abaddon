@@ -32,8 +32,33 @@ export type SceneObject = Readonly<{
   attrs:
     | { doorState: 'open' | 'closed'; currentFloor: number }
     | NpcAttributes
+    | DeviceAttributes
     | null
 }>
+
+export type DeviceAttributes = {
+  powerState?: 'on' | 'off'
+  rotation?: number
+  temperatureC?: number
+  workload?: number
+  aisle?: 'hot' | 'cold'
+}
+
+function isDeviceAttributes(attrs: unknown): attrs is DeviceAttributes {
+  if (!attrs || typeof attrs !== 'object') return false
+  const { powerState, temperatureC, workload, aisle, rotation } =
+    attrs as Record<string, unknown>
+  return (
+    (powerState === undefined || powerState === 'on' || powerState === 'off') &&
+    (rotation === undefined ||
+      (Number.isInteger(rotation) &&
+        Number(rotation) >= 0 &&
+        Number(rotation) < 360)) &&
+    (temperatureC === undefined || Number.isInteger(temperatureC)) &&
+    (workload === undefined || Number.isInteger(workload)) &&
+    (aisle === undefined || aisle === 'hot' || aisle === 'cold')
+  )
+}
 
 export type ObjectRef = Pick<SceneObject, 'source' | 'id'>
 
@@ -79,7 +104,8 @@ export function isSceneObject(row: unknown): row is SceneObject {
     (ctaKey !== null && typeof ctaKey !== 'string')
   )
     return false
-  if (kind !== 'elevator' && kind !== 'npc') return attrs === null
+  if (kind !== 'elevator' && kind !== 'npc')
+    return attrs === null || isDeviceAttributes(attrs)
   if (!attrs || typeof attrs !== 'object') return false
   if (kind === 'npc') {
     const { job, avatar, behavior, wanderRadius, speed } = attrs as Record<

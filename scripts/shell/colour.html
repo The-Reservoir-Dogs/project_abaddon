@@ -1,0 +1,50 @@
+<!doctype html><body style="margin:0;background:#140d10;display:flex"><img id="ref" src="/assets/ground-floor-replica.png" style="width:800px;height:525px"><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js'
+import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js'
+const Q=new URLSearchParams(location.search)
+const rooms=await (await fetch('/scripts/shell/rooms.json')).json()
+const src=(await new GLTFLoader().loadAsync('/assets/ground-floor-shell/ground-floor-shell-raw.glb')).scene
+src.updateMatrixWorld();let mesh;src.traverse(n=>{if(n.isMesh&&!mesh)mesh=n})
+let g=mesh.geometry.clone();g.applyMatrix4(mesh.matrixWorld);g.deleteAttribute('normal');g.deleteAttribute('uv');g=mergeVertices(g,0.01)
+const P=g.attributes.position.array,I=g.index.array,F=I.length/3,V=P.length/3
+const par=new Int32Array(V).map((_,i)=>i),find=a=>{while(par[a]!==a){par[a]=par[par[a]];a=par[a]}return a}
+for(let f=0;f<F;f++){const a=find(I[3*f]);par[find(I[3*f+1])]=a;par[find(I[3*f+2])]=a}
+const isl=new Map();for(let v=0;v<V;v++){const r=find(v);let b=isl.get(r);if(!b){b=[1e9,1e9,1e9,-1e9,-1e9,-1e9,0];isl.set(r,b)}for(let k=0;k<3;k++){b[k]=Math.min(b[k],P[3*v+k]);b[k+3]=Math.max(b[k+3],P[3*v+k])}b[6]++}
+const inR=(r,x,z,m=0)=>x>=r.x+m&&x<=r.x+r.w-m&&z>=r.z+m&&z<=r.z+r.d-m
+const roomAt=(x,z)=>rooms.find(r=>inR(r,x,z))
+const inside=(x,z)=>rooms.some(r=>inR(r,x,z,-2))
+const C={wallOut:0x5f80ad,cap:0x9db4d4,wallIn:0xd5dae2,capIn:0xe6eaf0,floor:0x6e7a8c,seam:0x566072,opsFloor:0x232934,sentFloor:0xc95a63,sentWall:0xe07a80,cryo:0x7fd8e0,grate:0x3c4552,ring:0x3a1e22,ringFloor:0xd04050,dark:0x1c2230,teal:0x4fb5a8,bedRed:0x8e2a30,screen:0x9ff4ff,lamp:0xffd27a,pillar:0x6f8fb8}
+const emissive={screen:1,lamp:1,ringFloor:0.35,cryo:0.25}
+const keys=Object.keys(C),fk=new Uint8Array(F),stats={}
+const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3(),n=new THREE.Vector3()
+const sent=rooms.find(r=>r.name==='sentinel'),ringC=[sent.x+sent.w/2,sent.z+sent.d/2]
+let bigH=0;for(const v of isl.values())bigH=Math.max(bigH,v[6])
+for(let f=0;f<F;f++){a.fromArray(P,3*I[3*f]);b.fromArray(P,3*I[3*f+1]);c.fromArray(P,3*I[3*f+2]);n.crossVectors(b.clone().sub(a),c.clone().sub(a)).normalize()
+const x=(a.x+b.x+c.x)/3,y=(a.y+b.y+c.y)/3,z=(a.z+b.z+c.z)/3,B=isl.get(find(I[3*f])),w=B[3]-B[0],h=B[4]-B[1],d=B[5]-B[2],big=w>300||d>300
+const room=roomAt(x,z);let k
+const ringD=Math.hypot((B[0]+B[3])/2-ringC[0],(B[2]+B[5])/2-ringC[1])
+if(!big&&h<60&&ringD<150&&w>40){k=n.y>0.7&&y<6?'ringFloor':'ring'}
+else if(Math.abs(n.y)>0.7&&y<9&&(big||h<10)){k=!room?'floor':room.name==='sentinel'?'sentFloor':room.name==='cryo'?'cryo':room.name.startsWith('grate')?'grate':room.name==='east-hall'?'opsFloor':'floor';if(y<5&&k==='floor')k='seam'}
+else if(!big&&B[1]<5&&w<45&&d<45&&h>100)k=n.y>0.7?'cap':'pillar'
+else if(big||h>110){const out=!inside(x+n.x*25,z+n.z*25)||!inside(x-n.x*25,z-n.z*25)
+if(Math.abs(n.y)>0.7&&y>100)k=out?'cap':'capIn';else if(out)k=y>125&&Math.abs(n.y)<0.3?'wallOut':'wallOut';else if(room&&room.name==='sentinel'&&inR(sent,x,z,8))k='sentWall';else k='wallIn'}
+else{const flat=Math.min(w,h,d)<3&&Math.max(w,h,d)>12&&Math.max(w,d)<60
+if(flat&&Math.abs(n.y)<0.5)k='screen';else if(room&&room.name==='sentinel'&&h>40&&w<20&&d<20)k='lamp';else if(h<35&&w>25&&d>25&&w*d>1200)k=room&&room.name==='sentinel'?'bedRed':(Math.floor(x/97)%2?'bedRed':'teal');else if(room&&room.name==='cryo')k='cryo';else k='dark'}
+fk[f]=keys.indexOf(k);stats[k]=(stats[k]||0)+1}
+const order=[...Array(F).keys()].sort((p,q)=>fk[p]-fk[q]),ni=new Uint32Array(I.length)
+order.forEach((f,i)=>{ni[3*i]=I[3*f];ni[3*i+1]=I[3*f+1];ni[3*i+2]=I[3*f+2]})
+const ng=new THREE.BufferGeometry();ng.setAttribute('position',g.attributes.position);ng.setIndex(new THREE.BufferAttribute(ni,1))
+const mats=[];let s=0;for(let m=0;m<keys.length;m++){let e=s;while(e<F&&fk[order[e]]===m)e++;if(e>s){ng.addGroup(3*s,3*(e-s),mats.length);const em=emissive[keys[m]]||0;mats.push(new THREE.MeshStandardMaterial({name:keys[m],color:C[keys[m]],roughness:0.5,metalness:0.05,flatShading:true,emissive:em?C[keys[m]]:0,emissiveIntensity:em}))}s=e}
+ng.computeVertexNormals()
+const m=new THREE.Mesh(ng,mats);m.name='ground-floor-shell'
+const hy={};for(let f=0;f<F;f++){a.fromArray(P,3*I[3*f]);b.fromArray(P,3*I[3*f+1]);c.fromArray(P,3*I[3*f+2]);n.crossVectors(b.clone().sub(a),c.clone().sub(a)).normalize();if(n.y<-0.9){const yy=Math.round((a.y+b.y+c.y)/3);hy[yy]=(hy[yy]||0)+1}};window.INFO={F,islands:isl.size,stats,hy}
+const v=new THREE.Scene();v.background=new THREE.Color(0x140d10);v.add(m);v.add(new THREE.HemisphereLight(0x9fb6ff,0x180c12,0.8));const dl=new THREE.DirectionalLight(0xdfe8ff,1.2);dl.position.set(-1,2,1.5);v.add(dl);const cl=new THREE.PointLight(0x40d0ff,40000,300,2);cl.position.set(1330,80,250);v.add(cl)
+const pl=new THREE.PointLight(0xff4050,60000,500,2);pl.position.set(ringC[0],60,ringC[1]);v.add(pl)
+const r=new THREE.WebGLRenderer({antialias:true});r.setSize(800,525);document.body.appendChild(r.domElement)
+const cam=new THREE.PerspectiveCamera(+Q.get('fov')||38,800/525,1,20000);cam.position.set(+Q.get('cx')||480,+Q.get('cy')||1500,+Q.get('cz')||1900);cam.lookAt(+Q.get('tx')||760,0,+Q.get('tz')||560);r.render(v,cam)
+if(Q.get('save')){const glb=await new GLTFExporter().parseAsync(m,{binary:true});await fetch('/public/assets/world/ground-floor-shell.glb',{method:'POST',body:glb})}
+window.DONE=1
+</script>

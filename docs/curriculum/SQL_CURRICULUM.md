@@ -2,7 +2,7 @@
 
 Four modules, one per floor, take learners from reading a database to solving a problem on their own. Each module builds on the one before it. Modules follow the [story drafts](../story/README.md).
 
-In the semi-2D game, keep each SQL objective independent of the view. Use the overhead room to confirm matching labels and show committed changes to props or routes, without requiring camera controls.
+In the third-person game, keep each SQL objective independent of the view. Use the room around the player to confirm matching labels and show committed changes to props or routes, without requiring precise camera control.
 
 ## Progress
 
