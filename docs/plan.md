@@ -20,8 +20,8 @@ Read these before changing anything. They override the prototype code.
 | [#53 Story characters](https://github.com/The-Reservoir-Dogs/project_abaddon/pull/53)                       | Rigged characters with `Idle`, `Walk` and `Run` animation clips                                                                   | `public/assets/characters/<name>/<name>.glb`                                                        |
 | [#49 Story from the game script](https://github.com/The-Reservoir-Dogs/project_abaddon/pull/49)             | The full game script by Abraham Jeron, and the floor story docs updated to match it                                               | `docs/story/script.md`, `docs/story/floor-*.md`                                                     |
 | [#51 Database boundaries and portable saves](https://github.com/The-Reservoir-Dogs/project_abaddon/pull/51) | The three databases, per-floor asset and placement tables, and save export and import                                             | `.agents/skills/abaddon-engine/SKILL.md`, `README.md`, `docs/`                                      |
-| Engine rules                                                                                                | Databases, placement tables, the renderer contract, the overhead view and test rules                                              | `.agents/skills/abaddon-engine/SKILL.md`                                                            |
-| Issues #17, #19, #30, #37                                                                                   | The merged baseline, the floor database, the overhead view (#30) and the mission flow                                             | GitHub                                                                                              |
+| Engine rules                                                                                                | Databases, placement tables, the renderer contract, the third-person view and test rules                                          | `.agents/skills/abaddon-engine/SKILL.md`                                                            |
+| Issues #17, #19, #30, #37                                                                                   | The merged baseline, the floor database, the view (#30, now third-person) and the mission flow                                    | GitHub                                                                                              |
 
 ### 0.1 Story (from #47)
 
@@ -126,16 +126,18 @@ Move the models the game loads into `public/assets/` so Vite serves them, and ke
 | 1        | Placement tables and migration `006_placements.sql` for desks and lifts. Edited saves upgrade without reseeding.                                       | `tests/integration/placements.spec.ts`                               |
 | 2        | Gameplay database (`missions`, `dialogue`, `checkpoints`, `anchors`, `unlocks`). Checkpoints compare results, not SQL text. The player cannot read it. | `tests/integration/gameplay.spec.ts`                                 |
 | 3        | Player save database at `idb://abaddon/<saveId>/player`. Old `abaddon-progress` JSON is migrated, and a corrupt save is rejected without changes.      | `tests/integration/player-save.spec.ts`                              |
-| 5        | Overhead semi-2D view. Movement follows the floor axes and there is no mouse look or pointer lock.                                                     | `tests/unit/floor-movement.test.ts`, `tests/e2e/exploration.spec.ts` |
+| 5        | Third-person chase camera (replaces the overhead view). WASD moves relative to the camera, Shift runs, Q/C or a drag turns. No pointer lock.           | `tests/unit/floor-movement.test.ts`, `tests/e2e/exploration.spec.ts` |
+| 6 (part) | Migration `008` adds `pdus`, `sectors`, `devices`, `servers`, floor missions and `device_power`. Server attributes reach `world.scene_objects`.        | Integration tests for 008                                            |
+| 8 (part) | #53 rigs with their own textures. Chipped Ground Floor staff are dimmed with a red neck chip. The player has its own look.                             | `tests/e2e/exploration.spec.ts`                                      |
 | 4 (part) | Staff renamed to desk operators (`007_staff.sql`). Zolom offers a floor reset when a mission anchor is deleted. One full run from the desk to Floor 1. | `tests/integration/staff.spec.ts`, `tests/e2e/episode-1.spec.ts`     |
 
 ### 1.2 Still built on the prototype (must be redone)
 
 1. The floor uses the old `public/assets/ground-floor/` models and room plan, not the #50 assets or `ground-floor-replica.png`.
-2. `servers`, `devices`, `sectors` and `pdus` from #45 do not exist yet. The server is a `world.objects` prop with no temperature, aisle or workload.
+2. The Ground Floor is being redressed as a 2045 data centre. Server visuals do not yet react to every attribute from 008.
 3. `desktops` does not reference `devices` and has no `mission_id`, unlike `docs/assets/desktop_workstation.md`.
 4. Props and staff still live in `world.objects` and `world.npcs` without placement tables.
-5. Characters do not play the #53 `Idle`, `Walk` and `Run` clips.
+5. Check that every #53 character plays `Idle`, `Walk` and `Run` on the redressed floor.
 6. The mission dialogue was written from the old plan. It must be rewritten to follow the script in 0.1.1 (for example, the "external database" line and the server in the left corner).
 7. Save export and import from #51 are not built yet.
 
@@ -188,13 +190,13 @@ From #51, saves must also be portable:
 
 - `006_placements.sql` (done): desk and lift geometry moved into placement tables.
 - `007_staff.sql` (done): staff renamed to match desk operators, only where the player has not edited them.
-- `008_devices.sql` (to do): create `pdus`, `sectors`, `devices` and `servers`. Link every existing desktop and the server to a device row. Keep the player's edits.
+- `008_devices.sql` (done): create `pdus`, `sectors`, `devices` and `servers`. Link every existing desktop and the server to a device row. Keep the player's edits.
 - `009_world_assets.sql` (to do): move `world.objects` and `world.npcs` into `props`, `staff` and their placements, then map old asset keys to #50 asset keys.
 - Never reseed silently, and never bring back rows the player deleted. Each migration has an upgrade test from an edited save.
 
 ### 2.5 Movement and object behaviour
 
-- The camera is fixed overhead. WASD, the arrow keys, the left stick and the D-pad move along floor x and y.
+- A third-person chase camera follows the player (`src/engine/canvas.ts`, `src/engine/gamepad.ts`). WASD, the arrow keys, the left stick and the D-pad move relative to the camera. Shift runs. Q/C or a mouse drag turn the camera. There is no pointer lock.
 - Collision and interaction range are checked on the 2D floor plane against `solid` placements.
 - Characters play `Idle`, `Walk` or `Run` based on their speed. Staff wander inside `wander_radius`.
 - Object behaviour comes from database rows, not engine code. The renderer reads attributes from `world.scene_objects` and maps them to visuals, for example `temperature_c` to the light colour and `power_state` to lights on or off. The engine has no special cases for one floor.
@@ -225,10 +227,10 @@ Recovery: if the player deletes their desk, the server or `lift-01`, the mission
 | 1     | Placement tables and migration 006                       | `src/floors/ground-floor/`, `src/db/`                       | Integration: new save, upgrade from an edited save, deleting an asset removes its placement                        | Done    |
 | 2     | Gameplay database and checkpoints based on results       | `src/floors/ground-floor/`, `src/db/`                       | Integration: equivalent queries pass, partial results fail, the player cannot read the gameplay database           | Done    |
 | 3     | Player save database and progress migration              | `src/game/`, `src/db/`                                      | Integration: old JSON progress is migrated, a corrupt save is rejected without changes                             | Done    |
-| 5     | Overhead semi-2D view (issue #30)                        | `src/engine/`                                               | Unit: movement along floor axes. E2E: no pointer lock                                                              | Done    |
-| 6     | Devices, sectors, PDUs and servers from #45 (008)        | `src/floors/ground-floor/`, `src/db/`                       | Integration: `CHECK` rules reject bad rows, upgrade keeps edits, deleting a device removes its server              | To do   |
+| 5     | Third-person chase camera (issue #30, was overhead)      | `src/engine/`                                               | Unit: camera-relative movement. E2E: no pointer lock                                                               | Done    |
+| 6     | Devices, sectors, PDUs and servers from #45 (008)        | `src/floors/ground-floor/`, `src/db/`                       | Integration: `CHECK` rules reject bad rows, upgrade keeps edits, deleting a device removes its server              | Done    |
 | 7     | #50 world assets and the replica layout (009)            | `src/floors/ground-floor/`, `src/engine/`, `public/assets/` | Integration: every placement has a known asset key. E2E: the floor loads and every room is reachable               | To do   |
-| 8     | #53 characters with Idle, Walk and Run                   | `src/engine/`, `public/assets/characters/`                  | Unit: speed picks the clip. E2E: staff animate while they wander                                                   | To do   |
+| 8     | #53 characters with Idle, Walk and Run                   | `src/engine/`, `public/assets/characters/`                  | Unit: speed picks the clip. E2E: staff animate while they wander                                                   | Partial |
 | 9     | Object visuals driven by attributes                      | `src/engine/`, `src/floors/ground-floor/`                   | Unit: temperature and power map to visuals. E2E: an `UPDATE` to `temperature_c` changes the server lights          | To do   |
 | 10    | Save export and import (#51)                             | `src/db/`, `src/game/`, `src/ui/`                           | Integration: a round trip keeps deletions and resumes the active mission. A corrupt file leaves the save unchanged | To do   |
 | 4     | Episode 1 content checked against the story and Module 0 | `src/floors/ground-floor/missions.sql`                      | E2E: one full run from the desk to the lift to Floor 1 on the new world                                            | Partial |
@@ -243,9 +245,9 @@ Rules for every PR:
 
 ## 5. Decisions
 
-1. The overhead view ships in this episode (phase 5 is done).
+1. The third-person chase camera ships in this episode and replaces the overhead view (phase 5 is done).
 2. The player name stays `Riley` for now.
 3. The next floor is called "Floor 1" to match `current_floor = 1`.
 4. The player and the Ground Floor staff use the #53 rigged characters.
 5. The dialogue follows `docs/story/script.md` and `floor-0-the-revelation.md`. The server is in the left corner of the floor, as in the script.
-6. Open: on the Ground Floor, are generators, cameras, vents and alarms props only (this plan), or real tables that can be read but not yet changed?
+6. Answered: on the Ground Floor, generators, cameras, vents and alarms are props only. Module 0 only reads data, and the script has Zolom spot only the `elevators` table.

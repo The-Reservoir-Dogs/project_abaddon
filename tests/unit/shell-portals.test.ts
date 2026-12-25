@@ -1,0 +1,39 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { Raycaster, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { openShellPortals } from '../../src/engine/shell-portals.ts'
+import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
+
+test('authored passages have real openings and keep the adjoining walls', async () => {
+  const bytes = readFileSync('public/assets/world/ground-floor-shell.glb')
+  const { scene } = await new GLTFLoader().parseAsync(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    '',
+  )
+  const doors = groundPlan.shell!.doors
+  openShellPortals(scene, doors)
+  scene.updateMatrixWorld(true)
+  const ray = new Raycaster()
+  for (const { x, y, width, height, axis } of doors) {
+    const horizontal = axis === 'x'
+    const direction = new Vector3(horizontal ? 0 : 1, 0, horizontal ? 1 : 0)
+    ray.set(
+      new Vector3(
+        x + (horizontal ? width / 2 : 1),
+        70,
+        y + (horizontal ? 1 : height / 2),
+      ),
+      direction,
+    )
+    ray.far = (horizontal ? height : width) - 2
+    assert.equal(ray.intersectObject(scene).length, 0, `blocked at ${x},${y}`)
+  }
+  ray.set(new Vector3(224, 70, 306), new Vector3(0, 0, 1))
+  ray.far = 44
+  assert.ok(
+    ray.intersectObject(scene).length,
+    'wall beside Operations stays solid',
+  )
+})

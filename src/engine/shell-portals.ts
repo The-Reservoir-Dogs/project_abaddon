@@ -1,0 +1,188 @@
+import {
+  BoxGeometry,
+  BufferGeometry,
+  Float32BufferAttribute,
+  Group,
+  Mesh,
+  MeshBasicMaterial,
+  MeshStandardMaterial,
+  type Object3D,
+} from 'three'
+import type { ShellDoor } from './floor-plan.ts'
+import { tierMaterial } from './render-tier.ts'
+
+const openingHeight = 122
+const thresholdHeight = 9
+
+type Vertex = number[]
+type Plane = { axis: number; edge: number; sign: number }
+
+function split(polygon: Vertex[], { axis, edge, sign }: Plane) {
+  const inside: Vertex[] = []
+  const outside: Vertex[] = []
+  for (const [index, a] of polygon.entries()) {
+    const b = polygon[(index + 1) % polygon.length]
+    const da = (a[axis] - edge) * sign
+    const db = (b[axis] - edge) * sign
+    ;(da >= 0 ? inside : outside).push(a)
+    if ((da < 0 && db > 0) || (da > 0 && db < 0)) {
+      const t = da / (da - db)
+      const point = a.map((value, i) => value + (b[i] - value) * t)
+      inside.push(point)
+      outside.push(point)
+    } else if (da === 0) outside.push(a)
+  }
+  return { inside, outside }
+}
+
+function cut(polygon: Vertex[], planes: readonly Plane[]) {
+  const outside: Vertex[][] = []
+  for (const plane of planes) {
+    const { inside, outside: slice } = split(polygon, plane)
+    if (slice.length >= 3) outside.push(slice)
+    polygon = inside
+    if (polygon.length < 3) break
+  }
+  return outside
+}
+
+function opening({ x, y, width, height }: ShellDoor) {
+  const min = [x, thresholdHeight, y]
+  const max = [x + width, openingHeight, y + height]
+  const planes = min.flatMap((edge, axis) => [
+    { axis, edge, sign: 1 },
+    { axis, edge: max[axis], sign: -1 },
+  ])
+  return { min, max, planes }
+}
+
+export function cutShellGeometry(
+  mesh: Mesh,
+  doors: readonly ShellDoor[],
+): BufferGeometry | undefined {
+  const source = mesh.geometry as BufferGeometry
+  const position = source.getAttribute('position')
+  const normal = source.getAttribute('normal')
+  if (!position || !normal || source.groups.length) return
+  const index = source.index
+  const count = index?.count ?? position.count
+  const openings = doors.map(opening)
+  const vertices: number[] = []
+  const normals: number[] = []
+  let changed = false
+  for (let i = 0; i < count; i += 3) {
+    const triangle = [i, i + 1, i + 2].map((offset) => {
+      const n = index ? index.getX(offset) : offset
+      return [
+        position.getX(n),
+        position.getY(n),
+        position.getZ(n),
+        normal.getX(n),
+        normal.getY(n),
+        normal.getZ(n),
+      ]
+    })
+    let polygons = [triangle]
+    for (const { min, max, planes } of openings) {
+      if (
+        min.some(
+          (lo, axis) =>
+            triangle.every((v) => v[axis] <= lo) ||
+            triangle.every((v) => v[axis] >= max[axis]),
+        )
+      )
+        continue
+      polygons = polygons.flatMap((polygon) => cut(polygon, planes))
+      changed = true
+      if (!polygons.length) break
+    }
+    for (const polygon of polygons)
+      for (let j = 2; j < polygon.length; j++)
+        for (const point of [polygon[0], polygon[j - 1], polygon[j]]) {
+          vertices.push(point[0], point[1], point[2])
+          const length = Math.hypot(point[3], point[4], point[5]) || 1
+          normals.push(point[3] / length, point[4] / length, point[5] / length)
+        }
+  }
+  if (!changed) return
+  const result = new BufferGeometry()
+  result.setAttribute('position', new Float32BufferAttribute(vertices, 3))
+  result.setAttribute('normal', new Float32BufferAttribute(normals, 3))
+  return result
+}
+
+export function openShellPortals(shell: Object3D, doors: readonly ShellDoor[]) {
+  const replaced = new Set<BufferGeometry>()
+  shell.traverse((node) => {
+    if (!(node instanceof Mesh)) return
+    const geometry = cutShellGeometry(node, doors)
+    if (!geometry) return
+    replaced.add(node.geometry)
+    node.geometry = geometry
+  })
+  shell.traverse((node) => {
+    if (node instanceof Mesh) replaced.delete(node.geometry)
+  })
+  for (const geometry of replaced) geometry.dispose()
+
+  const frames = new Group()
+  frames.name = 'Open passage frames'
+  const box = new BoxGeometry()
+  const frame = tierMaterial(
+    new MeshStandardMaterial({
+      color: 0x192430,
+      metalness: 0.45,
+      roughness: 0.54,
+    }),
+  )
+  const trim = new MeshBasicMaterial({ color: 0xa6e9f3 })
+  for (const door of doors) {
+    const horizontal = door.axis === 'x'
+    const span = horizontal ? door.width : door.height
+    const depth = horizontal ? door.height : door.width
+    const group = new Group()
+    group.position.set(door.x + door.width / 2, 0, door.y + door.height / 2)
+    if (!horizontal) group.rotation.y = Math.PI / 2
+    frames.add(group)
+    const add = (
+      material: typeof frame | typeof trim,
+      x: number,
+      y: number,
+      z: number,
+      w: number,
+      h: number,
+      d: number,
+    ) => {
+      const mesh = new Mesh(box, material)
+      mesh.position.set(x, y, z)
+      mesh.scale.set(w, h, d)
+      group.add(mesh)
+    }
+    for (const sign of [-1, 1]) {
+      add(
+        frame,
+        sign * (span / 2 + 3),
+        openingHeight / 2,
+        0,
+        6,
+        openingHeight,
+        depth + 2,
+      )
+      for (const side of [-1, 1])
+        add(
+          trim,
+          sign * (span / 2 + 2),
+          openingHeight * 0.52,
+          side * (depth / 2 + 1.1),
+          2.5,
+          openingHeight * 0.86,
+          1.5,
+        )
+    }
+    add(frame, 0, openingHeight + 4, 0, span + 12, 8, depth + 2)
+    for (const side of [-1, 1])
+      add(trim, 0, openingHeight + 2, side * (depth / 2 + 1.1), span, 2.5, 1.5)
+  }
+  shell.add(frames)
+  return [box, frame, trim]
+}

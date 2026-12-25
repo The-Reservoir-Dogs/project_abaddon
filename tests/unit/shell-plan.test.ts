@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
+import {
+  carveDoors,
+  glbPositions,
+  rasteriseShell,
+  shellBlocks,
+} from '../../src/engine/shell-grid.ts'
+
+const bytes = readFileSync('public/assets/world/ground-floor-shell.glb')
+const grid = carveDoors(
+  rasteriseShell(
+    glbPositions(
+      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    ),
+  ),
+  groundPlan.shell!.doors,
+)
+
+test('every Ground Floor room is reachable inside the shell', () => {
+  const step = 8
+  const stand = (x: number, y: number) =>
+    !shellBlocks(grid, { x: x - 12, y: y - 12, width: 24, height: 24 })
+  const start = [144, 400] as const
+  assert(stand(...start), 'operations start is open')
+  const seen = new Set([start.join()])
+  const queue: (readonly [number, number])[] = [start]
+  for (const [x, y] of queue)
+    for (const [dx, dy] of [
+      [step, 0],
+      [-step, 0],
+      [0, step],
+      [0, -step],
+    ]) {
+      const point = [x + dx, y + dy] as const
+      if (seen.has(point.join()) || !stand(...point)) continue
+      seen.add(point.join())
+      queue.push(point)
+    }
+  for (const room of groundPlan.rooms) {
+    const inside = [...seen].some((key) => {
+      const [x, y] = key.split(',').map(Number)
+      return (
+        x > room.x &&
+        x < room.x + room.width &&
+        y > room.y &&
+        y < room.y + room.height
+      )
+    })
+    assert(inside, `No route to ${room.label}`)
+  }
+  assert(!stand(64, 1000), 'outside the shell is blocked')
+})
