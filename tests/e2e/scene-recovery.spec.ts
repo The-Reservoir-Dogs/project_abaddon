@@ -33,8 +33,8 @@ test('a row converted to player clears its old object anchor', async ({
       source: 'objects',
       id: 'converted',
       kind: 'prop' as const,
-      x: 330,
-      y: 1000,
+      x: 230,
+      y: 600,
       width: 32,
       height: 40,
       layer: 0,
@@ -44,7 +44,7 @@ test('a row converted to player clears its old object anchor', async ({
       ctaKey: null,
       attrs: null,
     }
-    const player = { ...row, id: 'player', y: 1110, kind: 'player' as const }
+    const player = { ...row, id: 'player', y: 680, kind: 'player' as const }
     const frame = () =>
       new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
