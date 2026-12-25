@@ -21,6 +21,7 @@ import {
   type Material,
 } from 'three'
 import { softwareRenderer, tierMaterial } from './render-tier.ts'
+import { createShellSurfaces } from './shell-surfaces.ts'
 import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
@@ -110,6 +111,9 @@ export function createFloorShell(source: FloorPlan) {
     placements[group].push(
       new Matrix4().makeScale(w, h, d).setPosition(x, y, z),
     )
+  const surfaces = createShellSurfaces(
+    source.rooms.find((room) => /service corridor/i.test(room.label)),
+  )
   let disposed = false
   const extra: InstancedMesh[] = []
   const owned: (BufferGeometry | Material)[] = []
@@ -534,6 +538,7 @@ export function createFloorShell(source: FloorPlan) {
           authoredShell.doors,
         ))
           resources.add(resource)
+        gltf.scene.updateMatrixWorld(true)
         gltf.scene.traverse((node: Object3D) => {
           if (!(node instanceof Mesh)) return
           resources.add(node.geometry)
@@ -543,13 +548,16 @@ export function createFloorShell(source: FloorPlan) {
               material instanceof MeshStandardMaterial
             ) {
               const color = groundFloorPalette.get(material.name)
-              if (color !== undefined) {
-                material.color.setHex(color)
-                // Avoid a broad specular glare from the player light on the deck.
-                if (material.name === 'floor') material.roughness = 0.95
-              }
+              if (color !== undefined) material.color.setHex(color)
+              if (!disposed) surfaces.apply(node, material)
             }
             const rendered = tierMaterial(material)
+            if (
+              source.shell?.asset === 'ground-floor-shell' &&
+              material.name === 'floor' &&
+              !disposed
+            )
+              surfaces.finishCorridor(rendered)
             resources.add(material)
             resources.add(rendered)
             return rendered
@@ -619,6 +627,7 @@ export function createFloorShell(source: FloorPlan) {
     root,
     dispose() {
       disposed = true
+      surfaces.dispose()
       for (const mesh of extra) mesh.dispose()
       for (const item of owned) item.dispose()
       for (const mesh of meshes) mesh.dispose()
