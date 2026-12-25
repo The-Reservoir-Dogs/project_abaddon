@@ -392,9 +392,17 @@ export function createCanvas(
       position[axis] = next[axis]
       return
     }
-    if (!grid || !plan.shell) return
     const area = { ...next, width: object.width, height: object.height }
-    if (!shellBlocks(grid, area)) return
+    const blockedByShell = Boolean(grid && shellBlocks(grid, area))
+    if (
+      !blockedByShell &&
+      yieldToPlayer(object, next, axis, Math.abs(amount)) &&
+      canMove(object, position, next.x, next.y)
+    ) {
+      position[axis] = next[axis]
+      return
+    }
+    if (!blockedByShell || !plan.shell) return
     const correction = passageCorrection(
       area,
       plan.shell.doors,
@@ -406,6 +414,54 @@ export function createCanvas(
     // Only accept the nudge if it also clears the requested forward movement.
     next[cross] = side[cross]
     if (canMove(object, side, next.x, next.y)) position = next
+  }
+
+  function yieldToPlayer(
+    moving: SceneObject,
+    next: { x: number; y: number },
+    axis: 'x' | 'y',
+    amount: number,
+  ) {
+    const from = centre(moving, position)
+    const to = centre(moving, next)
+    const lateral = axis === 'x' ? 'y' : 'x'
+    for (const [key, { object }] of handles) {
+      const attrs = object.attrs
+      if (
+        object.kind !== 'npc' ||
+        !attrs ||
+        !('behavior' in attrs) ||
+        attrs.behavior !== 'wander'
+      )
+        continue
+      const npc = npcs.get(key)
+      if (!npc) continue
+      const at = centre(object, npc)
+      if (bodyClear(from, to, [at])) continue
+      const side = Math.sign(at[lateral] - from[lateral]) || 1
+      const gap = Math.min(2.5, amount)
+      // A wandering NPC pauses when approached. Give the closest blocker a
+      // safe side step instead of leaving them parked in the player's path.
+      for (const dir of [side, -side]) {
+        const target = { ...npc, [lateral]: npc[lateral] + dir * gap }
+        const after = centre(object, target)
+        if (
+          Math.hypot(after.x - to.x, after.y - to.y) <=
+          Math.hypot(at.x - to.x, at.y - to.y)
+        )
+          continue
+        if (!canMove(object, npc, target.x, target.y)) continue
+        npc[lateral] = target[lateral]
+        npc.target = undefined
+        npc.away = true
+        npc.heading = Math.atan2(
+          lateral === 'x' ? dir : 0,
+          lateral === 'y' ? dir : 0,
+        )
+        return true
+      }
+    }
+    return false
   }
 
   function centre(

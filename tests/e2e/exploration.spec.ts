@@ -51,8 +51,6 @@ test('walking past the Operations jamb clears a small shoulder overlap', async (
   test.setTimeout(90_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./')
-  await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await page.getByRole('button', { name: 'Help Zolom' }).click()
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await page
     .getByRole('textbox', { name: 'SQL' })
