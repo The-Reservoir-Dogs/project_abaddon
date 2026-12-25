@@ -39,7 +39,7 @@ export function removeGroundFloorSlab(shell: Object3D) {
             x >= 490.5 &&
             x <= 635 &&
             z >= 339 &&
-            z <= 414
+            z <= 483
           )
         }) &&
         Math.max(...triangle.map((j) => points.getX(j))) -
@@ -47,7 +47,7 @@ export function removeGroundFloorSlab(shell: Object3D) {
           140 &&
         Math.max(...triangle.map((j) => points.getZ(j))) -
           Math.min(...triangle.map((j) => points.getZ(j))) >
-          70
+          68
       if (!slab) keep.push(...triangle)
     }
     if (keep.length !== indices.count) geometry.setIndex(keep)
