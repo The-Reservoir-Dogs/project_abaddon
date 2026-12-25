@@ -46,6 +46,14 @@ const stripWall = /crew.*med|med.*crew|generator|sentinel/i
 const frameColor = 0x14181f
 const stripColor = 0xf4f8ff
 
+// Correct the neutral materials seen from inside the authored ground floor.
+// Keep the GLB's screens, lamps and room accents at their authored brightness.
+const groundFloorPalette: ReadonlyMap<string, number> = new Map([
+  ['wallIn', 0x536f8e],
+  ['capIn', 0x6685a6],
+  ['floor', 0x3d4d67],
+])
+
 function tint(base: number, accent: number, amount: number) {
   return new Color(base).lerp(new Color(accent), amount).getHex()
 }
@@ -523,6 +531,17 @@ export function createFloorShell(source: FloorPlan) {
           if (!(node instanceof Mesh)) return
           resources.add(node.geometry)
           const materialForTier = (material: Material) => {
+            if (
+              source.shell?.asset === 'ground-floor-shell' &&
+              material instanceof MeshStandardMaterial
+            ) {
+              const color = groundFloorPalette.get(material.name)
+              if (color !== undefined) {
+                material.color.setHex(color)
+                // Avoid a broad specular glare from the player light on the deck.
+                if (material.name === 'floor') material.roughness = 0.95
+              }
+            }
             const rendered = tierMaterial(material)
             resources.add(material)
             resources.add(rendered)
