@@ -169,31 +169,12 @@ function inside(x: number, z: number, xs: number[], zs: number[]) {
   )
 }
 
-export function cellSolid(grid: ShellGrid, x: number, y: number) {
-  const column = Math.floor((x - grid.originX) / cellSize)
-  const row = Math.floor((y - grid.originZ) / cellSize)
-  if (column < 0 || row < 0 || column >= grid.columns || row >= grid.rows)
-    return true
-  return grid.solid[row * grid.columns + column] !== 0
-}
-
 export function wallAt(grid: ShellGrid, x: number, y: number) {
   const column = Math.floor((x - grid.originX) / cellSize)
   const row = Math.floor((y - grid.originZ) / cellSize)
   if (column < 0 || row < 0 || column >= grid.columns || row >= grid.rows)
     return true
   return (grid.solid[row * grid.columns + column] & wall) !== 0
-}
-
-export function blocksFootprint(grid: ShellGrid, area: Footprint) {
-  for (let x = area.x; x < area.x + area.width; x += cellSize / 2)
-    for (let y = area.y; y < area.y + area.height; y += cellSize / 2)
-      if (cellSolid(grid, x, y)) return true
-  return cellSolid(
-    grid,
-    area.x + area.width - 0.01,
-    area.y + area.height - 0.01,
-  )
 }
 
 export function wallBetween(
@@ -315,17 +296,48 @@ export function planShellGrid(
   return grid
 }
 
-export function shellBlocks(grid: ShellGrid, area: Footprint) {
+function blockedCells(
+  grid: ShellGrid,
+  area: Footprint,
+  furnitureOnly: boolean,
+) {
   const left = Math.floor((area.x - grid.originX) / cellSize)
   const top = Math.floor((area.y - grid.originZ) / cellSize)
   const right = Math.ceil((area.x + area.width - grid.originX) / cellSize)
   const bottom = Math.ceil((area.y + area.height - grid.originZ) / cellSize)
   if (left < 0 || top < 0 || right > grid.columns || bottom > grid.rows)
-    return true
+    return Infinity
+  let blocked = 0
   for (let row = top; row < bottom; row++)
     for (let column = left; column < right; column++) {
       const cell = row * grid.columns + column
-      if (!grid.floor[cell] || grid.solid[cell] & wall) return true
+      if (
+        furnitureOnly
+          ? grid.solid[cell] & furniture
+          : !grid.floor[cell] || grid.solid[cell] & wall
+      )
+        blocked++
     }
-  return false
+  return blocked
+}
+
+export function shellBlocks(grid: ShellGrid, area: Footprint) {
+  return blockedCells(grid, area, false) > 0
+}
+
+export function furnitureOverlap(
+  grid: ShellGrid,
+  { x, y, width, height }: Footprint,
+) {
+  const size = Math.min(24, width, height)
+  return blockedCells(
+    grid,
+    {
+      x: x + (width - size) / 2,
+      y: y + (height - size) / 2,
+      width: size,
+      height: size,
+    },
+    true,
+  )
 }

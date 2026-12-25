@@ -56,9 +56,9 @@ function deck(u: number, v: number): Sample {
   const bevel = clamp((edge - 0.006) / 0.008) * (1 - relief)
   const facing = flat > diagonal ? Math.sign(x) : Math.sign(y)
   return [
-    0.065 +
-      relief * (alternate ? 0.43 : 0.48) +
-      bevel * (facing < 0 ? 0.57 : 0.21),
+    0.13 +
+      relief * (alternate ? 0.36 : 0.41) +
+      bevel * (facing < 0 ? 0.42 : 0.17),
     relief,
   ]
 }
@@ -70,7 +70,7 @@ function grate(u: number, v: number): Sample {
   const radius = Math.hypot(x, y)
   const relief = clamp((radius - 0.69) / 0.38)
   const rim = clamp((radius - 0.87) / 0.22) * clamp((1.4 - radius) / 0.29)
-  return [0.025 + relief * 0.33 + (y < 0 ? rim * 0.21 : 0), relief]
+  return [0.04 + relief * 0.31 + (y < 0 ? rim * 0.13 : 0), relief]
 }
 
 function wall(u: number, v: number): Sample {

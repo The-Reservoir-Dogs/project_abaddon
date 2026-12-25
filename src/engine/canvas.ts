@@ -1,6 +1,5 @@
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import {
-  AnimationMixer,
   Box3,
   Fog,
   Group,
@@ -36,6 +35,7 @@ import { softwareRenderer } from './render-tier.ts'
 import { createFloorShell } from './floor-shell.ts'
 import { shellBuffer } from './floor-shell.ts'
 import {
+  furnitureOverlap,
   planShellGrid,
   shellBlocks,
   wallBetween,
@@ -55,7 +55,6 @@ import {
 } from './gamepad.ts'
 import {
   chippedSpeed,
-  characterDeckY,
   createCharacters,
   playerModel,
   staffModel,
@@ -330,6 +329,10 @@ export function createCanvas(
     if (plan.shell) {
       if (grid && shellBlocks(grid, footprint) && !shellBlocks(grid, before))
         return false
+      if (grid) {
+        const blocked = furnitureOverlap(grid, footprint)
+        if (blocked && blocked > furnitureOverlap(grid, before)) return false
+      }
       return !previous.some(
         (prop) =>
           prop !== object &&
@@ -513,7 +516,7 @@ export function createCanvas(
         const py = target.y + (eye.y - target.y) * t
         if (
           py < 120 &&
-          wallBetween(grid, { x: target.x, y: target.z }, { x: px, y: pz })
+          shellBlocks(grid, { x: px, y: pz, width: 1, height: 1 })
         ) {
           reach = Math.max(0, distance * t - 6)
           break
@@ -537,8 +540,16 @@ export function createCanvas(
         shellRay.set(target, ray.direction)
         shellRay.near = 4
         shellRay.far = distance + 4
-        const obstacle = shellRay.intersectObject(view)[0]
-        if (obstacle) shellReach = obstacle.distance - 13
+        const forward = shellRay.intersectObject(view)[0]?.distance ?? Infinity
+        shellRay.set(eye, hit.copy(ray.direction).negate())
+        shellRay.near = 0
+        shellRay.far = distance - 4
+        const reverse = shellRay.intersectObject(view).at(-1)
+        const obstacle = Math.min(
+          forward,
+          reverse ? distance - reverse.distance : Infinity,
+        )
+        shellReach = obstacle - 13
       }
     }
     reach = Math.min(reach, shellReach)
@@ -607,7 +618,7 @@ export function createCanvas(
         )
       const x = position.x + player.width / 2
       const z = position.y + player.height / 2
-      avatar.position.set(x, characterDeckY(plan.shell?.asset), z)
+      avatar.position.set(x, plan.shell?.deckY ?? 0.6, z)
       hero.update(
         reducedMotion.matches ? 0 : dt,
         reducedMotion.matches || !dt ? 0 : moved / dt,
@@ -639,7 +650,7 @@ export function createCanvas(
       if (body) {
         body.root.position.set(
           at.x + object.width / 2,
-          characterDeckY(plan.shell?.asset),
+          plan.shell?.deckY ?? 0.6,
           at.y + object.height / 2,
         )
         if (npc?.heading !== undefined)

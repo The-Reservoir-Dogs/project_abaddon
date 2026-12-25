@@ -25,11 +25,6 @@ export const characterModels = [
 export type CharacterModel = (typeof characterModels)[number]
 export type Gait = 'Idle' | 'Walk' | 'Run'
 
-export function characterDeckY(shellAsset?: string) {
-  // The authored deck sits above the procedural floors' zero plane.
-  return shellAsset === 'ground-floor-shell' ? 6.34 : 0.6
-}
-
 export const runSpeed = 150
 export const walkClipSpeed = 88
 export const runClipSpeed = 300
@@ -204,8 +199,6 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
       const bounds = new Box3().setFromObject(model)
       const scale = height / (bounds.max.y - bounds.min.y)
       const center = bounds.getCenter(new Vector3())
-      // The animated stance dips below bind-pose bounds, especially on Rico.
-      // Keep the correction fixed so the rest of the gait can still rise and fall.
       const soleLift = (name === 'rico' ? 2.4 : 1.2) * (height / 66)
       model.scale.multiplyScalar(scale)
       model.position.set(
