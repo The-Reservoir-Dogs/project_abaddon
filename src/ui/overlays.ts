@@ -43,7 +43,10 @@ export function place(
     node.offsetHeight + (lines ? lines.scrollHeight - lines.offsetHeight : 0)
   const flip = aboveSpace < naturalHeight && belowSpace > aboveSpace
   const available = flip ? belowSpace : aboveSpace
-  if (anchor.y > ceiling || available < (lines ? 108 : node.offsetHeight)) {
+  if (
+    (!lines && anchor.y > ceiling) ||
+    available < (lines ? 108 : node.offsetHeight)
+  ) {
     node.hidden = true
     return
   }
