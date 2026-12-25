@@ -68,6 +68,7 @@ import {
   type NpcMotion,
 } from './wander.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
+import { passageCorrection } from './passage.ts'
 
 // Keep the chase eye under the roof with room for its underside in the frame.
 const cameraDistance = 142
@@ -383,6 +384,30 @@ export function createCanvas(
     return found
   }
 
+  function stepPlayer(object: SceneObject, axis: 'x' | 'y', amount: number) {
+    if (!amount) return
+    const cross = axis === 'x' ? 'y' : 'x'
+    const next = { ...position, [axis]: position[axis] + amount }
+    if (canMove(object, position, next.x, next.y)) {
+      position[axis] = next[axis]
+      return
+    }
+    if (!grid || !plan.shell) return
+    const area = { ...next, width: object.width, height: object.height }
+    if (!shellBlocks(grid, area)) return
+    const correction = passageCorrection(
+      area,
+      plan.shell.doors,
+      axis,
+      Math.abs(amount),
+    )
+    const side = { ...position, [cross]: position[cross] + correction }
+    if (!correction || !canMove(object, position, side.x, side.y)) return
+    // Only accept the nudge if it also clears the requested forward movement.
+    next[cross] = side[cross]
+    if (canMove(object, side, next.x, next.y)) position = next
+  }
+
   function centre(
     object: { width: number; height: number },
     at: { x: number; y: number },
@@ -510,10 +535,11 @@ export function createCanvas(
       const vz = move.y * speed * dt
       const beforeX = position.x
       const beforeY = position.y
-      if (vx && canMove(player, position, position.x + vx, position.y))
-        position.x += vx
-      if (vz && canMove(player, position, position.x, position.y + vz))
-        position.y += vz
+      const steps = Math.ceil(Math.max(Math.abs(vx), Math.abs(vz)) / 4)
+      for (let step = 0; step < steps; step++) {
+        stepPlayer(player, 'x', vx / steps)
+        stepPlayer(player, 'y', vz / steps)
+      }
       const moved = Math.hypot(position.x - beforeX, position.y - beforeY)
       if (moved > 0)
         avatar.rotation.y = turnToward(
