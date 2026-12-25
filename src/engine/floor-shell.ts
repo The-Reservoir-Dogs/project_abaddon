@@ -210,8 +210,6 @@ export function createFloorShell(plan: FloorPlan) {
       ceilingHeight,
       horizontal ? d + grow : d,
     )
-    joint(...along(-run / 2))
-    joint(...along(run / 2))
     if (!outer)
       for (let offset = -run / 2 + 40; offset < run / 2 - 32; offset += 64)
         for (const side of [-1, 1]) {
@@ -253,6 +251,40 @@ export function createFloorShell(plan: FloorPlan) {
         }
   }
   const pillars: Matrix4[] = []
+  const ends = new Map<string, { x: number; z: number; count: number }>()
+  for (const { x, y, end, axis } of plan.bulkheads)
+    for (const [px, pz] of axis === 'x'
+      ? [
+          [x, y],
+          [end, y],
+        ]
+      : [
+          [x, y],
+          [x, end],
+        ]) {
+      const key = `${Math.round(px / 12)}:${Math.round(pz / 12)}`
+      const entry = ends.get(key) ?? { x: px, z: pz, count: 0 }
+      entry.count++
+      ends.set(key, entry)
+    }
+  const edge = (px: number, pz: number) =>
+    [
+      [px - 24, pz - 24],
+      [px + 24, pz - 24],
+      [px - 24, pz + 24],
+      [px + 24, pz + 24],
+    ].some(
+      ([qx, qz]) =>
+        !plan.rooms.some(
+          (room) =>
+            qx > room.x &&
+            qx < room.x + room.width &&
+            qz > room.y &&
+            qz < room.y + room.height,
+        ),
+    )
+  for (const { x, z, count } of ends.values())
+    if (count > 1 || edge(x, z)) joint(x, z)
   for (const [x, z] of joints.values()) {
     pillars.push(
       new Matrix4()
@@ -319,7 +351,9 @@ export function createFloorShell(plan: FloorPlan) {
     }).flat(),
     ...instance(octagon, pillarMaterial, pillars, 'pillar'),
     ...instance(disc, glow(discColor, 0.22), discs, 'disc'),
-    ...instance(plane, glow(0xdfeaff, 0.12), halos, 'halo'),
+    ...(softwareRenderer
+      ? []
+      : instance(plane, glow(0xdfeaff, 0.12), halos, 'halo')),
   ]
   const assets = {
     hex: 'floor-hex',
