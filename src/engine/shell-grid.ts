@@ -1,4 +1,4 @@
-import type { Footprint } from './floor-plan.ts'
+import type { FloorPlan, Footprint } from './floor-plan.ts'
 
 export const cellSize = 8
 export const wallHeight = 40
@@ -286,6 +286,32 @@ export function carveDoors(grid: ShellGrid, doors: readonly Footprint[]) {
           continue
         grid.solid[row * grid.columns + column] = 0
       }
+  return grid
+}
+
+export function planShellGrid(
+  buffer: ArrayBuffer,
+  shell: NonNullable<FloorPlan['shell']>,
+) {
+  const grid = carveDoors(rasteriseShell(glbPositions(buffer)), shell.doors)
+  for (const { x, y, width, height } of shell.infillWalls ?? []) {
+    const left = Math.max(0, Math.floor((x - grid.originX) / cellSize))
+    const top = Math.max(0, Math.floor((y - grid.originZ) / cellSize))
+    const right = Math.min(
+      grid.columns,
+      Math.ceil((x + width - grid.originX) / cellSize),
+    )
+    const bottom = Math.min(
+      grid.rows,
+      Math.ceil((y + height - grid.originZ) / cellSize),
+    )
+    for (let row = top; row < bottom; row++)
+      grid.solid.fill(
+        wall,
+        row * grid.columns + left,
+        row * grid.columns + right,
+      )
+  }
   return grid
 }
 

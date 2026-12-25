@@ -3,7 +3,10 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { openShellPortals } from '../../src/engine/shell-portals.ts'
+import {
+  openShellPortals,
+  removeGroundFloorSlab,
+} from '../../src/engine/shell-portals.ts'
 import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
 
 test('authored passages have real openings and keep the adjoining walls', async () => {
@@ -13,6 +16,20 @@ test('authored passages have real openings and keep the adjoining walls', async 
     '',
   )
   const doors = groundPlan.shell!.doors
+  scene.updateMatrixWorld(true)
+  const overhead = new Raycaster(
+    new Vector3(563, 200, 378),
+    new Vector3(0, -1, 0),
+    0,
+    100,
+  )
+  assert(overhead.intersectObject(scene).length, 'source slab covers the bay')
+  removeGroundFloorSlab(scene)
+  assert.equal(
+    overhead.intersectObject(scene).length,
+    0,
+    'central bay is open from above',
+  )
   openShellPortals(scene, doors)
   scene.updateMatrixWorld(true)
   const ray = new Raycaster()

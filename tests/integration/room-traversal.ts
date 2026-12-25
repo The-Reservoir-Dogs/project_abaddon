@@ -1,10 +1,5 @@
 import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
-import {
-  carveDoors,
-  glbPositions,
-  rasteriseShell,
-  shellBlocks,
-} from '../../src/engine/shell-grid.ts'
+import { planShellGrid, shellBlocks } from '../../src/engine/shell-grid.ts'
 import { overlap, type Footprint } from '../../src/engine/floor-plan.ts'
 
 // In-room standing positions, not door thresholds or labels' nearest tile.
@@ -25,7 +20,7 @@ export function traceRooms(
   buffer: ArrayBuffer,
 ) {
   const { doors } = groundPlan.shell!
-  const grid = carveDoors(rasteriseShell(glbPositions(buffer)), doors)
+  const grid = planShellGrid(buffer, groundPlan.shell!)
   const player = rows.find(({ kind }) => kind === 'player')!
   const { x, y, width, height } = player
   const props = rows.filter((object) => object.solid && object !== player)

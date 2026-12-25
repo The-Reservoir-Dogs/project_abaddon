@@ -110,7 +110,11 @@ export function createShellSurfaces(corridor?: Footprint) {
   function apply(mesh: Mesh, material: MeshStandardMaterial) {
     const finish = finishes.get(material.name)
     if (!finish || material.map || Array.isArray(mesh.material)) return
-    const positions = mesh.geometry.getAttribute('position')
+    const original = mesh.geometry
+    const geometry = original.index ? original.toNonIndexed() : original
+    geometry.computeVertexNormals()
+    mesh.geometry = geometry
+    const positions = geometry.getAttribute('position')
     const point = new Vector3()
     const uv = new Float32Array(positions.count * 2)
     const [width, height] = period[finish]
@@ -121,7 +125,7 @@ export function createShellSurfaces(corridor?: Footprint) {
       uv[2 * i] = (finish === 'wall' ? point.x + point.z : point.x) / width
       uv[2 * i + 1] = (finish === 'wall' ? point.y : point.z) / height
     }
-    mesh.geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
+    geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
     material.map = textureFor(finish)
     material.roughness = finish === 'wall' ? 0.78 : 0.95
   }

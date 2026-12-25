@@ -35,9 +35,7 @@ import { softwareRenderer } from './render-tier.ts'
 import { createFloorShell } from './floor-shell.ts'
 import { shellBuffer } from './floor-shell.ts'
 import {
-  carveDoors,
-  glbPositions,
-  rasteriseShell,
+  planShellGrid,
   shellBlocks,
   wallBetween,
   type ShellGrid,
@@ -211,11 +209,10 @@ export function createCanvas(
   function usePlan(next: FloorPlan) {
     grid = undefined
     if (next.shell) {
-      const { asset, doors } = next.shell
-      shellBuffer(asset)
+      const authored = next.shell
+      shellBuffer(authored.asset)
         .then((buffer) => {
-          if (plan === next)
-            grid = carveDoors(rasteriseShell(glbPositions(buffer)), doors)
+          if (plan === next) grid = planShellGrid(buffer, authored)
         })
         .catch(() => undefined)
     }

@@ -14,6 +14,46 @@ import { tierMaterial } from './render-tier.ts'
 const openingHeight = 122
 const thresholdHeight = 9
 
+// The source mesh has a roof spanning one whole bay at wall-cap height.
+// Keep the narrow wall coping and the separate, downward-facing game ceiling.
+export function removeGroundFloorSlab(shell: Object3D) {
+  shell.traverse((node) => {
+    if (!(node instanceof Mesh) || node.material.name !== 'capIn') return
+    const geometry = node.geometry as BufferGeometry
+    const indices = geometry.index
+    if (!indices) return
+    const points = geometry.getAttribute('position')
+    const keep: number[] = []
+    for (let i = 0; i < indices.count; i += 3) {
+      const triangle = [
+        indices.getX(i),
+        indices.getX(i + 1),
+        indices.getX(i + 2),
+      ]
+      const slab =
+        triangle.every((j) => {
+          const x = points.getX(j)
+          const z = points.getZ(j)
+          return (
+            Math.abs(points.getY(j) - 122.5) < 0.25 &&
+            x >= 490.5 &&
+            x <= 635 &&
+            z >= 339 &&
+            z <= 414
+          )
+        }) &&
+        Math.max(...triangle.map((j) => points.getX(j))) -
+          Math.min(...triangle.map((j) => points.getX(j))) >
+          140 &&
+        Math.max(...triangle.map((j) => points.getZ(j))) -
+          Math.min(...triangle.map((j) => points.getZ(j))) >
+          70
+      if (!slab) keep.push(...triangle)
+    }
+    if (keep.length !== indices.count) geometry.setIndex(keep)
+  })
+}
+
 type Vertex = number[]
 type Plane = { axis: number; edge: number; sign: number }
 

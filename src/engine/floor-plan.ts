@@ -15,7 +15,11 @@ export type FloorPlan = {
     axis: 'x' | 'y'
     openings?: readonly number[]
   }[]
-  shell?: { asset: string; doors: readonly ShellDoor[] }
+  shell?: {
+    asset: string
+    doors: readonly ShellDoor[]
+    infillWalls?: readonly Footprint[]
+  }
 }
 
 export const ceilingHeight = 188

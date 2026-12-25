@@ -2,22 +2,19 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
-import {
-  carveDoors,
-  glbPositions,
-  rasteriseShell,
-  shellBlocks,
-} from '../../src/engine/shell-grid.ts'
+import { planShellGrid, shellBlocks } from '../../src/engine/shell-grid.ts'
 
 const bytes = readFileSync('public/assets/world/ground-floor-shell.glb')
-const grid = carveDoors(
-  rasteriseShell(
-    glbPositions(
-      bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
-    ),
-  ),
-  groundPlan.shell!.doors,
+const grid = planShellGrid(
+  bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+  groundPlan.shell!,
 )
+
+test('the north bulkhead closes the exposed floor edge', () => {
+  const area = { x: 960, y: 168, width: 32, height: 40 }
+  assert(shellBlocks(grid, area))
+  assert(!shellBlocks(grid, { ...area, y: 248 }))
+})
 
 test('every Ground Floor room is reachable inside the shell', () => {
   const step = 8
