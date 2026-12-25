@@ -11,6 +11,7 @@ import {
   type Material,
 } from 'three'
 import type { Footprint } from './floor-plan.ts'
+import { softwareRenderer } from './render-tier.ts'
 
 type Finish = 'deck' | 'grate' | 'wall'
 
@@ -25,68 +26,97 @@ const finishes: ReadonlyMap<string, Finish> = new Map([
   ['sentWall', 'wall'],
 ])
 
-const period: Record<Finish, [number, number]> = {
-  deck: [132, 132],
-  grate: [64, 64],
-  wall: [132, 128],
+const period: Record<Finish, readonly [number, number]> = {
+  deck: [238, 412],
+  grate: [112, 112],
+  wall: [296, 220],
 }
 
-function deck(u: number, v: number) {
-  const x = Math.abs(u - 0.5)
-  const y = Math.abs(v - 0.5)
-  // Four clipped corners form diamond inserts where adjacent plates meet.
-  const diagonal = (0.78 - x - y) * Math.SQRT1_2
-  const edge = diagonal > 0 ? Math.min(0.5 - x, 0.5 - y, diagonal) : -diagonal
-  if (edge < 0.01) return 0.28
-  if (edge < 0.023) return u + v < 1 ? 1 : 0.54
-  return diagonal > 0 ? 0.85 : 0.62
+const clamp = (value: number) => Math.max(0, Math.min(1, value))
+const wrap = (value: number) => value - Math.floor(value + 0.5)
+
+type Sample = readonly [color: number, relief: number]
+
+function deck(u: number, v: number): Sample {
+  // A rectangular repeat contains two staggered hex plates. Choose the
+  // nearest center in scene proportions so grooves match at each texture edge.
+  let x = wrap(u)
+  let y = wrap(v) * Math.sqrt(3)
+  const bx = wrap(u - 0.5)
+  const by = wrap(v - 0.5) * Math.sqrt(3)
+  const alternate = bx * bx + by * by < x * x + y * y
+  if (alternate) {
+    x = bx
+    y = by
+  }
+  const flat = Math.abs(x)
+  const diagonal = flat * 0.5 + Math.abs(y) * Math.sqrt(3) * 0.5
+  const edge = 0.5 - Math.max(flat, diagonal)
+  const relief = clamp((edge - 0.009) / 0.026)
+  const bevel = clamp((edge - 0.006) / 0.008) * (1 - relief)
+  const facing = flat > diagonal ? Math.sign(x) : Math.sign(y)
+  return [
+    0.065 +
+      relief * (alternate ? 0.43 : 0.48) +
+      bevel * (facing < 0 ? 0.57 : 0.21),
+    relief,
+  ]
 }
 
-function grate(u: number, v: number) {
-  if (Math.min(u, 1 - u, v, 1 - v) < 0.027) return 0.25
-  if (Math.min(u, 1 - u, v, 1 - v) < 0.054) return 0.78
-  const row = Math.floor(v * 16)
-  const x = (((u * 16 + (row % 2) * 0.5) % 1) - 0.5) / 0.36
-  const y = (((v * 16) % 1) - 0.5) / 0.29
-  const hole = x * x + y * y
-  return hole < 0.74 ? 0.15 : hole < 1.22 && y > 0 ? 0.93 : 0.59
+function grate(u: number, v: number): Sample {
+  const row = Math.floor(v * 24)
+  const x = wrap(u * 24 + (row % 2) * 0.5 - 0.5) / 0.31
+  const y = wrap(v * 24 - 0.5) / 0.25
+  const radius = Math.hypot(x, y)
+  const relief = clamp((radius - 0.69) / 0.38)
+  const rim = clamp((radius - 0.87) / 0.22) * clamp((1.4 - radius) / 0.29)
+  return [0.025 + relief * 0.33 + (y < 0 ? rim * 0.21 : 0), relief]
 }
 
-function wall(u: number, v: number) {
-  const x = Math.abs(u - 0.5)
-  const y = Math.abs(v - 0.5)
-  const edge = Math.min(0.479 - x, 0.389 - y, (0.81 - x - y) * Math.SQRT1_2)
-  if (v < 0.055) return 0.48
-  if (v < 0.068 || v > 0.94) return 1
-  if (edge < 0) return 0.72
-  if (edge < 0.012) return 0.38
-  if (edge < 0.03) return v > 0.83 || u < 0.06 ? 1 : 0.59
-  return 0.87
+function wall(u: number, v: number): Sample {
+  const seam = Math.min(u, 1 - u)
+  const base = v < 0.055 ? 0.48 : 0.63
+  const relief = clamp((seam - 0.003) / 0.016)
+  const lip = clamp(1 - Math.abs(v - 0.055) / 0.013)
+  return [
+    0.15 + (base - 0.15) * relief + lip * 0.09,
+    relief * (0.63 + lip * 0.15),
+  ]
 }
 
 const patterns = { deck, grate, wall }
 
-function makeTexture(finish: Finish) {
-  const size = 256
+function noise(x: number, y: number) {
+  return (
+    ((Math.imul(x ^ 83, 2747636419) ^ Math.imul(y ^ 29, 2654435761)) >>> 24) /
+      255 -
+    0.5
+  )
+}
+
+function makeTexture(finish: Finish, reliefMap = false) {
+  const size = finish === 'deck' ? 512 : 256
   const bytes = new Uint8Array(size * size * 4)
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const value = patterns[finish]((x + 0.5) / size, (y + 0.5) / size)
-      const grain =
-        ((Math.imul(x ^ 83, 2747636419) ^ Math.imul(y ^ 29, 2654435761)) >>>
-          24) /
-        255
-      const color = Math.min(
-        255,
-        Math.round((value + (grain - 0.5) * 0.07) * 255),
+      const [color, relief] = patterns[finish](
+        (x + 0.5) / size,
+        (y + 0.5) / size,
       )
+      // Long horizontal streaks plus a finer isotropic grain. Keep recesses
+      // clean so they read as machined joints instead of surface speckle.
+      const brush = noise(0, y) * 0.028 + noise(x, y) * 0.024
+      const grain = brush * relief
+      const value = reliefMap ? relief + grain * 0.3 : color + grain
       const i = (y * size + x) * 4
-      bytes[i] = bytes[i + 1] = bytes[i + 2] = color
+      bytes[i] = Math.round(clamp(value * (reliefMap ? 1 : 0.92)) * 255)
+      bytes[i + 1] = Math.round(clamp(value * (reliefMap ? 1 : 0.97)) * 255)
+      bytes[i + 2] = Math.round(clamp(value) * 255)
       bytes[i + 3] = 255
     }
   }
   const texture = new DataTexture(bytes, size, size)
-  texture.name = `ground-shell-${finish}`
+  texture.name = `ground-shell-${finish}${reliefMap ? '-relief' : ''}`
   texture.wrapS = texture.wrapT = RepeatWrapping
   texture.minFilter = LinearMipmapLinearFilter
   texture.magFilter = LinearFilter
@@ -99,11 +129,13 @@ function makeTexture(finish: Finish) {
 // keeps the same color map on Standard and Lambert without custom shaders.
 export function createShellSurfaces(corridor?: Footprint) {
   const textures = new Map<Finish, DataTexture>()
-  function textureFor(finish: Finish) {
-    let texture = textures.get(finish)
+  const reliefTextures = new Map<Finish, DataTexture>()
+  function textureFor(finish: Finish, relief = false) {
+    const cache = relief ? reliefTextures : textures
+    let texture = cache.get(finish)
     if (!texture) {
-      texture = makeTexture(finish)
-      textures.set(finish, texture)
+      texture = makeTexture(finish, relief)
+      cache.set(finish, texture)
     }
     return texture
   }
@@ -127,7 +159,12 @@ export function createShellSurfaces(corridor?: Footprint) {
     }
     geometry.setAttribute('uv', new Float32BufferAttribute(uv, 2))
     material.map = textureFor(finish)
-    material.roughness = finish === 'wall' ? 0.78 : 0.95
+    material.roughness =
+      finish === 'wall' ? 0.64 : finish === 'deck' ? 0.76 : 0.88
+    if (!softwareRenderer) {
+      material.bumpMap = textureFor(finish, true)
+      material.bumpScale = finish === 'wall' ? 0.13 : 0.22
+    }
   }
   // Some of the service corridor is part of the neutral deck primitive in the
   // GLB. Sample the grate there without splitting or moving authored triangles.
@@ -152,13 +189,27 @@ export function createShellSurfaces(corridor?: Footprint) {
           '#include <map_fragment>',
           `
           vec2 deckPoint = vMapUv * vec2(${period.deck[0]}.0, ${period.deck[1]}.0);
-          if (all(greaterThanEqual(deckPoint, shellCorridor.xy)) &&
-              all(lessThan(deckPoint, shellCorridor.zw))) {
-            diffuseColor.rgb *= 0.34 * texture2D(shellGrate,
+          bool inShellCorridor = all(greaterThanEqual(deckPoint, shellCorridor.xy)) &&
+              all(lessThan(deckPoint, shellCorridor.zw));
+          if (inShellCorridor) {
+            diffuseColor.rgb *= 0.75 * texture2D(shellGrate,
               deckPoint / vec2(${period.grate[0]}.0, ${period.grate[1]}.0)).rgb;
           } else {
             #include <map_fragment>
           }
+        `,
+        )
+        .replace(
+          '#include <normal_fragment_maps>',
+          `
+          #ifdef USE_BUMPMAP
+            vec3 shellBaseNormal = normal;
+          #endif
+          #include <normal_fragment_maps>
+          #ifdef USE_BUMPMAP
+            // Keep the deck relief from showing through the corridor overlay.
+            if (inShellCorridor) normal = shellBaseNormal;
+          #endif
         `,
         )
     }
@@ -169,6 +220,8 @@ export function createShellSurfaces(corridor?: Footprint) {
     dispose() {
       for (const texture of textures.values()) texture.dispose()
       textures.clear()
+      for (const texture of reliefTextures.values()) texture.dispose()
+      reliefTextures.clear()
     },
   }
 }
