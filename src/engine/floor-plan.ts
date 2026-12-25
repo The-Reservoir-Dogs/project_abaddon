@@ -3,6 +3,7 @@ export type Footprint = { x: number; y: number; width: number; height: number }
 export type FloorPlan = {
   rooms: readonly (Footprint & {
     label: string
+    hint?: string
     color: number
     accent: number
   })[]

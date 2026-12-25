@@ -1,5 +1,30 @@
 import { expect, test } from '@playwright/test'
 
+test('the Operations hint leads from the Intake Desk through the doorway', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Run', exact: true }).click({
+    timeout: 30_000,
+  })
+  await page.getByRole('button', { name: 'Help Zolom' }).click()
+  await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
+  await expect(page.getByText(/Crew Quarters exit/)).toBeVisible()
+
+  await page.keyboard.press('w', { delay: 300 })
+  await expect(page.locator('#room-name')).toHaveText('06 / Operations')
+  await page.keyboard.press('a', { delay: 335 })
+  await page.keyboard.down('w')
+  try {
+    await expect(page.locator('#room-name')).toHaveText('01 / Crew Quarters')
+  } finally {
+    await page.keyboard.up('w')
+  }
+  await expect(page.getByText(/Crew Quarters exit/)).toBeHidden()
+})
+
 test('third-person movement walks the player without pointer lock', async ({
   page,
 }) => {

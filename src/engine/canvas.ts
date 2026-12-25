@@ -500,7 +500,7 @@ export function createCanvas(
 
   return {
     ready,
-    roomLabel() {
+    currentRoom() {
       if (!player) return undefined
       const x = position.x + player.width / 2
       const y = position.y + player.height / 2
@@ -510,7 +510,7 @@ export function createCanvas(
           x < room.x + room.width &&
           y >= room.y &&
           y < room.y + room.height,
-      )?.label
+      )
     },
     apply(objects: readonly SceneObject[], nextPlan = plan) {
       initialized = true

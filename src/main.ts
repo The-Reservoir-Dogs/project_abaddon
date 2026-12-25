@@ -25,6 +25,7 @@ const canvas = element<HTMLCanvasElement>('world')
 const status = element('status')
 const toolbar = element('controls')
 const roomName = element('room-name')
+const roomHint = element('room-hint')
 const dialogue = element('dialogue')
 const speaker = element('speaker')
 const lines = element('lines')
@@ -185,8 +186,12 @@ function updateGamepad(pad: GamepadInput | undefined) {
 
 function updateOverlays() {
   if (!ready || disposed) return
-  const room = engine.roomLabel() ?? ''
-  if (roomName.textContent !== room) roomName.textContent = room
+  const room = engine.currentRoom()
+  const label = room?.label ?? ''
+  const hint = room?.hint ?? ''
+  if (roomName.textContent !== label) roomName.textContent = label
+  if (roomHint.textContent !== hint) roomHint.textContent = hint
+  roomHint.hidden = !hint || !editor.hidden
   const missing = missingAnchor()
   const current = missing ? undefined : beat()
   const lift =
