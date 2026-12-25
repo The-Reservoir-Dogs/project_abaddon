@@ -25,7 +25,7 @@ import { createShellSurfaces } from './shell-surfaces.ts'
 import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
-import { openShellPortals } from './shell-portals.ts'
+import { openShellPortals, removeGroundFloorSlab } from './shell-portals.ts'
 
 function chunks(matrices: Matrix4[]) {
   const groups = new Map<string, Matrix4[]>()
@@ -119,6 +119,28 @@ export function createFloorShell(source: FloorPlan) {
   let disposed = false
   const extra: InstancedMesh[] = []
   const owned: (BufferGeometry | Material)[] = []
+  if (source.shell?.infillWalls?.length) {
+    const cap = tierMaterial(new MeshStandardMaterial({ color: 0x7895ad }))
+    owned.push(cap)
+    for (const { x, y, width, height } of source.shell.infillWalls) {
+      const geometry = new BoxGeometry(width, 118, height)
+      const material = new MeshStandardMaterial({
+        name: 'wallIn',
+        color: 0x8b9fae,
+      })
+      const wall = new Mesh(geometry, material)
+      wall.position.set(x + width / 2, 64, y + height / 2)
+      wall.updateMatrixWorld(true)
+      surfaces.apply(wall, material)
+      wall.material = tierMaterial(material)
+      owned.push(geometry, wall.geometry, material, wall.material)
+      root.add(wall)
+      const coping = new Mesh(cube, cap)
+      coping.position.set(x + width / 2, 125, y + height / 2)
+      coping.scale.set(width, 4, height + 4)
+      root.add(coping)
+    }
+  }
   const box = (
     kind: string,
     color: number,
@@ -536,6 +558,8 @@ export function createFloorShell(source: FloorPlan) {
       .then((buffer) => loader.parseAsync(buffer, ''))
       .then((gltf) => {
         const resources = new Set<BufferGeometry | Material>()
+        if (authoredShell.asset === 'ground-floor-shell')
+          removeGroundFloorSlab(gltf.scene)
         for (const resource of openShellPortals(
           gltf.scene,
           authoredShell.doors,
@@ -555,6 +579,7 @@ export function createFloorShell(source: FloorPlan) {
               if (/^(dark|teal|bedRed)$/.test(material.name))
                 material.roughness = 0.82
               if (!disposed) surfaces.apply(node, material)
+              resources.add(node.geometry)
             }
             const rendered = tierMaterial(material)
             if (

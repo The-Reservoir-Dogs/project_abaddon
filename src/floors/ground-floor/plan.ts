@@ -95,9 +95,11 @@ export const groundPlan: FloorPlan = {
   bulkheads: [],
   shell: {
     asset: 'ground-floor-shell',
+    // Bridge the missing exterior wall between the Med Bay and Cryo columns.
+    infillWalls: [{ x: 808, y: 160, width: 408, height: 16 }],
     doors: [
       { x: 112, y: 304, width: 96, height: 48, axis: 'x' },
-      { x: 464, y: 200, width: 48, height: 64, axis: 'y' },
+      { x: 464, y: 192, width: 48, height: 80, axis: 'y' },
       { x: 784, y: 368, width: 56, height: 64, axis: 'y' },
       { x: 784, y: 544, width: 48, height: 64, axis: 'y' },
       { x: 912, y: 544, width: 64, height: 64, axis: 'y' },
