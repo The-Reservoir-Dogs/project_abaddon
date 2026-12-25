@@ -3,9 +3,7 @@ import { test } from 'node:test'
 import {
   cameraRelative,
   chaseOffset,
-  clampZoom,
   turnInput,
-  zoomRange,
 } from '../../src/engine/gamepad.ts'
 import { gaitFor, runSpeed } from '../../src/engine/characters.ts'
 
@@ -27,20 +25,13 @@ test('the camera sits behind and above the player', () => {
   assert.ok(offset.height > 60 && offset.height < 188)
 })
 
-test('Q and C turn the camera', () => {
-  assert.equal(turnInput(['q']), 1)
-  assert.equal(turnInput(['c']), -1)
-  assert.equal(turnInput(['q', 'c']), 0)
+test('the camera yaw is fixed, Q and C do not turn it', () => {
+  assert.equal(turnInput(['q']), 0)
+  assert.equal(turnInput(['c']), 0)
 })
 
 test('speed picks the Idle, Walk or Run clip', () => {
   assert.equal(gaitFor(0), 'Idle')
   assert.equal(gaitFor(60), 'Walk')
   assert.equal(gaitFor(runSpeed + 1), 'Run')
-})
-
-test('zoom stays within the chase camera range', () => {
-  assert.equal(clampZoom(0.1), zoomRange[0])
-  assert.equal(clampZoom(9), zoomRange[1])
-  assert.equal(clampZoom(1), 1)
 })

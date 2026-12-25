@@ -72,7 +72,7 @@ export function floorMovement(keys: Iterable<string>, pad?: GamepadInput) {
   return { x: x / length + 0, y: y / length + 0 }
 }
 
-const turnKeys: Record<string, number> = { q: 1, c: -1, z: 1 }
+const turnKeys: Record<string, number> = {}
 
 export function isCameraKey(key: string) {
   return Object.hasOwn(turnKeys, key) || key === 'shift'
@@ -103,10 +103,4 @@ export function chaseOffset(yaw: number, distance = 150, height = 110) {
     z: Math.cos(yaw) * distance,
     height,
   }
-}
-
-export const zoomRange = [0.45, 2.2] as const
-
-export function clampZoom(zoom: number) {
-  return Math.min(zoomRange[1], Math.max(zoomRange[0], zoom))
 }
