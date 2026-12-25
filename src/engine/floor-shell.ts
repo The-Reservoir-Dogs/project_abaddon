@@ -22,7 +22,7 @@ import {
 import { softwareRenderer, tierMaterial } from './render-tier.ts'
 import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
+import { wallSections, type FloorPlan } from './floor-plan.ts'
 
 function chunks(matrices: Matrix4[]) {
   const groups = new Map<string, Matrix4[]>()
@@ -39,6 +39,9 @@ function chunks(matrices: Matrix4[]) {
 const outerColor = 0x86a3cc
 const innerColor = 0xd6dfea
 const sentinelRed = 0xff2a40
+const capColor = 0xb4c8e4
+const wallHeight = 112
+const stripWall = /crew.*med|med.*crew|generator|sentinel/i
 const frameColor = 0x14181f
 const stripColor = 0xf4f8ff
 
@@ -145,7 +148,7 @@ export function createFloorShell(plan: FloorPlan) {
         Math.max(width, depth),
         2,
       )
-      fill.position.set(x + width / 2, ceilingHeight * 0.7, z + depth / 2)
+      fill.position.set(x + width / 2, wallHeight, z + depth / 2)
       root.add(fill)
     }
   }
@@ -169,10 +172,10 @@ export function createFloorShell(plan: FloorPlan) {
           'frame',
           frameColor,
           px,
-          (ceilingHeight - 30) / 2,
+          (wallHeight - 14) / 2,
           pz,
           horizontal ? 10 : thick + 6,
-          ceilingHeight - 30,
+          wallHeight - 14,
           horizontal ? thick + 6 : 10,
         )
       }
@@ -180,7 +183,7 @@ export function createFloorShell(plan: FloorPlan) {
         'frame',
         frameColor,
         cx,
-        ceilingHeight - 50,
+        wallHeight - 14,
         cz,
         horizontal ? run : thick + 6,
         12,
@@ -188,64 +191,101 @@ export function createFloorShell(plan: FloorPlan) {
       )
       continue
     }
-    const inside = (px: number, pz: number) =>
-      plan.rooms.some(
+    const roomAt = (px: number, pz: number) =>
+      plan.rooms.find(
         (room) =>
           px > room.x &&
           px < room.x + room.width &&
           pz > room.y &&
           pz < room.y + room.height,
       )
-    const outer = !(horizontal
-      ? inside(cx, cz - 24) && inside(cx, cz + 24)
-      : inside(cx - 24, cz) && inside(cx + 24, cz))
-    const grow = outer ? 14 : 0
+    const sides = horizontal
+      ? [roomAt(cx, cz - 24), roomAt(cx, cz + 24)]
+      : [roomAt(cx - 24, cz), roomAt(cx + 24, cz)]
+    const outer = !sides[0] || !sides[1]
+    const labels = sides.map((room) => room?.label ?? '').join(' ')
+    const grow = outer ? 18 : 0
+    const tall = outer ? wallHeight : wallHeight - 6
     box(
       outer ? 'outer' : 'inner',
       outer ? outerColor : innerColor,
       cx,
-      ceilingHeight / 2,
+      tall / 2,
       cz,
       horizontal ? w : w + grow,
-      ceilingHeight,
+      tall,
       horizontal ? d + grow : d,
     )
-    if (!outer)
-      for (let offset = -run / 2 + 40; offset < run / 2 - 32; offset += 64)
+    if (outer)
+      box(
+        'cap',
+        capColor,
+        cx,
+        tall + 2,
+        cz,
+        horizontal ? w : w + grow + 4,
+        4,
+        horizontal ? d + grow + 4 : d,
+      )
+    if (!outer && /corridor/i.test(labels))
+      for (let offset = -run / 2 + 90; offset < run / 2 - 60; offset += 180)
+        for (const side of [-1, 1]) {
+          const [px, pz] = along(offset)
+          const ox = horizontal ? 0 : (side * (thick + 2)) / 2
+          const oz = horizontal ? (side * (thick + 2)) / 2 : 0
+          box(
+            'door',
+            frameColor,
+            px + ox,
+            (tall - 16) / 2,
+            pz + oz,
+            horizontal ? 44 : 3,
+            tall - 16,
+            horizontal ? 3 : 44,
+          )
+          box(
+            'doorpane',
+            0x9fb3c6,
+            px + ox * 1.15,
+            (tall - 16) / 2,
+            pz + oz * 1.15,
+            horizontal ? 32 : 2,
+            tall - 34,
+            horizontal ? 2 : 32,
+          )
+        }
+    if (!outer && stripWall.test(labels))
+      for (let offset = -run / 2 + 24; offset < run / 2 - 16; offset += 36)
         for (const side of [-1, 1]) {
           const [px, pz] = along(offset)
           const ox = horizontal ? 0 : (side * (thick + 2)) / 2
           const oz = horizontal ? (side * (thick + 2)) / 2 : 0
           placements.panel.push(
             new Matrix4()
-              .makeTranslation(px + ox, 18, pz + oz)
+              .makeTranslation(px + ox, 10, pz + oz)
               .multiply(
                 new Matrix4().makeRotationY(
                   (horizontal ? 0 : Math.PI / 2) + (side < 0 ? Math.PI : 0),
                 ),
               )
-              .multiply(new Matrix4().makeScale(8, ceilingHeight * 0.7, 3)),
+              .multiply(new Matrix4().makeScale(4, tall * 0.8, 3)),
           )
           halos.push(
             new Matrix4()
-              .makeTranslation(
-                px + ox * 1.6,
-                ceilingHeight * 0.45,
-                pz + oz * 1.6,
-              )
+              .makeTranslation(px + ox * 1.6, tall * 0.5, pz + oz * 1.6)
               .multiply(
                 new Matrix4().makeRotationY(horizontal ? 0 : Math.PI / 2),
               )
-              .multiply(new Matrix4().makeScale(30, ceilingHeight * 0.85, 1)),
+              .multiply(new Matrix4().makeScale(20, tall * 0.9, 1)),
           )
           box(
             'strip',
             stripColor,
             px + ox,
-            ceilingHeight * 0.45,
+            tall * 0.5,
             pz + oz,
             horizontal ? 2 : 1,
-            ceilingHeight * 0.7,
+            tall * 0.8,
             horizontal ? 1 : 2,
           )
         }
@@ -288,9 +328,9 @@ export function createFloorShell(plan: FloorPlan) {
   for (const [x, z] of joints.values()) {
     pillars.push(
       new Matrix4()
-        .makeScale(52, ceilingHeight, 52)
-        .setPosition(x, ceilingHeight / 2, z),
-      new Matrix4().makeScale(72, 22, 72).setPosition(x, ceilingHeight + 6, z),
+        .makeScale(56, wallHeight + 8, 56)
+        .setPosition(x, (wallHeight + 8) / 2, z),
+      new Matrix4().makeScale(70, 14, 70).setPosition(x, wallHeight + 14, z),
     )
   }
 
