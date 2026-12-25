@@ -41,6 +41,13 @@ const worldModels: Record<string, [string, number]> = {
   'light-tube': ['light-tube', 140],
   'door-frame': ['door-frame', 150],
   'door-sliding': ['door-sliding', 130],
+  'crew-locker': ['crew-locker', 110],
+  'med-bed': ['med-bed', 60],
+  'med-fridge': ['med-fridge', 100],
+  'cryo-tube': ['cryo-tube', 140],
+  'crew-bed': ['crew-bed', 50],
+  'floor-grate': ['floor-grate', 4],
+  'holo-door-arch': ['holo-door-arch', 150],
   default: ['supply-crate', 34],
 }
 
