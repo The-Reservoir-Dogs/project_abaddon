@@ -30,6 +30,12 @@ test('authored passages have real openings and keep the adjoining walls', async 
     0,
     'central bay is open from above',
   )
+  overhead.ray.origin.set(590, 200, 443)
+  assert.equal(
+    overhead.intersectObject(scene).length,
+    0,
+    'diagonal extension does not cover the walkway',
+  )
   openShellPortals(scene, doors)
   scene.updateMatrixWorld(true)
   const ray = new Raycaster()
