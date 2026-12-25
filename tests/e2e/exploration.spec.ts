@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-test('the Operations hint leads from the Intake Desk through the doorway', async ({
+test('the player walks straight from the opening scene through the Operations doorway', async ({
   page,
 }) => {
   test.setTimeout(60_000)
@@ -13,9 +13,6 @@ test('the Operations hint leads from the Intake Desk through the doorway', async
   await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
   await expect(page.getByText(/Crew Quarters exit/)).toBeVisible()
 
-  await page.keyboard.press('w', { delay: 300 })
-  await expect(page.locator('#room-name')).toHaveText('06 / Operations')
-  await page.keyboard.press('a', { delay: 335 })
   await page.keyboard.down('w')
   try {
     await expect(page.locator('#room-name')).toHaveText('01 / Crew Quarters')

@@ -24,6 +24,7 @@ import { softwareRenderer, tierMaterial } from './render-tier.ts'
 import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
+import { openShellPortals } from './shell-portals.ts'
 
 function chunks(matrices: Matrix4[]) {
   const groups = new Map<string, Matrix4[]>()
@@ -522,11 +523,17 @@ export function createFloorShell(source: FloorPlan) {
     panel: 'wall-light-panel',
   } as const
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
-  if (source.shell)
-    shellBuffer(source.shell.asset)
+  const authoredShell = source.shell
+  if (authoredShell)
+    shellBuffer(authoredShell.asset)
       .then((buffer) => loader.parseAsync(buffer, ''))
       .then((gltf) => {
         const resources = new Set<BufferGeometry | Material>()
+        for (const resource of openShellPortals(
+          gltf.scene,
+          authoredShell.doors,
+        ))
+          resources.add(resource)
         gltf.scene.traverse((node: Object3D) => {
           if (!(node instanceof Mesh)) return
           resources.add(node.geometry)

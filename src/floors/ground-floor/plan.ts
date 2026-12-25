@@ -56,7 +56,7 @@ export const groundPlan: FloorPlan = {
     },
     {
       label: '06 / Operations',
-      hint: 'Crew Quarters exit: go left around the Intake Desk, then forward through the doorway.',
+      hint: 'Crew Quarters exit: walk through the lit doorway ahead.',
       x: 0,
       y: 336,
       width: 480,
@@ -96,15 +96,15 @@ export const groundPlan: FloorPlan = {
   shell: {
     asset: 'ground-floor-shell',
     doors: [
-      { x: 120, y: 304, width: 80, height: 48 },
-      { x: 464, y: 200, width: 48, height: 64 },
-      { x: 784, y: 368, width: 56, height: 64 },
-      { x: 784, y: 544, width: 48, height: 64 },
-      { x: 912, y: 544, width: 64, height: 64 },
-      { x: 920, y: 736, width: 64, height: 64 },
-      { x: 1040, y: 640, width: 64, height: 56 },
-      { x: 1216, y: 800, width: 64, height: 64 },
-      { x: 688, y: 864, width: 40, height: 48 },
+      { x: 112, y: 304, width: 96, height: 48, axis: 'x' },
+      { x: 464, y: 200, width: 48, height: 64, axis: 'y' },
+      { x: 784, y: 368, width: 56, height: 64, axis: 'y' },
+      { x: 784, y: 544, width: 48, height: 64, axis: 'y' },
+      { x: 912, y: 544, width: 64, height: 64, axis: 'y' },
+      { x: 920, y: 736, width: 64, height: 64, axis: 'y' },
+      { x: 1040, y: 640, width: 64, height: 56, axis: 'x' },
+      { x: 1216, y: 800, width: 64, height: 64, axis: 'y' },
+      { x: 688, y: 864, width: 40, height: 48, axis: 'x' },
     ],
   },
 }

@@ -1,4 +1,5 @@
 export type Footprint = { x: number; y: number; width: number; height: number }
+export type ShellDoor = Footprint & { axis: 'x' | 'y' }
 
 export type FloorPlan = {
   rooms: readonly (Footprint & {
@@ -14,7 +15,7 @@ export type FloorPlan = {
     axis: 'x' | 'y'
     openings?: readonly number[]
   }[]
-  shell?: { asset: string; doors: readonly Footprint[] }
+  shell?: { asset: string; doors: readonly ShellDoor[] }
 }
 
 export const ceilingHeight = 188
