@@ -137,6 +137,7 @@ export function createProps(loader: GLTFLoader) {
       const all = [...entry.matrices.values()].flat()
       if (!all.length) continue
       const mesh = new InstancedMesh(entry.geometry, entry.material, all.length)
+      mesh.castShadow = mesh.receiveShadow = true
       all.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
       mesh.computeBoundingSphere()
       entry.mesh = mesh
@@ -421,7 +422,10 @@ export function createProps(loader: GLTFLoader) {
         if (node instanceof Mesh) held.push(batch(root, node))
       })
       body.clear()
-    }
+    } else
+      body.traverse((node) => {
+        if (node instanceof Mesh) node.castShadow = node.receiveShadow = true
+      })
     return {
       root,
       top,
