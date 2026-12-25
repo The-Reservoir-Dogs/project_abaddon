@@ -74,6 +74,9 @@ export function traceRooms(
     missing,
     spawn: { x, y, width, height },
     spawnClear: stand(x, y),
+    opsAisleClear: [424, 432].every((x) =>
+      [408, 432, 456, 480, 504, 512].every((y) => stand(x, y)),
+    ),
     crossing,
     wallBlocked: !stand(1216, 864),
     liftBlocked: !stand(1100, 720),
