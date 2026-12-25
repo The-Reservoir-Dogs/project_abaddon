@@ -45,6 +45,34 @@ test('third-person movement walks the player without pointer lock', async ({
   await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
 })
 
+test('walking past the Operations jamb clears a small shoulder overlap', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await page.getByRole('button', { name: 'Help Zolom' }).click()
+  await page.getByRole('button', { name: 'SQL editor (E)' }).click()
+  await page
+    .getByRole('textbox', { name: 'SQL' })
+    .fill("UPDATE world.objects SET x = 178, y = 264 WHERE id = 'player'")
+  await page.getByRole('button', { name: 'Run SQL' }).click()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
+  await page.getByRole('button', { name: 'Close editor' }).click()
+  await expect(page.locator('#room-name')).toHaveText('01 / Crew Quarters')
+  await page.keyboard.down('s')
+  try {
+    await expect(page.locator('#room-name')).toHaveText('06 / Operations', {
+      timeout: 10_000,
+    })
+  } finally {
+    await page.keyboard.up('s')
+  }
+})
+
 test('dragging the mouse changes the view without capturing the cursor', async ({
   page,
 }) => {
