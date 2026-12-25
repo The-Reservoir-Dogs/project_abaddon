@@ -18,11 +18,12 @@ import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
 import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
 import { activeSlot, bindSaveButtons } from './game/save-transfer.ts'
-import { element, place, showResult } from './ui/overlays.ts'
+import { element, overlayTop, place, showResult } from './ui/overlays.ts'
 import './ui/game.css'
 
 const canvas = element<HTMLCanvasElement>('world')
 const status = element('status')
+const toolbar = element('controls')
 const roomName = element('room-name')
 const dialogue = element('dialogue')
 const speaker = element('speaker')
@@ -234,7 +235,8 @@ function updateOverlays() {
   const ceiling = editor.hidden
     ? innerHeight
     : editor.getBoundingClientRect().top - 6
-  place(dialogue, storyPoint, ceiling)
+  const toolbarBounds = toolbar.getBoundingClientRect()
+  place(dialogue, storyPoint, ceiling, toolbarBounds)
   const terminal =
     current?.id === 'find-server' &&
     engine.nearest('open-db-editor', serverAnchor())
@@ -256,7 +258,12 @@ function updateOverlays() {
     action && editor.hidden && !waitingForLift
       ? visibleAnchor(action, 'bottom')
       : undefined
-  place(worldAction, point && { x: point.x, y: point.y + 44 }, ceiling)
+  place(
+    worldAction,
+    point && { x: point.x, y: point.y + 44 },
+    ceiling,
+    toolbarBounds,
+  )
   if (!worldAction.hidden && !dialogue.hidden) {
     const button = worldAction.getBoundingClientRect()
     const bubble = dialogue.getBoundingClientRect()
@@ -268,7 +275,8 @@ function updateOverlays() {
     ) {
       const below = bubble.bottom + 12
       const above = bubble.top - button.height - 12
-      worldAction.style.top = `${below + button.height <= ceiling - 8 ? below : Math.max(8, above)}px`
+      const top = overlayTop(button.left, button.right, toolbarBounds)
+      worldAction.style.top = `${below + button.height <= ceiling - 8 ? below : Math.max(top, above)}px`
     }
   }
 }
