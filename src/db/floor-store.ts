@@ -21,6 +21,7 @@ import datacentreSeed from '../floors/ground-floor/seed-datacentre.sql?raw'
 import replicaRebuild from '../floors/ground-floor/012_replica_rebuild.sql?raw'
 import replicaProps from '../floors/ground-floor/replica-props.sql?raw'
 import rotation from '../floors/ground-floor/013_rotation.sql?raw'
+import shellAlignment from '../floors/ground-floor/014_shell_alignment.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -39,6 +40,7 @@ const groundUpgrades: Migration[] = [
   { sql: commandRing },
   { sql: replicaRebuild, upgradeSeed: replicaProps },
   { sql: rotation },
+  { sql: shellAlignment },
 ]
 
 function floorOf(floorId: string): Floor | undefined {
@@ -86,6 +88,7 @@ async function seedAuthoredGround(tx: Transaction) {
   )
   await tx.exec(authoredGround)
   await tx.exec(replicaProps)
+  await tx.exec(shellAlignment)
   await tx.exec(`UPDATE ground_floor.desktops AS desktop SET mission_id = assignment.mission_id
     FROM (VALUES ('desk-01', 'intake-queue'), ('desk-02', 'dispatch-routes'),
       ('desk-03', 'uptime-report'), ('desk-04', 'service-tickets'),
