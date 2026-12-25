@@ -55,6 +55,7 @@ import {
 } from './gamepad.ts'
 import {
   chippedSpeed,
+  characterDeckY,
   createCharacters,
   playerModel,
   staffModel,
@@ -606,7 +607,7 @@ export function createCanvas(
         )
       const x = position.x + player.width / 2
       const z = position.y + player.height / 2
-      avatar.position.set(x, 0.6, z)
+      avatar.position.set(x, characterDeckY(plan.shell?.asset), z)
       hero.update(
         reducedMotion.matches ? 0 : dt,
         reducedMotion.matches || !dt ? 0 : moved / dt,
@@ -638,7 +639,7 @@ export function createCanvas(
       if (body) {
         body.root.position.set(
           at.x + object.width / 2,
-          0.6,
+          characterDeckY(plan.shell?.asset),
           at.y + object.height / 2,
         )
         if (npc?.heading !== undefined)

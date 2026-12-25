@@ -4,6 +4,8 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  PlaneGeometry,
+  ShaderMaterial,
   SphereGeometry,
   Vector3,
   type AnimationAction,
@@ -22,6 +24,11 @@ export const characterModels = [
 ] as const
 export type CharacterModel = (typeof characterModels)[number]
 export type Gait = 'Idle' | 'Walk' | 'Run'
+
+export function characterDeckY(shellAsset?: string) {
+  // The authored deck sits above the procedural floors' zero plane.
+  return shellAsset === 'ground-floor-shell' ? 6.34 : 0.6
+}
 
 export const runSpeed = 150
 export const walkClipSpeed = 88
@@ -147,13 +154,31 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
     Promise<{ scene: Object3D; animations: AnimationClip[] }>
   >()
   const loaded: Object3D[] = []
+  const contactGeometry = new PlaneGeometry(28, 22)
+  contactGeometry.rotateX(-Math.PI / 2)
+  const contactMaterial = new ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `
+      varying vec2 contactUv;
+      void main() {
+        contactUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec2 contactUv;
+      void main() {
+        float radius = length(contactUv * 2.0 - 1.0);
+        gl_FragColor = vec4(0.015, 0.023, 0.035, 0.38 * (1.0 - smoothstep(0.12, 1.0, radius)));
+      }`,
+  })
   let spawned = 0
   function load(name: CharacterModel) {
     let model = models.get(name)
     if (!model) {
       model = loader
         .loadAsync(
-          `${import.meta.env.BASE_URL}assets/characters/${name}/${name}.glb`,
+          `${import.meta.env?.BASE_URL ?? '/'}assets/characters/${name}/${name}.glb`,
         )
         .then(({ scene, animations }) => {
           loaded.push(scene)
@@ -179,10 +204,13 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
       const bounds = new Box3().setFromObject(model)
       const scale = height / (bounds.max.y - bounds.min.y)
       const center = bounds.getCenter(new Vector3())
+      // The animated stance dips below bind-pose bounds, especially on Rico.
+      // Keep the correction fixed so the rest of the gait can still rise and fall.
+      const soleLift = (name === 'rico' ? 2.4 : 1.2) * (height / 66)
       model.scale.multiplyScalar(scale)
       model.position.set(
         -center.x * scale,
-        -bounds.min.y * scale,
+        soleLift - bounds.min.y * scale,
         -center.z * scale,
       )
       if (look) owned = dress(model, look, scale)
@@ -190,7 +218,9 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
         model.traverse((node) => {
           if (!head && /^head$/i.test(node.name)) head = node
         })
-      root.add(model)
+      const contact = new Mesh(contactGeometry, contactMaterial)
+      contact.position.y = 0.12
+      root.add(model, contact)
       mixer = new AnimationMixer(model)
       for (const clip of animations) {
         const key = clip.name.split('|').pop() as Gait
@@ -198,6 +228,7 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
           actions.set(key, mixer.clipAction(clip))
       }
       current = actions.get(gait)?.play()
+      mixer.update(0)
     })
     return {
       root,
@@ -244,6 +275,8 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
             material.dispose()
           }
         })
+      contactGeometry.dispose()
+      contactMaterial.dispose()
       models.clear()
     },
   }
