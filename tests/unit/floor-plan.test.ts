@@ -8,7 +8,7 @@ test('Ground Floor has walkable routes through each wing, not through its bulkhe
   const footprint = { width: 32, height: 40 }
   const canStand = (x: number, y: number) =>
     fitsFloor(groundPlan, { ...footprint, x: x - 16, y: y - 20 })
-  const start = [336, 1120] as const
+  const start = [256, 736] as const
   const seen = new Set([start.join()])
   const queue: (readonly [number, number])[] = [start]
   for (const [x, y] of queue) {
@@ -28,6 +28,6 @@ test('Ground Floor has walkable routes through each wing, not through its bulkhe
     const center = [room.x + room.width / 2, room.y + room.height / 2]
     assert(seen.has(center.join()), `No route to ${room.label}`)
   }
-  assert(!canStand(128, 640), 'solid lab bulkhead')
+  assert(!canStand(704, 160), 'solid lab bulkhead')
   assert(!canStand(64, 1792), 'outside the building footprint')
 })

@@ -20,6 +20,7 @@ import commandRing from '../floors/ground-floor/011_command_ring.sql?raw'
 import datacentreSeed from '../floors/ground-floor/seed-datacentre.sql?raw'
 import replicaRebuild from '../floors/ground-floor/012_replica_rebuild.sql?raw'
 import replicaProps from '../floors/ground-floor/replica-props.sql?raw'
+import rotation from '../floors/ground-floor/013_rotation.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -37,6 +38,7 @@ const groundUpgrades: Migration[] = [
   { sql: datacentreDressing, upgradeSeed: datacentreSeed },
   { sql: commandRing },
   { sql: replicaRebuild, upgradeSeed: replicaProps },
+  { sql: rotation },
 ]
 
 function floorOf(floorId: string): Floor | undefined {

@@ -342,6 +342,8 @@ export function createProps(loader: GLTFLoader) {
     const bounds = new Box3().setFromObject(body)
     body.scale.x = Math.min(1, w / (2 * Math.max(-bounds.min.x, bounds.max.x)))
     body.scale.z = Math.min(1, d / (2 * Math.max(-bounds.min.z, bounds.max.z)))
+    if (attrs && 'rotation' in attrs && attrs.rotation)
+      body.rotation.y = (-attrs.rotation * Math.PI) / 180
     if (
       !doors &&
       !limbs &&

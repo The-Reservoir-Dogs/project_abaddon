@@ -37,7 +37,8 @@ export type SceneObject = Readonly<{
 }>
 
 export type DeviceAttributes = {
-  powerState: 'on' | 'off'
+  powerState?: 'on' | 'off'
+  rotation?: number
   temperatureC?: number
   workload?: number
   aisle?: 'hot' | 'cold'
@@ -45,12 +46,14 @@ export type DeviceAttributes = {
 
 function isDeviceAttributes(attrs: unknown): attrs is DeviceAttributes {
   if (!attrs || typeof attrs !== 'object') return false
-  const { powerState, temperatureC, workload, aisle } = attrs as Record<
-    string,
-    unknown
-  >
+  const { powerState, temperatureC, workload, aisle, rotation } =
+    attrs as Record<string, unknown>
   return (
-    (powerState === 'on' || powerState === 'off') &&
+    (powerState === undefined || powerState === 'on' || powerState === 'off') &&
+    (rotation === undefined ||
+      (Number.isInteger(rotation) &&
+        Number(rotation) >= 0 &&
+        Number(rotation) < 360)) &&
     (temperatureC === undefined || Number.isInteger(temperatureC)) &&
     (workload === undefined || Number.isInteger(workload)) &&
     (aisle === undefined || aisle === 'hot' || aisle === 'cold')

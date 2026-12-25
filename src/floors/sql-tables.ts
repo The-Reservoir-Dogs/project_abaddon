@@ -1,17 +1,18 @@
 const placement = 'x y width height layer label solid cta_key'
 const assetFields = 'label solid cta_key'
 const assets =
-  'player server server-rack chair console-terminal cooling-unit storage-tank generator reactor-core power-distribution-unit supply-crate wall-light-panel command-table command-chair light-tube'
+  'player server server-rack chair console-terminal cooling-unit storage-tank generator reactor-core power-distribution-unit supply-crate wall-light-panel command-table command-chair light-tube crew-locker med-bed med-fridge cryo-tube crew-bed floor-grate holo-door-arch'
 
 export const objectTables = {
   objects: {
     name: 'world.objects',
     key: 'id',
-    columns: `id kind ${placement} asset_key`,
+    columns: `id kind ${placement} asset_key rotation`,
     choices: {
       kind: "'player' 'terminal' 'prop' 'sign'",
       solid: 'TRUE FALSE',
       cta_key: "NULL 'open-db-editor' 'inspect-prop'",
+      rotation: '0 45 90 135 180 225 270 315',
       asset_key: `NULL ${assets.split(' ').map(sqlLiteral).join(' ')}`,
     },
   },
