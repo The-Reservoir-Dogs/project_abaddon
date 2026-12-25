@@ -33,8 +33,8 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`). These controls apply to the current build:
 
-- **Keyboard:** A fixed chase camera follows the player. WASD or the arrow keys move along the floor, Shift runs, E opens SQL anywhere, and F or Enter uses the nearby interaction.
-- **Standard-mapped gamepad:** Left stick or D-pad moves along the floor. South inspects or confirms, west advances dialogue, north toggles SQL, and east closes it. In SQL, right stick or D-pad navigates controls.
+- **Mouse and keyboard:** Drag the world view or use Q/C to turn the chase camera. WASD or the arrow keys move relative to the view, Shift runs, E opens SQL, and F or Enter uses the nearby interaction.
+- **Standard-mapped gamepad:** Left stick or D-pad moves relative to the view and right stick turns the camera. South inspects or confirms, west advances dialogue, north toggles SQL, and east closes it. In SQL, right stick or D-pad navigates controls.
 
 ### Tests and production build
 

@@ -3,6 +3,8 @@ import { test } from 'node:test'
 import {
   cameraRelative,
   chaseOffset,
+  defaultPitch,
+  orbitView,
   turnInput,
 } from '../../src/engine/gamepad.ts'
 import { gaitFor, runSpeed } from '../../src/engine/characters.ts'
@@ -25,9 +27,18 @@ test('the camera sits behind and above the player', () => {
   assert.ok(offset.height > 60 && offset.height < 188)
 })
 
-test('the camera yaw is fixed, Q and C do not turn it', () => {
-  assert.equal(turnInput(['q']), 0)
-  assert.equal(turnInput(['c']), 0)
+test('keyboard turn and mouse drag orbit without flipping the camera', () => {
+  assert.equal(turnInput(['q']), 1)
+  assert.equal(turnInput(['c']), -1)
+  const start = { yaw: 0, pitch: defaultPitch }
+  const right = orbitView(start, 100, 1000)
+  const left = orbitView(start, -100, -1000)
+  assert.ok(right.yaw < 0 && left.yaw > 0)
+  assert.equal(right.pitch, 0.56)
+  assert.equal(left.pitch, 0.12)
+  const strafe = cameraRelative({ x: -1, y: 0 }, right.yaw)
+  const forward = cameraRelative({ x: 0, y: -1 }, right.yaw)
+  close(strafe.x * forward.x + strafe.y * forward.y, 0)
 })
 
 test('speed picks the Idle, Walk or Run clip', () => {
