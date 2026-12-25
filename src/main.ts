@@ -102,13 +102,15 @@ const visibleAnchor = (
   target: Parameters<typeof engine.anchor>[0],
   edge?: 'top' | 'bottom',
 ) => {
-  const point = engine.anchor(target, edge) ?? playerAnchor()
-  return (
-    point && {
-      x: Math.max(80, Math.min(innerWidth - 80, point.x)),
-      y: Math.max(160, Math.min(innerHeight - 120, point.y)),
+  const point = engine.anchor(target, edge) ??
+    playerAnchor() ?? {
+      x: innerWidth / 2,
+      y: innerHeight / 2,
     }
-  )
+  return {
+    x: Math.max(80, Math.min(innerWidth - 80, point.x)),
+    y: Math.max(160, Math.min(innerHeight - 120, point.y)),
+  }
 }
 const liftAnchor = () => guidanceAnchor('operate-lift')
 const serverAnchor = () => guidanceAnchor('inspect-database')
