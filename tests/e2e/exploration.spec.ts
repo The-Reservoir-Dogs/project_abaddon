@@ -11,14 +11,14 @@ test('third-person movement walks the player without pointer lock', async ({
   const before = (await inspect.boundingBox())!
   await canvas.click({ position: { x: 75, y: 210 } })
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
-  await page.keyboard.down('ArrowDown')
+  await page.keyboard.down('ArrowLeft')
   await expect
     .poll(async () => {
       const after = await inspect.boundingBox()
       return after ? Math.hypot(after.x - before.x, after.y - before.y) : 999
     })
     .toBeGreaterThan(10)
-  await page.keyboard.up('ArrowDown')
+  await page.keyboard.up('ArrowLeft')
   await page.keyboard.press('e')
   await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
 })
@@ -58,21 +58,21 @@ test('unmapped Kzly gamepad walks through a portal and controls SQL', async ({
   await open.click()
   await page
     .getByRole('textbox', { name: 'SQL' })
-    .fill("UPDATE world.objects SET x = 432, y = 674 WHERE id = 'player'")
+    .fill("UPDATE world.objects SET x = 144, y = 370 WHERE id = 'player'")
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   const room = page.locator('#room-name')
-  await expect(room).toHaveText('01 / Server Operations')
+  await expect(room).toHaveText('06 / Operations')
   await input({ axis: 7, value: -1 })
   await page.getByRole('button', { name: 'Close editor' }).click()
   await open.focus()
-  await expect(room).toHaveText('02 / Network Core', { timeout: 6_000 })
+  await expect(room).toHaveText('01 / Crew Quarters', { timeout: 6_000 })
   await input({ axis: 7, value: 0 })
   await input({ button: 4, value: 1 })
   await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
   await input({ button: 4, value: 0 })
   await input({ axis: 1, value: 1 })
-  await expect(room).toHaveText('02 / Network Core')
+  await expect(room).toHaveText('01 / Crew Quarters')
   await input({ axis: 1, value: 0 })
   await input({ button: 1, value: 1 })
   await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
@@ -87,12 +87,12 @@ test('nearby NPC opens its own SQL row for inspection', async ({ page }) => {
   const sql = page.getByRole('textbox', { name: 'SQL' })
   const run = page.getByRole('button', { name: 'Run SQL' })
   await sql.fill(
-    "UPDATE world.npcs SET behavior = 'idle', x = 666, y = 1050 WHERE id = 'mara'",
+    "UPDATE world.npcs SET behavior = 'idle', x = 110, y = 780 WHERE id = 'mara'",
   )
   await run.click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await sql.fill(
-    "UPDATE world.objects SET x = 664, y = 1098 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 108, y = 830 WHERE id = 'player'",
   )
   await run.click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()

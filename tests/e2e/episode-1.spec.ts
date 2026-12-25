@@ -21,7 +21,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    "UPDATE world.objects SET x = 134, y = 1462 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 130, y = 890 WHERE id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await page.getByRole('button', { name: 'Close editor' }).click()
@@ -40,12 +40,12 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await advance('I found an elevators table')
   await expect(sql).toHaveValue('')
   await runSql(page, 'SELECT * FROM ground_floor.elevators')
-  await expect(zolom).toContainText('Walk to the ground floor lift')
+  await expect(zolom).toContainText('Go near the elevator')
 
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    "UPDATE world.objects SET x = 2514, y = 412 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 1324, y = 480 WHERE id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await page.getByRole('button', { name: 'Close editor' }).click()

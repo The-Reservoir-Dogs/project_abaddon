@@ -92,6 +92,22 @@ const missingAnchor = () => {
         ),
     )
 }
+const playerAnchor = () => {
+  const player = scene.find((object) => object.kind === 'player')
+  return player && engine.anchor(player)
+}
+const visibleAnchor = (
+  target: Parameters<typeof engine.anchor>[0],
+  edge?: 'top' | 'bottom',
+) => {
+  const point = engine.anchor(target, edge) ?? playerAnchor()
+  return (
+    point && {
+      x: Math.max(80, Math.min(innerWidth - 80, point.x)),
+      y: Math.max(160, Math.min(innerHeight - 120, point.y)),
+    }
+  )
+}
 const liftAnchor = () => guidanceAnchor('operate-lift')
 const serverAnchor = () => guidanceAnchor('inspect-database')
 const request = (
@@ -181,7 +197,7 @@ function updateOverlays() {
     ? undefined
     : missing
       ? fallback && engine.anchor(fallback)
-      : storyAnchor && engine.anchor(storyAnchor)
+      : storyAnchor && visibleAnchor(storyAnchor)
   const showStory =
     storyPoint &&
     storyPoint.x >= 0 &&
@@ -238,7 +254,7 @@ function updateOverlays() {
   }
   const point =
     action && editor.hidden && !waitingForLift
-      ? engine.anchor(action, 'bottom')
+      ? visibleAnchor(action, 'bottom')
       : undefined
   place(worldAction, point && { x: point.x, y: point.y + 44 }, ceiling)
   if (!worldAction.hidden && !dialogue.hidden) {
