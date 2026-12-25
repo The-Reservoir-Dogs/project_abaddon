@@ -66,8 +66,9 @@ import {
 } from './wander.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 
-const cameraDistance = 120
-const cameraPitch = (40 * Math.PI) / 180
+// Keep the chase eye under the roof with room for its underside in the frame.
+const cameraDistance = 142
+const cameraPitch = (24 * Math.PI) / 180
 
 export function createCanvas(
   canvas: HTMLCanvasElement,
@@ -87,20 +88,20 @@ export function createCanvas(
   scene.fog = new Fog(haze, 800, 1250)
   if (!software) {
     renderer.toneMapping = ACESFilmicToneMapping
-    renderer.toneMappingExposure = 1.05
+    renderer.toneMappingExposure = 1
     const pmrem = new PMREMGenerator(renderer)
     const room = new RoomEnvironment()
     scene.environment = pmrem.fromScene(room, 0.04).texture
-    scene.environmentIntensity = 0.35
+    scene.environmentIntensity = 0.26
     room.dispose()
     pmrem.dispose()
   }
-  const camera = new PerspectiveCamera(62, 1, 4, 1300)
-  scene.add(new HemisphereLight(0xc8dcff, 0x1a2236, software ? 1.2 : 1.5))
-  const key = new DirectionalLight(0xf2f6ff, software ? 1.9 : 2.3)
+  const camera = new PerspectiveCamera(74, 1, 4, 1300)
+  scene.add(new HemisphereLight(0xb8ccef, 0x263956, software ? 0.95 : 1.1))
+  const key = new DirectionalLight(0xcddfff, software ? 1.15 : 1.4)
   key.position.set(-600, 900, -300)
   scene.add(key)
-  const light = new PointLight(0xfff1dc, 72000, 420, 2)
+  const light = new PointLight(0xd6e7ff, 16000, 215, 2)
   scene.add(light)
   const accents = new Group()
   scene.add(accents)
@@ -191,23 +192,15 @@ export function createCanvas(
     scene.add(shell.root)
     ceiling?.root.removeFromParent()
     ceiling?.dispose()
-    ceiling = createCeiling(next, ceilingHeight - 0.5)
+    ceiling = createCeiling(next)
     scene.add(ceiling.root)
     accents.clear()
-    for (const room of next.rooms) {
-      const tint = /sentinel/i.test(room.label)
-        ? 0xff2a3a
-        : /cryo/i.test(room.label)
-          ? 0x38e8ff
-          : undefined
-      if (tint === undefined || software) continue
-      const glow = new PointLight(tint, 60000, 380, 2)
-      glow.position.set(
-        room.x + room.width / 2,
-        ceilingHeight - 20,
-        room.y + room.height / 2,
-      )
-      accents.add(glow)
+    if (!software) {
+      for (const { x, z, tint } of ceiling.fixtures) {
+        const glow = new PointLight(tint, 21000, 230, 2)
+        glow.position.set(x, ceiling.height - 32, z)
+        accents.add(glow)
+      }
     }
     const sections = [...wallSections(next)]
     walls = sections.filter((section) => !section.portal)
@@ -363,14 +356,9 @@ export function createCanvas(
         eye.distanceToSquared(target)
       camera.position.lerp(eye, Math.min(1, dt * (closer ? 20 : 5)))
     } else camera.position.copy(eye)
-    ceiling?.clearAround(
-      x,
-      z,
-      camera.position.y > ceilingHeight - 12 ? distance + 80 : 0,
-    )
     camera.lookAt(target)
     camera.updateMatrixWorld()
-    light.position.set(x, 150, z)
+    light.position.set(x, 110, z)
   }
 
   function resize() {
