@@ -14,6 +14,7 @@ import {
 } from 'three'
 import type { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { SceneObject } from './world.ts'
+import { tierMaterial } from './render-tier.ts'
 import { mergeModel } from './merge-model.ts'
 
 const iron = 0x1c2630
@@ -163,12 +164,14 @@ export function createProps(loader: GLTFLoader) {
     const key = `${color}:${signal}`
     let material = materials.get(key)
     if (!material) {
-      material = new MeshStandardMaterial({
-        color,
-        roughness: 0.68,
-        emissive: signal ? color : 0,
-        emissiveIntensity: 1,
-      })
+      material = tierMaterial(
+        new MeshStandardMaterial({
+          color,
+          roughness: 0.68,
+          emissive: signal ? color : 0,
+          emissiveIntensity: 1,
+        }),
+      )
       materials.set(key, material)
       if (signal === 2) signals.add(material)
     }

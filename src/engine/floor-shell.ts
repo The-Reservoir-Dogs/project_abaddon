@@ -12,6 +12,7 @@ import {
   type BufferGeometry,
   type Material,
 } from 'three'
+import { tierMaterial } from './render-tier.ts'
 import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
@@ -218,12 +219,14 @@ export function createFloorShell(plan: FloorPlan) {
       color === 0x72dce7 ||
       color === 0xffd27a ||
       plan.rooms.some((room) => room.accent === color)
-    const material = new MeshStandardMaterial({
-      color,
-      roughness: 0.82,
-      emissive: lit ? color : 0,
-      emissiveIntensity: 0.75,
-    })
+    const material = tierMaterial(
+      new MeshStandardMaterial({
+        color,
+        roughness: 0.82,
+        emissive: lit ? color : 0,
+        emissiveIntensity: 0.75,
+      }),
+    )
     owned.push(material)
     const mesh = new InstancedMesh(cube, material, matrices.length)
     matrices.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))

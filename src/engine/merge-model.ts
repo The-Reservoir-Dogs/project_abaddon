@@ -5,6 +5,7 @@ import {
   type Material,
   type Object3D,
 } from 'three'
+import { tierMaterial } from './render-tier.ts'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 export function mergeModel(scene: Group) {
@@ -25,7 +26,7 @@ export function mergeModel(scene: Group) {
     if (!geometry) return scene
     if (geometry !== geometries[0])
       for (const item of geometries) item.dispose()
-    merged.add(new Mesh(geometry, material))
+    merged.add(new Mesh(geometry, tierMaterial(material)))
   }
   return merged
 }

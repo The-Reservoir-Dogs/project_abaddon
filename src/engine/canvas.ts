@@ -23,6 +23,7 @@ import {
   type FloorPlan,
   type Footprint,
 } from './floor-plan.ts'
+import { softwareRenderer } from './render-tier.ts'
 import { createFloorShell } from './floor-shell.ts'
 import {
   cameraRelative,
@@ -52,12 +53,17 @@ export function createCanvas(
   onFrame: (pad: GamepadInput | undefined) => void,
   gameplayActive: () => boolean,
 ) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true })
+  const software = softwareRenderer
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: !software,
+    powerPreference: 'high-performance',
+  })
   const haze = 0x9fb4cc
   renderer.setClearColor(haze)
   const scene = new Scene()
-  scene.fog = new Fog(haze, 700, 1800)
-  const camera = new PerspectiveCamera(62, 1, 1, 2000)
+  scene.fog = new Fog(haze, 500, 900)
+  const camera = new PerspectiveCamera(62, 1, 4, 950)
   scene.add(new HemisphereLight(0xe4f0ff, 0x8ea2bc, 3.4))
   const light = new PointLight(0xf4f8ff, 72000, 420, 2)
   scene.add(light)
@@ -265,7 +271,7 @@ export function createCanvas(
     if (!width || !height) return
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    renderer.setPixelRatio(software ? 1 : Math.min(devicePixelRatio, 1.5))
     renderer.setSize(width, height, false)
   }
   const observer = new ResizeObserver(resize)
