@@ -6,7 +6,7 @@ import type { FloorPlan } from '../engine/floor-plan.ts'
 const arrivalPlan: FloorPlan = {
   rooms: [
     {
-      label: 'Floor 1',
+      label: 'Second Floor',
       x: 448,
       y: 64,
       width: 512,
@@ -34,11 +34,11 @@ export const floorCatalog = {
     plan: groundPlan,
   },
   [secondFloor]: {
-    title: 'Floor 1',
+    title: 'Second Floor',
     migration: '',
     plan: arrivalPlan,
     seed: `INSERT INTO world.objects (id, kind, label, x, y, width, height, layer, asset_key)
       VALUES ('player', 'player', 'Player', 700, 190, 32, 40, 20, 'player'),
-             ('arrival', 'sign', 'Floor 1', 630, 100, 120, 45, 10, NULL)`,
+             ('arrival', 'sign', 'Second Floor', 630, 100, 120, 45, 10, NULL)`,
   },
 }

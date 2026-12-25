@@ -2,7 +2,7 @@
 
 Based on the updated [first draft of *Project Abaddon*](script.md) by Abraham Jeron. The script uses conflicting floor and episode numbers; these scenes follow the ground floor through Floor 3 to match the [curriculum](../curriculum/SQL_CURRICULUM.md). Database names in the script are provisional. Named databases are story labels for data on the current floor, not separate databases the player can select. These drafts describe authored missions, dialogue, and unlocks for the private gameplay database. A player's current and completed milestones belong in their own save. See [Database boundaries](../../.agents/skills/abaddon-engine/SKILL.md#database-boundaries).
 
-Stage adapted scenes for the third-person chase camera. Characters and props use 3D models, and paths, clues, and state changes must read from behind the player as the camera turns. Zolom dialogue points to the active desk, terminal, lift, or other interaction.
+Stage adapted scenes for an overhead view of the 2D floor plan. Characters and props can use 3D models, but paths, clues, and state changes must read without turning the camera. Zolom dialogue points to the active desk, terminal, lift, or other interaction.
 
 ## Synopsis
 

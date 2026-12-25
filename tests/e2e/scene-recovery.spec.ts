@@ -33,8 +33,8 @@ test('a row converted to player clears its old object anchor', async ({
       source: 'objects',
       id: 'converted',
       kind: 'prop' as const,
-      x: 230,
-      y: 600,
+      x: 330,
+      y: 1000,
       width: 32,
       height: 40,
       layer: 0,
@@ -44,7 +44,7 @@ test('a row converted to player clears its old object anchor', async ({
       ctaKey: null,
       attrs: null,
     }
-    const player = { ...row, id: 'player', y: 680, kind: 'player' as const }
+    const player = { ...row, id: 'player', y: 1110, kind: 'player' as const }
     const frame = () =>
       new Promise((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(resolve)),
@@ -72,7 +72,7 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
     test.setTimeout(60_000)
     await page.goto('./')
     const open = page.getByRole('button', { name: 'SQL editor (E)' })
-    await expect(open).toBeEnabled({ timeout: 30_000 })
+    await expect(open).toBeEnabled({ timeout: 20_000 })
     await page.evaluate((failure) => {
       const post = Worker.prototype.postMessage
       Worker.prototype.postMessage = function (message: unknown) {
@@ -108,20 +108,18 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
       failure === 'lost reply'
         ? /Floor worker disconnected/
         : /Write committed. Reload/
-    await expect(page.getByText(warning).first()).toBeVisible({
-      timeout: 15_000,
-    })
+    await expect(page.getByText(warning).first()).toBeVisible()
     await expect(run).toBeDisabled()
     await expect(
       page.getByRole('button', { name: 'Reset Ground Floor' }),
     ).toBeDisabled()
     await page.reload()
-    await expect(open).toBeEnabled({ timeout: 30_000 })
+    await expect(open).toBeEnabled({ timeout: 20_000 })
     await open.click()
     await sql.fill("SELECT label FROM world.objects WHERE id = 'board-01'")
     await run.click()
     await expect(
       page.getByRole('cell', { name: 'Committed edit' }),
-    ).toBeVisible({ timeout: 15_000 })
+    ).toBeVisible()
   })
 }
