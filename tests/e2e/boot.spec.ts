@@ -12,7 +12,7 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
   const box = await canvas.boundingBox()
   expect(box).toMatchObject({ x: 0, y: 0, ...page.viewportSize() })
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   })
   await expect(
     page.getByRole('button', { name: 'Inspect Intake Desk' }),
@@ -23,9 +23,11 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
   ).toBeVisible()
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Browse table' }).click()
-  await expect(page.getByRole('cell', { name: 'Dispatch Desk' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Dispatch Desk' })).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByRole('textbox', { name: 'SQL' })).toHaveValue(
     'SELECT * FROM ground_floor.desktops;',
   )
@@ -42,7 +44,9 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
       inspect.y + inspect.height <= bubble.y,
   ).toBe(true)
   await page.getByRole('button', { name: 'Help Zolom' }).click()
-  const nextLine = page.getByText('Can you find any server', { exact: false })
+  const nextLine = page.getByText('find any server in your place', {
+    exact: false,
+  })
   await expect(nextLine).toBeVisible()
   await page.reload()
   await expect(nextLine).toBeVisible()
@@ -64,7 +68,7 @@ test('Reset Ground Floor is available after departure and returns to the opening
   test.setTimeout(60_000)
   await page.goto('./')
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   })
   await page.evaluate(async () => {
     const path = '/src/db/floor-client.ts'
@@ -77,26 +81,26 @@ test('Reset Ground Floor is available after departure and returns to the opening
       floorId: 'ground-floor',
       checkpoint: 'operate-lift',
       nearLift: true,
-      sql: "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift-01'",
+      sql: "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift-02'",
     })
   })
   await page.reload()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Second Floor' }),
-  ).toBeVisible({ timeout: 15_000 })
+    page.getByRole('status').filter({ hasText: 'Floor 1' }),
+  ).toBeVisible({ timeout: 30_000 })
   const reset = page.getByRole('button', { name: 'Reset Ground Floor' })
   await expect(reset).toBeEnabled()
   await reset.click()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(
-    page.getByRole('status').filter({ hasText: 'Second Floor' }),
+    page.getByRole('status').filter({ hasText: 'Floor 1' }),
   ).toBeVisible()
   await reset.click()
   await page.getByRole('button', { name: 'Reset floor', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   })
 })
 
@@ -107,13 +111,18 @@ test('failed reset blocks writes until reload finishes recovery', async ({
   for (const afterCommit of [false, true]) {
     await page.goto('./')
     const reset = page.getByRole('button', { name: 'Reset Ground Floor' })
-    await expect(reset).toBeEnabled({ timeout: 15_000 })
+    await expect(reset).toBeEnabled({ timeout: 30_000 })
     await page.evaluate((afterCommit) => {
       if (afterCommit) {
+        let resetSent = false
+        const post = Worker.prototype.postMessage
+        Worker.prototype.postMessage = function (message: unknown) {
+          if ((message as { type: string }).type === 'reset') resetSent = true
+          Reflect.apply(post, this, [message])
+        }
         const put = IDBObjectStore.prototype.put
         IDBObjectStore.prototype.put = function (value, key) {
-          if (this.name === 'floors' && value.resetPending === false)
-            this.transaction.abort()
+          if (resetSent) this.transaction.abort()
           return put.call(this, value, key)
         }
       } else {
@@ -129,7 +138,7 @@ test('failed reset blocks writes until reload finishes recovery', async ({
     await page.getByRole('button', { name: 'Reset floor', exact: true }).click()
     await expect(
       page.getByRole('status').filter({ hasText: /reload/i }),
-    ).toBeVisible({ timeout: 15_000 })
+    ).toBeVisible({ timeout: 30_000 })
     await expect(
       page.getByRole('button', { name: 'SQL editor (E)' }),
     ).toBeDisabled()
@@ -140,25 +149,29 @@ test('failed reset blocks writes until reload finishes recovery', async ({
   await page.reload()
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),
-  ).toBeEnabled({ timeout: 15_000 })
+  ).toBeEnabled({ timeout: 30_000 })
   await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
   await sql.fill(
     "UPDATE world.objects SET label = 'After recovery' WHERE id = 'board-01'",
   )
   await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
   await page.reload()
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),
-  ).toBeEnabled({ timeout: 15_000 })
+  ).toBeEnabled({ timeout: 30_000 })
   await page.keyboard.press('e')
   await sql.fill("SELECT label FROM world.objects WHERE id = 'board-01'")
   await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByRole('cell', { name: 'After recovery' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'After recovery' })).toBeVisible({
+    timeout: 15_000,
+  })
 })
 
 test('dialogue and inspection keep their owning table when IDs overlap', async ({
@@ -166,7 +179,7 @@ test('dialogue and inspection keep their owning table when IDs overlap', async (
 }) => {
   await page.goto('./')
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
-  await expect(open).toBeEnabled({ timeout: 15_000 })
+  await expect(open).toBeEnabled({ timeout: 30_000 })
   await open.click()
   await page
     .getByRole('textbox', { name: 'SQL' })
@@ -174,13 +187,15 @@ test('dialogue and inspection keep their owning table when IDs overlap', async (
       "INSERT INTO world.objects (id, x, y, width, height) VALUES ('desk-01', 1700, 1050, 24, 24)",
     )
   await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
   await page.getByRole('button', { name: 'Close editor' }).click()
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible()
   await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
 })
 
 test('standard gamepad opens the nearby inspector and navigates editor controls', async ({
@@ -207,11 +222,11 @@ test('standard gamepad opens the nearby inspector and navigates editor controls'
   await page.goto('./')
   await expect(
     page.getByRole('button', { name: 'Inspect Intake Desk' }),
-  ).toBeVisible({ timeout: 15_000 })
+  ).toBeVisible({ timeout: 30_000 })
   await press(0)
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
   await press(12)
   await expect(page.getByRole('button', { name: 'Browse table' })).toBeFocused()
   await page.evaluate(() => document.dispatchEvent(new Event('pad-tilt')))

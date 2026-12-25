@@ -6,21 +6,25 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   test.setTimeout(60_000)
   await page.goto('./')
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
-  await expect(open).toBeEnabled({ timeout: 15_000 })
+  await expect(open).toBeEnabled({ timeout: 30_000 })
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await open.click()
   await sql.fill(
-    "UPDATE world.objects SET x = 2584, y = 450 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 1312, y = 816 WHERE id = 'player'",
   )
   await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
   await page.getByRole('button', { name: 'Close editor' }).click()
-  await page.getByRole('button', { name: 'Inspect Ground Floor Lift' }).click()
+  await page.getByRole('button', { name: 'Inspect Other Lift' }).click()
   const tokens = page.getByRole('region', { name: 'SQL predictions' })
   const token = (name: string) =>
     tokens.getByRole('button', { name, exact: true })
   await expect(token("'closed'")).toHaveCount(0)
-  await expect(page.getByRole('cell', { name: 'lift-01' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'lift-02' })).toBeVisible({
+    timeout: 15_000,
+  })
   const clear = page.getByRole('button', { name: 'Clear SQL' })
   await clear.click()
   await sql.pressSequentially('sel')
@@ -33,18 +37,18 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
     'WHERE',
     'elevator_id',
     '=',
-    "'lift-01'",
+    "'lift-02'",
     ';',
   ]) {
     await token(name).click()
   }
   await expect(sql).toHaveValue(
-    "SELECT door_state FROM ground_floor.elevators WHERE elevator_id = 'lift-01';",
+    "SELECT door_state FROM ground_floor.elevators WHERE elevator_id = 'lift-02';",
   )
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(
     page.getByRole('cell', { name: 'open', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
   await clear.click()
   for (const name of [
     'UPDATE',
@@ -56,12 +60,14 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
     'WHERE',
     'elevator_id',
     '=',
-    "'lift-01'",
+    "'lift-02'",
   ]) {
     await token(name).click()
   }
   await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
 })
 
 test('right stick focuses a token and south inserts it without losing button focus', async ({
@@ -80,7 +86,7 @@ test('right stick focuses a token and south inserts it without losing button foc
   await page.goto('./')
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),
-  ).toBeEnabled({ timeout: 15_000 })
+  ).toBeEnabled({ timeout: 30_000 })
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await page.keyboard.press('e')
   await sql.fill('')

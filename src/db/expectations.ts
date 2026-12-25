@@ -28,7 +28,7 @@ export function liftDeparted(
   before: Record<string, unknown>[],
   after: Record<string, unknown>[],
 ): boolean {
-  const lift = before.find((row) => row.elevator_id === 'lift-01')
+  const lift = before.find((row) => row.elevator_id === 'lift-02')
   if (
     lift?.door_state !== 'open' ||
     lift.current_floor !== 0 ||

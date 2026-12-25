@@ -8,10 +8,18 @@ export function element<T extends HTMLElement>(id: string) {
 
 type Anchor = { x: number; y: number }
 
+export function overlayTop(left: number, right: number, toolbar: DOMRect) {
+  const gap = 8
+  return left < toolbar.right + gap && right > toolbar.left - gap
+    ? toolbar.bottom + gap
+    : gap
+}
+
 export function place(
   node: HTMLElement,
   anchor: Anchor | undefined,
   ceiling: number,
+  toolbar: DOMRect,
 ) {
   node.hidden =
     !anchor ||
@@ -25,16 +33,20 @@ export function place(
     8,
     Math.min(innerWidth - width - 8, anchor.x - width / 2),
   )
+  const top = overlayTop(left, left + width, toolbar)
   const above = anchor.y - 12
-  const below = anchor.y + 18
-  const aboveSpace = Math.min(above, ceiling) - 8
+  const below = Math.max(top, anchor.y + 18)
+  const aboveSpace = Math.min(above, ceiling) - top
   const belowSpace = ceiling - below
   const lines = node.querySelector<HTMLElement>('#lines')
   const naturalHeight =
     node.offsetHeight + (lines ? lines.scrollHeight - lines.offsetHeight : 0)
   const flip = aboveSpace < naturalHeight && belowSpace > aboveSpace
   const available = flip ? belowSpace : aboveSpace
-  if (anchor.y > ceiling || available < (lines ? 108 : node.offsetHeight)) {
+  if (
+    (!lines && anchor.y > ceiling) ||
+    available < (lines ? 108 : node.offsetHeight)
+  ) {
     node.hidden = true
     return
   }
@@ -47,7 +59,7 @@ export function place(
     `${Math.max(8, Math.min(width - 15, anchor.x - left - 7))}px`,
   )
   node.style.left = `${left}px`
-  node.style.top = `${flip ? Math.min(below, ceiling - node.offsetHeight) : Math.max(8, Math.min(above, ceiling) - node.offsetHeight)}px`
+  node.style.top = `${flip ? Math.min(below, ceiling - node.offsetHeight) : Math.max(top, Math.min(above, ceiling) - node.offsetHeight)}px`
   node.dataset.below = String(flip)
 }
 

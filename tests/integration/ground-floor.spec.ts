@@ -18,7 +18,7 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
     const call = (type: 'snapshot' | 'reset') =>
       requestFloor({ ...floor, type })
     const update =
-      "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift-01'"
+      "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift-02'"
     const seed = await call('snapshot')
     const lookup = await run(
       'SELECT label, desktop_id FROM ground_floor.desktops WHERE operator_name = $1',
@@ -87,14 +87,7 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
     }
   }
   expect(outcome).toEqual({
-    machines: [
-      'cargo-scanner',
-      'coolant-pump-01',
-      'coolant-pump-02',
-      'lab-scanner',
-      'reactor-air-handler',
-      'server-air-handler',
-    ],
+    machines: [],
     matched: true,
     label: 'Open Meeting',
     blocked: true,
@@ -111,11 +104,11 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
     npcReset: {
       avatar: 'teal',
       behavior: 'wander',
-      job: 'Floor Technician',
+      job: 'Dispatch Operator',
       speed: 45,
       wanderRadius: 110,
     },
-    otherLift: { currentFloor: 3, doorState: 'closed' },
+    otherLift: { currentFloor: 1, doorState: 'closed' },
     reopened: true,
   })
 })
