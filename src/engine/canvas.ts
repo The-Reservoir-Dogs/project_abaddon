@@ -45,10 +45,13 @@ import {
 import {
   cameraRelative,
   chaseOffset,
+  defaultPitch,
   floorMovement,
   isCameraKey,
   isMovementKey,
+  orbitView,
   readGamepad,
+  turnInput,
   type GamepadInput,
 } from './gamepad.ts'
 import {
@@ -69,7 +72,6 @@ import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 
 // Keep the chase eye under the roof with room for its underside in the frame.
 const cameraDistance = 142
-const cameraPitch = (24 * Math.PI) / 180
 
 export function createCanvas(
   canvas: HTMLCanvasElement,
@@ -118,17 +120,25 @@ export function createCanvas(
   const staff = new Map<string, ReturnType<typeof characters.spawn>>()
   scene.add(props.root)
   const ready = Promise.all([avatarReady, props.ready])
-  const yaw = 0
+  let viewAngle = { yaw: 0, pitch: defaultPitch }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const keys = new Set<string>()
   const listeners = new AbortController()
   const { signal } = listeners
+  let drag: { id: number; x: number; y: number } | undefined
+  const hasWorldFocus = () =>
+    document.activeElement === canvas ||
+    document.activeElement === document.body
   window.addEventListener(
     'keydown',
     (event) => {
       const key = event.key.toLowerCase()
       if (
-        document.activeElement !== canvas ||
+        !hasWorldFocus() ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.defaultPrevented ||
         !gameplayActive() ||
         !(isMovementKey(key) || isCameraKey(key))
       )
@@ -146,9 +156,33 @@ export function createCanvas(
   window.addEventListener('blur', () => keys.clear(), { signal })
   canvas.addEventListener('blur', () => keys.clear(), { signal })
   canvas.addEventListener(
-    'click',
+    'pointerdown',
+    (event) => {
+      if (!gameplayActive() || event.button !== 0 || drag) return
+      canvas.focus()
+      canvas.setPointerCapture(event.pointerId)
+      drag = { id: event.pointerId, x: event.clientX, y: event.clientY }
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'pointermove',
+    (event) => {
+      if (drag?.id !== event.pointerId || !gameplayActive()) return
+      viewAngle = orbitView(
+        viewAngle,
+        event.clientX - drag.x,
+        event.clientY - drag.y,
+      )
+      drag.x = event.clientX
+      drag.y = event.clientY
+    },
+    { signal },
+  )
+  canvas.addEventListener(
+    'lostpointercapture',
     () => {
-      if (gameplayActive()) canvas.focus()
+      drag = undefined
     },
     { signal },
   )
@@ -321,15 +355,17 @@ export function createCanvas(
   const target = new Vector3()
   const shellRay = new Raycaster()
   const shellLook = new Vector3(Infinity, Infinity, Infinity)
+  const shellDirection = new Vector3()
   let shellView: Object3D | undefined
   let shellReach = Infinity
+  let cameraReach = cameraDistance
   function followCamera(x: number, z: number, dt: number) {
     target.set(x, 48, z)
     const reachOut = cameraDistance
     const offset = chaseOffset(
-      yaw,
+      viewAngle.yaw,
       reachOut,
-      48 + reachOut * Math.tan(cameraPitch),
+      48 + reachOut * Math.tan(viewAngle.pitch),
     )
     eye.set(x + offset.x, offset.height, z + offset.z)
     const distance = eye.distanceTo(target)
@@ -355,27 +391,30 @@ export function createCanvas(
       if (ray.intersectBox(wall, hit))
         reach = Math.min(reach, target.distanceTo(hit) - 6)
     const view = shell?.authoredScene
-    if (view !== shellView || shellLook.distanceToSquared(target) >= 4) {
+    if (
+      view !== shellView ||
+      shellLook.distanceToSquared(target) >= 4 ||
+      shellDirection.distanceToSquared(ray.direction) > 0.0001
+    ) {
       shellView = view
       shellLook.copy(target)
+      shellDirection.copy(ray.direction)
       shellReach = Infinity
       if (view) {
         shellRay.set(target, ray.direction)
-        shellRay.near = 12
+        shellRay.near = 4
         shellRay.far = distance + 4
         const obstacle = shellRay.intersectObject(view)[0]
-        if (obstacle) shellReach = obstacle.distance - 10
+        if (obstacle) shellReach = obstacle.distance - 13
       }
     }
     reach = Math.min(reach, shellReach)
-    eye.lerpVectors(target, eye, Math.max(0.05, reach / distance))
-    if (dt > 0 && camera.position.lengthSq() > 0) {
-      const closer =
-        camera.position.distanceToSquared(target) >
-        eye.distanceToSquared(target)
-      if (closer && reach < distance) camera.position.copy(eye)
-      else camera.position.lerp(eye, Math.min(1, dt * 5))
-    } else camera.position.copy(eye)
+    reach = Math.max(camera.near + 1, reach)
+    cameraReach =
+      dt && reach > cameraReach
+        ? cameraReach + (reach - cameraReach) * Math.min(1, dt * 8)
+        : reach
+    camera.position.copy(target).addScaledVector(ray.direction, cameraReach)
     camera.lookAt(target)
     camera.updateMatrixWorld()
     light.position.set(x, 110, z)
@@ -402,12 +441,19 @@ export function createCanvas(
     lastFrame = now
     time += dt
     const pad = document.hasFocus() ? readGamepad() : undefined
+    const active = gameplayActive()
+    const movementKeys = active && hasWorldFocus() ? keys : []
     const move = cameraRelative(
-      floorMovement(keys, gameplayActive() ? pad : undefined),
-      yaw,
+      floorMovement(movementKeys, active ? pad : undefined),
+      viewAngle.yaw,
     )
+    if (active) {
+      const turn = turnInput(movementKeys, pad)
+      if (turn) viewAngle = orbitView(viewAngle, -turn * dt * 300, 0)
+    }
     if (player) {
-      const sprint = keys.has('shift') || Boolean(pad?.buttons[10]?.pressed)
+      const sprint =
+        active && (keys.has('shift') || Boolean(pad?.buttons[10]?.pressed))
       const speed = sprint ? 320 : 200
       const vx = move.x * speed * dt
       const vz = move.y * speed * dt

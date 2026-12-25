@@ -45,6 +45,29 @@ test('third-person movement walks the player without pointer lock', async ({
   await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
 })
 
+test('dragging the mouse changes the view without capturing the cursor', async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./')
+  const canvas = page.getByRole('img', { name: 'Game world' })
+  await expect(canvas).toBeFocused({ timeout: 30_000 })
+  const inspect = page.getByRole('button', { name: 'Inspect Intake Desk' })
+  const before = await inspect.boundingBox()
+  expect(before).not.toBeNull()
+  await page.mouse.move(140, 400)
+  await page.mouse.down()
+  await page.mouse.move(245, 450, { steps: 8 })
+  await page.mouse.up()
+  await expect
+    .poll(async () => {
+      const next = await inspect.boundingBox()
+      return next ? Math.hypot(next.x - before!.x, next.y - before!.y) : 0
+    })
+    .toBeGreaterThan(20)
+  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
+})
+
 test('unmapped Kzly gamepad walks through a portal and controls SQL', async ({
   page,
 }) => {

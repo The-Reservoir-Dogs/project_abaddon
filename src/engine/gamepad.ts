@@ -72,7 +72,7 @@ export function floorMovement(keys: Iterable<string>, pad?: GamepadInput) {
   return { x: x / length + 0, y: y / length + 0 }
 }
 
-const turnKeys: Record<string, number> = {}
+const turnKeys: Record<string, number> = { q: 1, c: -1 }
 
 export function isCameraKey(key: string) {
   return Object.hasOwn(turnKeys, key) || key === 'shift'
@@ -86,6 +86,19 @@ export function turnInput(keys: Iterable<string>, pad?: GamepadInput) {
     turn = Math.abs(value) > 0.25 ? -value : 0
   }
   return Math.max(-1, Math.min(1, turn)) + 0
+}
+
+export const defaultPitch = (24 * Math.PI) / 180
+
+export function orbitView(
+  view: { yaw: number; pitch: number },
+  dx: number,
+  dy: number,
+) {
+  return {
+    yaw: (view.yaw - dx * 0.006) % (2 * Math.PI),
+    pitch: Math.max(0.12, Math.min(0.56, view.pitch + dy * 0.004)),
+  }
 }
 
 export function cameraRelative(move: { x: number; y: number }, yaw: number) {

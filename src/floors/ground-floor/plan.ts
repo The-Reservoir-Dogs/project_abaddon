@@ -56,7 +56,7 @@ export const groundPlan: FloorPlan = {
     },
     {
       label: '06 / Operations',
-      hint: 'Crew Quarters exit: walk through the lit doorway ahead.',
+      hint: 'Crew Quarters exit: look for the lit doorway by the Intake Desk.',
       x: 0,
       y: 336,
       width: 480,
