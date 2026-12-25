@@ -36,10 +36,10 @@ function chunks(matrices: Matrix4[]) {
   return [...groups.values()]
 }
 
-const outerColor = 0x86a3cc
-const innerColor = 0xd6dfea
+const outerColor = 0x6585b2
+const innerColor = 0xc3d0e0
 const sentinelRed = 0xff2a40
-const capColor = 0xb4c8e4
+const capColor = 0x9fb8da
 const wallHeight = 112
 const stripWall = /crew.*med|med.*crew|generator|sentinel/i
 const frameColor = 0x14181f
@@ -121,7 +121,13 @@ export function createFloorShell(plan: FloorPlan) {
     const grate = /generator|corridor|spine/i.test(label)
     box(
       grate ? 'grate' : 'floor',
-      grate ? 0x2a2f37 : focal ? 0x5e2a33 : tint(0x6f7d8e, accent, 0.1),
+      grate
+        ? 0x2c3139
+        : /cryo/i.test(label)
+          ? 0x3e7c8c
+          : focal
+            ? 0x7a3a46
+            : tint(0x66778f, accent, 0.08),
       x + width / 2,
       -5,
       z + depth / 2,
@@ -143,7 +149,22 @@ export function createFloorShell(plan: FloorPlan) {
           d,
         )
       }
-    if (!grate) {
+    if (grate)
+      for (let g = 24; g < Math.max(width, depth); g += 24) {
+        if (g < width)
+          seams.push(
+            new Matrix4()
+              .makeScale(1.2, 0.4, depth)
+              .setPosition(x + g, 0.3, z + depth / 2),
+          )
+        if (g < depth)
+          seams.push(
+            new Matrix4()
+              .makeScale(width, 0.4, 1.2)
+              .setPosition(x + width / 2, 0.3, z + g),
+          )
+      }
+    else {
       const r = 72
       const hx = r * 1.5
       const hz = r * Math.sqrt(3)
@@ -432,9 +453,9 @@ export function createFloorShell(plan: FloorPlan) {
       return instance(cube, material(color, kind === 'strip'), matrices, kind)
     }).flat(),
     ...instance(octagon, pillarMaterial, pillars, 'pillar'),
-    ...instance(disc, glow(discColor, 0.22), discs, 'disc'),
-    ...instance(disc, glow(0x40d8f0, 0.3), cyanDiscs, 'cyan'),
-    ...instance(cube, material(0x262c36, false), seams, 'seam'),
+    ...instance(disc, glow(0xff5a6e, 0.16), discs, 'disc'),
+    ...instance(disc, glow(0x40d8f0, 0.22), cyanDiscs, 'cyan'),
+    ...instance(cube, material(0x1a1f28, false), seams, 'seam'),
     ...(softwareRenderer
       ? []
       : instance(plane, glow(0xdfeaff, 0.12), halos, 'halo')),
