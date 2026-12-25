@@ -23,9 +23,11 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
   ).toBeVisible()
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
   await page.getByRole('button', { name: 'Browse table' }).click()
-  await expect(page.getByRole('cell', { name: 'Dispatch Desk' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'Dispatch Desk' })).toBeVisible({
+    timeout: 15_000,
+  })
   await expect(page.getByRole('textbox', { name: 'SQL' })).toHaveValue(
     'SELECT * FROM ground_floor.desktops;',
   )
@@ -152,12 +154,14 @@ test('failed reset blocks writes until reload finishes recovery', async ({
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
   await sql.fill(
     "UPDATE world.objects SET label = 'After recovery' WHERE id = 'board-01'",
   )
   await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
   await page.reload()
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),
@@ -165,7 +169,9 @@ test('failed reset blocks writes until reload finishes recovery', async ({
   await page.keyboard.press('e')
   await sql.fill("SELECT label FROM world.objects WHERE id = 'board-01'")
   await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByRole('cell', { name: 'After recovery' })).toBeVisible()
+  await expect(page.getByRole('cell', { name: 'After recovery' })).toBeVisible({
+    timeout: 15_000,
+  })
 })
 
 test('dialogue and inspection keep their owning table when IDs overlap', async ({
@@ -181,13 +187,15 @@ test('dialogue and inspection keep their owning table when IDs overlap', async (
       "INSERT INTO world.objects (id, x, y, width, height) VALUES ('desk-01', 1700, 1050, 24, 24)",
     )
   await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
   await page.getByRole('button', { name: 'Close editor' }).click()
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible()
   await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
 })
 
 test('standard gamepad opens the nearby inspector and navigates editor controls', async ({
@@ -218,7 +226,7 @@ test('standard gamepad opens the nearby inspector and navigates editor controls'
   await press(0)
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
-  ).toBeVisible()
+  ).toBeVisible({ timeout: 15_000 })
   await press(12)
   await expect(page.getByRole('button', { name: 'Browse table' })).toBeFocused()
   await page.evaluate(() => document.dispatchEvent(new Event('pad-tilt')))

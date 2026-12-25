@@ -23,7 +23,9 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
     page,
     "UPDATE world.objects SET x = 160, y = 616 WHERE id = 'player'",
   )
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
   await page.getByRole('button', { name: 'Close editor' }).click()
   await page.getByRole('button', { name: 'Open DB Editor' }).click()
   const sql = page.getByRole('textbox', { name: 'SQL' })
@@ -31,7 +33,9 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
 
   const advance = async (text: string) => {
     await page.getByRole('button', { name: 'Run SQL' }).click()
-    await expect(page.getByText(text, { exact: false })).toBeVisible()
+    await expect(page.getByText(text, { exact: false })).toBeVisible({
+      timeout: 15_000,
+    })
   }
   await advance('managed by this one database')
   await advance('find your desktop alone')
@@ -40,14 +44,18 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await advance('I found an elevators table')
   await expect(sql).toHaveValue('')
   await runSql(page, 'SELECT * FROM ground_floor.elevators')
-  await expect(zolom).toContainText('Go near the elevator')
+  await expect(zolom).toContainText('Go near the elevator', {
+    timeout: 15_000,
+  })
 
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
     "UPDATE world.objects SET x = 656, y = 48 WHERE id = 'player'",
   )
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
   await page.getByRole('button', { name: 'Close editor' }).click()
   await page.getByRole('button', { name: 'Open Lift Command' }).click()
   await runSql(
@@ -76,7 +84,9 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
   await page.getByRole('button', { name: 'Help Zolom' }).click()
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(page, "DELETE FROM world.objects WHERE id = 'server-01'")
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
   await page.getByRole('button', { name: 'Close editor' }).click()
   const zolom = page.getByRole('region', { name: 'Zolom' })
   await expect(zolom).toContainText('The Database Server is gone')

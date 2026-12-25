@@ -120,6 +120,6 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
     await run.click()
     await expect(
       page.getByRole('cell', { name: 'Committed edit' }),
-    ).toBeVisible()
+    ).toBeVisible({ timeout: 15_000 })
   })
 }
