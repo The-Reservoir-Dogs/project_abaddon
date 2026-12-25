@@ -81,6 +81,7 @@ export function createCeiling(plan: FloorPlan) {
   geometry.rotateX(Math.PI / 2)
   const fixtures: {
     x: number
+    y?: number
     z: number
     tint: number
     intensity: number
@@ -116,8 +117,8 @@ export function createCeiling(plan: FloorPlan) {
                 industrial && !groundFloor
                   ? 0xffe3c4
                   : parseInt(stripColor[style].slice(1), 16),
-              intensity: groundFloor ? 27000 : industrial ? 36000 : 21000,
-              range: groundFloor ? 205 : industrial ? 320 : 230,
+              intensity: groundFloor ? 38000 : industrial ? 36000 : 21000,
+              range: groundFloor ? 225 : industrial ? 320 : 230,
             }
           }
         }
@@ -128,6 +129,15 @@ export function createCeiling(plan: FloorPlan) {
         panels.set(kind, batch)
       }
     if (fixture) fixtures.push(fixture)
+  }
+  if (groundFloor) {
+    fixtures.push(
+      { x: 108, y: 65, z: 77, tint: 0x56ecff, intensity: 15200, range: 108 },
+      { x: 1304, y: 72, z: 228, tint: 0x44e2ff, intensity: 26000, range: 150 },
+      { x: 1160, y: 66, z: 754, tint: 0x4fcaff, intensity: 22000, range: 154 },
+      { x: 704, y: 34, z: 968, tint: 0xff3248, intensity: 8700, range: 122 },
+      { x: 840, y: 60, z: 861, tint: 0xff5260, intensity: 17000, range: 128 },
+    )
   }
   const resources: { dispose(): void }[] = [geometry]
   for (const [kind, batch] of panels) {

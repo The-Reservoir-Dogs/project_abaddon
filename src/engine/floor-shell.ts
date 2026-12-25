@@ -49,10 +49,10 @@ const frameColor = 0x14181f
 const stripColor = 0xf4f8ff
 
 const groundFloorPalette: ReadonlyMap<string, number> = new Map([
-  ['wallOut', 0x687684],
-  ['cap', 0xa0adba],
+  ['wallOut', 0x54728a],
+  ['cap', 0x859cad],
   ['wallIn', 0xa4b2be],
-  ['capIn', 0xb8c4cf],
+  ['capIn', 0x8ea4b7],
   ['floor', 0x929faa],
   ['opsFloor', 0x788793],
   ['sentFloor', 0x939da7],
@@ -64,15 +64,17 @@ const groundFloorPalette: ReadonlyMap<string, number> = new Map([
   // The shell shares this material across the vault floor and tank shell.
   // Keep its emission restrained so the separate tank prop reads brightest.
   ['cryo', 0x699da8],
-  ['ring', 0x602631],
-  ['lamp', 0xff4a56],
+  ['ring', 0x252731],
+  ['ringFloor', 0x632632],
+  ['lamp', 0xffbb73],
   ['screen', 0xc2f6ff],
 ])
 
 const groundFloorEmission: ReadonlyMap<string, [number, number]> = new Map([
   ['cryo', [0x69bdd0, 0.12]],
-  ['ring', [0xff3448, 0.27]],
-  ['lamp', [0xff3a4a, 0.65]],
+  ['ring', [0x901828, 0.075]],
+  ['ringFloor', [0xff3045, 0.46]],
+  ['lamp', [0xffb65d, 0.9]],
   ['screen', [0xc2f6ff, 0.9]],
 ])
 
@@ -148,6 +150,7 @@ export function createFloorShell(source: FloorPlan) {
       })
       const wall = new Mesh(geometry, material)
       wall.position.set(x + width / 2, 64, y + height / 2)
+      wall.castShadow = wall.receiveShadow = true
       wall.updateMatrixWorld(true)
       surfaces.apply(wall, material)
       wall.material = tierMaterial(material)
@@ -586,6 +589,16 @@ export function createFloorShell(source: FloorPlan) {
         gltf.scene.updateMatrixWorld(true)
         gltf.scene.traverse((node: Object3D) => {
           if (!(node instanceof Mesh)) return
+          if (
+            !softwareRenderer &&
+            authoredShell.asset === 'ground-floor-shell'
+          ) {
+            node.receiveShadow = true
+            node.castShadow =
+              !/^(floor|opsFloor|sentFloor|grate|seam|ringFloor)$/.test(
+                node.material.name,
+              )
+          }
           resources.add(node.geometry)
           const materialForTier = (material: Material) => {
             if (

@@ -11,6 +11,7 @@ import {
   type Object3D,
   PerspectiveCamera,
   PointLight,
+  PCFShadowMap,
   Ray,
   Raycaster,
   Scene,
@@ -90,6 +91,7 @@ export function createCanvas(
   if (!software) {
     renderer.toneMapping = ACESFilmicToneMapping
     renderer.toneMappingExposure = 1
+    renderer.shadowMap.type = PCFShadowMap
     const pmrem = new PMREMGenerator(renderer)
     const room = new RoomEnvironment()
     scene.environment = pmrem.fromScene(room, 0.04).texture
@@ -98,9 +100,29 @@ export function createCanvas(
     pmrem.dispose()
   }
   const camera = new PerspectiveCamera(74, 1, 4, 1300)
-  scene.add(new HemisphereLight(0xb8ccef, 0x263956, software ? 0.95 : 1.1))
+  const skylight = new HemisphereLight(
+    0xb8ccef,
+    0x263956,
+    software ? 0.95 : 1.1,
+  )
+  scene.add(skylight)
   const key = new DirectionalLight(0xcddfff, software ? 1.15 : 1.4)
   key.position.set(-600, 900, -300)
+  key.shadow.mapSize.set(1536, 1536)
+  key.shadow.bias = -0.00015
+  key.shadow.normalBias = 1.4
+  key.shadow.intensity = 0.72
+  key.shadow.radius = 1.6
+  Object.assign(key.shadow.camera, {
+    left: -850,
+    right: 850,
+    top: 770,
+    bottom: -770,
+    near: 50,
+    far: 1600,
+  })
+  key.shadow.camera.updateProjectionMatrix()
+  scene.add(key.target)
   scene.add(key)
   const light = new PointLight(0xd6e7ff, 16000, 215, 2)
   scene.add(light)
@@ -207,6 +229,29 @@ export function createCanvas(
   let grid: ShellGrid | undefined
 
   function usePlan(next: FloorPlan) {
+    const isGround = next.shell?.asset === 'ground-floor-shell'
+    const shaded = isGround && !software
+    skylight.intensity = isGround
+      ? software
+        ? 0.92
+        : 0.86
+      : software
+        ? 0.95
+        : 1.1
+    key.color.setHex(isGround ? 0xd8e8ff : 0xcddfff)
+    key.intensity = isGround ? (software ? 1.08 : 1.65) : software ? 1.15 : 1.4
+    key.position.set(
+      ...((isGround ? [420, 1050, 360] : [-600, 900, -300]) as [
+        number,
+        number,
+        number,
+      ]),
+    )
+    key.target.position.set(isGround ? 720 : 0, 0, isGround ? 560 : 0)
+    key.castShadow = shaded
+    renderer.shadowMap.enabled = shaded
+    scene.environmentIntensity = isGround ? 0.34 : 0.26
+    light.intensity = isGround ? 8200 : 16000
     grid = undefined
     if (next.shell) {
       const authored = next.shell
@@ -228,9 +273,16 @@ export function createCanvas(
     scene.add(ceiling.root)
     accents.clear()
     if (!software) {
-      for (const { x, z, tint, intensity, range } of ceiling.fixtures) {
+      for (const {
+        x,
+        y = ceiling.height - 32,
+        z,
+        tint,
+        intensity,
+        range,
+      } of ceiling.fixtures) {
         const glow = new PointLight(tint, intensity, range, 2)
-        glow.position.set(x, ceiling.height - 32, z)
+        glow.position.set(x, y, z)
         accents.add(glow)
       }
     }
@@ -321,8 +373,10 @@ export function createCanvas(
           material instanceof MeshStandardMaterial &&
           /wall|cap|floor|ring/i.test(material.name)
         ) {
-          material.roughness = 0.45
-          material.metalness = 0.2
+          if (!material.map) {
+            material.roughness = 0.5
+            material.metalness = 0.18
+          }
           found = true
         }
     })
@@ -697,6 +751,7 @@ export function createCanvas(
       listeners.abort()
       shell?.dispose()
       ceiling?.dispose()
+      key.shadow.dispose()
       scene.environment?.dispose()
       props.dispose()
       hero.dispose()
