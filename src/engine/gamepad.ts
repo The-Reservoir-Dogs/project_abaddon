@@ -34,3 +34,73 @@ export function readGamepad(): GamepadInput | undefined {
       throw error
   }
 }
+
+const floorKeys: Record<string, readonly [number, number]> = {
+  a: [-1, 0],
+  arrowleft: [-1, 0],
+  d: [1, 0],
+  arrowright: [1, 0],
+  w: [0, -1],
+  arrowup: [0, -1],
+  s: [0, 1],
+  arrowdown: [0, 1],
+}
+
+export function isMovementKey(key: string) {
+  return Object.hasOwn(floorKeys, key)
+}
+
+export function floorMovement(keys: Iterable<string>, pad?: GamepadInput) {
+  let x = 0
+  let y = 0
+  for (const key of keys) {
+    const direction = floorKeys[key]
+    if (!direction) continue
+    x += direction[0]
+    y += direction[1]
+  }
+  if (pad && !x && !y) {
+    const axis = (value = 0) => (Math.abs(value) > 0.25 ? value : 0)
+    x =
+      Number(pad.buttons[15]?.pressed) - Number(pad.buttons[14]?.pressed) ||
+      axis(pad.axes[0])
+    y =
+      Number(pad.buttons[13]?.pressed) - Number(pad.buttons[12]?.pressed) ||
+      axis(pad.axes[1])
+  }
+  const length = Math.max(1, Math.hypot(x, y))
+  return { x: x / length + 0, y: y / length + 0 }
+}
+
+const turnKeys: Record<string, number> = {}
+
+export function isCameraKey(key: string) {
+  return Object.hasOwn(turnKeys, key) || key === 'shift'
+}
+
+export function turnInput(keys: Iterable<string>, pad?: GamepadInput) {
+  let turn = 0
+  for (const key of keys) turn += turnKeys[key] ?? 0
+  if (!turn && pad) {
+    const value = pad.axes[2] ?? 0
+    turn = Math.abs(value) > 0.25 ? -value : 0
+  }
+  return Math.max(-1, Math.min(1, turn)) + 0
+}
+
+export function cameraRelative(move: { x: number; y: number }, yaw: number) {
+  const cos = Math.cos(yaw)
+  const sin = Math.sin(yaw)
+  return {
+    x: move.x * cos + move.y * sin + 0,
+    y: -move.x * sin + move.y * cos + 0,
+  }
+}
+
+export function chaseOffset(yaw: number, distance = 150, height = 110) {
+  return {
+    x: Math.sin(yaw) * distance,
+    z: Math.cos(yaw) * distance,
+    height,
+  }
+}

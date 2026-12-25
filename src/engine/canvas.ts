@@ -1,17 +1,26 @@
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import {
   AnimationMixer,
   Box3,
   Fog,
   Group,
   HemisphereLight,
+  DirectionalLight,
   Mesh,
+  MeshStandardMaterial,
+  type Object3D,
   PerspectiveCamera,
   PointLight,
   Ray,
+  Raycaster,
   Scene,
   Vector3,
   WebGLRenderer,
+  ACESFilmicToneMapping,
+  PMREMGenerator,
 } from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { createCeiling } from './ceiling.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { diffScene } from './reconcile.ts'
 import {
@@ -22,22 +31,45 @@ import {
   type FloorPlan,
   type Footprint,
 } from './floor-plan.ts'
+import { softwareRenderer } from './render-tier.ts'
 import { createFloorShell } from './floor-shell.ts'
-import { readGamepad, type GamepadInput } from './gamepad.ts'
+import { shellBuffer } from './floor-shell.ts'
+import {
+  carveDoors,
+  glbPositions,
+  rasteriseShell,
+  shellBlocks,
+  wallBetween,
+  type ShellGrid,
+} from './shell-grid.ts'
+import {
+  cameraRelative,
+  chaseOffset,
+  floorMovement,
+  isCameraKey,
+  isMovementKey,
+  readGamepad,
+  type GamepadInput,
+} from './gamepad.ts'
+import {
+  chippedSpeed,
+  createCharacters,
+  playerModel,
+  staffModel,
+  turnToward,
+} from './characters.ts'
 import { createProps } from './props.ts'
-import { interactionRadius, walkNpc, type NpcMotion } from './wander.ts'
+import {
+  bodyClear,
+  interactionRadius,
+  walkNpc,
+  type NpcMotion,
+} from './wander.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 
-const turnLeft = 'arrowleft'
-const turnRight = 'arrowright'
-const controls: Record<string, readonly [number, number]> = {
-  a: [-1, 0],
-  d: [1, 0],
-  arrowup: [0, -1],
-  w: [0, -1],
-  arrowdown: [0, 1],
-  s: [0, 1],
-}
+// Keep the chase eye under the roof with room for its underside in the frame.
+const cameraDistance = 142
+const cameraPitch = (24 * Math.PI) / 180
 
 export function createCanvas(
   canvas: HTMLCanvasElement,
@@ -45,72 +77,48 @@ export function createCanvas(
   onFrame: (pad: GamepadInput | undefined) => void,
   gameplayActive: () => boolean,
 ) {
-  const renderer = new WebGLRenderer({ canvas, antialias: true })
-  const haze = 0x28384b
+  const software = softwareRenderer
+  const renderer = new WebGLRenderer({
+    canvas,
+    antialias: !software,
+    powerPreference: 'high-performance',
+  })
+  const haze = 0x0b1220
   renderer.setClearColor(haze)
   const scene = new Scene()
-  scene.fog = new Fog(haze, 350, 1000)
-  const camera = new PerspectiveCamera(65, 1, 2, 1200)
-  scene.add(new HemisphereLight(0xc3dcff, 0xa6adb8, 3.55))
-  const light = new PointLight(0xe2e8f0, 58000, 340, 2)
+  scene.fog = new Fog(haze, 800, 1250)
+  if (!software) {
+    renderer.toneMapping = ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1
+    const pmrem = new PMREMGenerator(renderer)
+    const room = new RoomEnvironment()
+    scene.environment = pmrem.fromScene(room, 0.04).texture
+    scene.environmentIntensity = 0.26
+    room.dispose()
+    pmrem.dispose()
+  }
+  const camera = new PerspectiveCamera(74, 1, 4, 1300)
+  scene.add(new HemisphereLight(0xb8ccef, 0x263956, software ? 0.95 : 1.1))
+  const key = new DirectionalLight(0xcddfff, software ? 1.15 : 1.4)
+  key.position.set(-600, 900, -300)
+  scene.add(key)
+  const light = new PointLight(0xd6e7ff, 16000, 215, 2)
   scene.add(light)
-  const loader = new GLTFLoader()
+  const accents = new Group()
+  scene.add(accents)
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
-  const avatar = new Group()
+  const characters = createCharacters(loader)
+  const hero = characters.spawn(playerModel, 'operator')
+  const avatar = hero.root
   avatar.visible = false
   scene.add(avatar)
-  let avatarCleanup: (() => void) | undefined
-  let animateAvatar = (_dt: number, _moving: boolean) => {}
   let destroyed = false
-  const avatarReady = loader
-    .loadAsync(`${import.meta.env.BASE_URL}assets/ground-floor/hoodie.glb`)
-    .then(({ scene: model, animations }) => {
-      const dispose = () =>
-        model.traverse((node) => {
-          if (!(node instanceof Mesh)) return
-          node.geometry.dispose()
-          for (const material of Array.isArray(node.material)
-            ? node.material
-            : [node.material]) {
-            material.map?.dispose()
-            material.dispose()
-          }
-        })
-      if (destroyed) return dispose()
-      const bounds = new Box3().setFromObject(model)
-      const scale = 66 / (bounds.max.y - bounds.min.y)
-      const center = bounds.getCenter(new Vector3())
-      model.scale.multiplyScalar(scale)
-      model.position.set(
-        -center.x * scale,
-        -bounds.min.y * scale,
-        -center.z * scale,
-      )
-      avatar.add(model)
-      const mixer = new AnimationMixer(model)
-      const idle = mixer.clipAction(
-        animations.find((clip) => clip.name.endsWith('|Idle'))!,
-      )
-      const walk = mixer.clipAction(
-        animations.find((clip) => clip.name.endsWith('|Walk'))!,
-      )
-      let action = idle.play()
-      animateAvatar = (dt, moving) => {
-        const next = moving ? walk : idle
-        if (action !== next) {
-          action.fadeOut(0.14)
-          next.reset().fadeIn(0.14).play()
-          action = next
-        }
-        mixer.update(dt)
-      }
-      avatarCleanup = () => {
-        mixer.stopAllAction()
-        dispose()
-      }
-    })
-
+  const avatarReady = hero.ready
+  const staff = new Map<string, ReturnType<typeof characters.spawn>>()
+  scene.add(props.root)
   const ready = Promise.all([avatarReady, props.ready])
+  const yaw = 0
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const keys = new Set<string>()
   const listeners = new AbortController()
@@ -119,11 +127,10 @@ export function createCanvas(
     'keydown',
     (event) => {
       const key = event.key.toLowerCase()
-      if (key === 'escape') releaseMouse()
       if (
         document.activeElement !== canvas ||
         !gameplayActive() ||
-        (!Object.hasOwn(controls, key) && key !== turnLeft && key !== turnRight)
+        !(isMovementKey(key) || isCameraKey(key))
       )
         return
       event.preventDefault()
@@ -136,64 +143,12 @@ export function createCanvas(
     (event) => keys.delete(event.key.toLowerCase()),
     { signal },
   )
-  let mouseLook = false
-  const releaseMouse = () => {
-    mouseLook = false
-    if (document.pointerLockElement === canvas) document.exitPointerLock()
-  }
-  window.addEventListener(
-    'blur',
-    () => {
-      keys.clear()
-      releaseMouse()
-    },
-    { signal },
-  )
-  canvas.addEventListener(
-    'blur',
-    () => {
-      keys.clear()
-      releaseMouse()
-    },
-    { signal },
-  )
+  window.addEventListener('blur', () => keys.clear(), { signal })
+  canvas.addEventListener('blur', () => keys.clear(), { signal })
   canvas.addEventListener(
     'click',
     () => {
-      if (!gameplayActive()) return
-      canvas.focus()
-      if (mouseLook) return
-      mouseLook = true
-      if (document.pointerLockElement !== canvas) {
-        try {
-          const capture = canvas.requestPointerLock?.()
-          void capture?.catch(() => {})
-        } catch (error) {
-          if (!(error instanceof DOMException)) throw error
-        }
-      }
-    },
-    { signal },
-  )
-  document.addEventListener(
-    'pointerlockchange',
-    () => {
-      mouseLook = document.pointerLockElement === canvas && gameplayActive()
-      if (!mouseLook) releaseMouse()
-    },
-    { signal },
-  )
-  document.addEventListener(
-    'mousemove',
-    (event) => {
-      if (
-        !mouseLook ||
-        !gameplayActive() ||
-        (document.pointerLockElement !== canvas && event.target !== canvas)
-      )
-        return
-      heading += event.movementX * 0.0028
-      pitch = Math.max(-0.28, Math.min(0.47, pitch + event.movementY * 0.0028))
+      if (gameplayActive()) canvas.focus()
     },
     { signal },
   )
@@ -211,19 +166,43 @@ export function createCanvas(
   let initialized = false
   let player: SceneObject | undefined
   let position = { x: 0, y: 0 }
-  let heading = 0
-  let pitch = 0
   let plan = initialPlan
   let shell: ReturnType<typeof createFloorShell> | undefined
+  let ceiling: ReturnType<typeof createCeiling> | undefined
+  let satin = false
   let walls: Footprint[] = []
   let viewWalls: Box3[] = []
+  let grid: ShellGrid | undefined
 
   function usePlan(next: FloorPlan) {
+    grid = undefined
+    if (next.shell) {
+      const { asset, doors } = next.shell
+      shellBuffer(asset)
+        .then((buffer) => {
+          if (plan === next)
+            grid = carveDoors(rasteriseShell(glbPositions(buffer)), doors)
+        })
+        .catch(() => undefined)
+    }
     shell?.root.removeFromParent()
     shell?.dispose()
     plan = next
     shell = createFloorShell(next)
+    satin = false
     scene.add(shell.root)
+    ceiling?.root.removeFromParent()
+    ceiling?.dispose()
+    ceiling = createCeiling(next)
+    scene.add(ceiling.root)
+    accents.clear()
+    if (!software) {
+      for (const { x, z, tint } of ceiling.fixtures) {
+        const glow = new PointLight(tint, 21000, 230, 2)
+        glow.position.set(x, ceiling.height - 32, z)
+        accents.add(glow)
+      }
+    }
     const sections = [...wallSections(next)]
     walls = sections.filter((section) => !section.portal)
     viewWalls = sections.map(
@@ -233,8 +212,6 @@ export function createCanvas(
           new Vector3(x + width, ceilingHeight, y + height),
         ),
     )
-    heading = 0
-    pitch = 0
   }
   usePlan(initialPlan)
 
@@ -261,6 +238,20 @@ export function createCanvas(
   ) {
     const footprint = { x, y, width: object.width, height: object.height }
     const before = { ...footprint, ...at }
+    if (
+      !bodyClear(centre(object, at), centre(object, { x, y }), bodies(object))
+    )
+      return false
+    if (plan.shell) {
+      if (grid && shellBlocks(grid, footprint) && !shellBlocks(grid, before))
+        return false
+      return !previous.some(
+        (prop) =>
+          prop !== object &&
+          prop.solid &&
+          overlap(footprint, prop) > overlap(before, prop),
+      )
+    }
     if (!inRooms(plan, footprint)) {
       if (inRooms(plan, before)) return false
       const closestRoom = (px: number, py: number) =>
@@ -285,38 +276,109 @@ export function createCanvas(
           prop !== object &&
           prop.solid &&
           overlap(footprint, prop) > overlap(before, prop),
-      )
+      ) &&
+      bodyClear(centre(object, at), centre(object, { x, y }), bodies(object))
     )
   }
 
-  const target = new Vector3()
-  const shoulder = new Vector3()
-  const eye = new Vector3()
+  function satinShell(root: Object3D) {
+    let found = false
+    root.traverse((node) => {
+      if (!(node instanceof Mesh)) return
+      for (const material of [node.material].flat())
+        if (
+          material instanceof MeshStandardMaterial &&
+          /wall|cap|floor|ring/i.test(material.name)
+        ) {
+          material.roughness = 0.45
+          material.metalness = 0.2
+          found = true
+        }
+    })
+    return found
+  }
+
+  function centre(
+    object: { width: number; height: number },
+    at: { x: number; y: number },
+  ) {
+    return { x: at.x + object.width / 2, y: at.y + object.height / 2 }
+  }
+
+  function bodies(except: SceneObject) {
+    const out: { x: number; y: number }[] = []
+    if (player && except !== player) out.push(centre(player, position))
+    for (const { object } of handles.values()) {
+      if (object === except || object.kind !== 'npc') continue
+      out.push(centre(object, npcs.get(objectKey(object)) ?? object))
+    }
+    return out
+  }
+
   const ray = new Ray()
   const hit = new Vector3()
-  function followCamera(x: number, z: number) {
-    target.set(x + Math.sin(heading) * 26, 53, z - Math.cos(heading) * 26)
-    const radius = 120 * Math.cos(pitch)
-    eye.set(
-      x - Math.sin(heading) * radius,
-      108 + 120 * Math.sin(pitch),
-      z + Math.cos(heading) * radius,
+  const eye = new Vector3()
+  const target = new Vector3()
+  const shellRay = new Raycaster()
+  const shellLook = new Vector3(Infinity, Infinity, Infinity)
+  let shellView: Object3D | undefined
+  let shellReach = Infinity
+  function followCamera(x: number, z: number, dt: number) {
+    target.set(x, 48, z)
+    const reachOut = cameraDistance
+    const offset = chaseOffset(
+      yaw,
+      reachOut,
+      48 + reachOut * Math.tan(cameraPitch),
     )
-    shoulder.set(x, 65, z)
-    ray.set(shoulder, hit.copy(eye).sub(shoulder).normalize())
-    let distance = eye.distanceTo(shoulder)
-    for (const wall of viewWalls) {
-      if (ray.intersectBox(wall, hit))
-        distance = Math.min(distance, shoulder.distanceTo(hit) - 5)
+    eye.set(x + offset.x, offset.height, z + offset.z)
+    const distance = eye.distanceTo(target)
+    ray.set(target, hit.copy(eye).sub(target).normalize())
+    let reach = distance
+    if (grid) {
+      const steps = Math.ceil(distance / 4)
+      for (let step = 1; step <= steps; step++) {
+        const t = step / steps
+        const px = target.x + (eye.x - target.x) * t
+        const pz = target.z + (eye.z - target.z) * t
+        const py = target.y + (eye.y - target.y) * t
+        if (
+          py < 120 &&
+          wallBetween(grid, { x: target.x, y: target.z }, { x: px, y: pz })
+        ) {
+          reach = Math.max(0, distance * t - 6)
+          break
+        }
+      }
     }
-    if (distance < 38) {
-      target.set(x, 54, z)
-      eye.set(x, 132, z + 0.01)
-      camera.position.copy(eye)
-    } else ray.at(distance, camera.position)
+    for (const wall of viewWalls)
+      if (ray.intersectBox(wall, hit))
+        reach = Math.min(reach, target.distanceTo(hit) - 6)
+    const view = shell?.authoredScene
+    if (view !== shellView || shellLook.distanceToSquared(target) >= 4) {
+      shellView = view
+      shellLook.copy(target)
+      shellReach = Infinity
+      if (view) {
+        shellRay.set(target, ray.direction)
+        shellRay.near = 12
+        shellRay.far = distance + 4
+        const obstacle = shellRay.intersectObject(view)[0]
+        if (obstacle) shellReach = obstacle.distance - 10
+      }
+    }
+    reach = Math.min(reach, shellReach)
+    eye.lerpVectors(target, eye, Math.max(0.05, reach / distance))
+    if (dt > 0 && camera.position.lengthSq() > 0) {
+      const closer =
+        camera.position.distanceToSquared(target) >
+        eye.distanceToSquared(target)
+      if (closer && reach < distance) camera.position.copy(eye)
+      else camera.position.lerp(eye, Math.min(1, dt * 5))
+    } else camera.position.copy(eye)
     camera.lookAt(target)
     camera.updateMatrixWorld()
-    light.position.set(x, 133, z)
+    light.position.set(x, 110, z)
   }
 
   function resize() {
@@ -324,7 +386,7 @@ export function createCanvas(
     if (!width || !height) return
     camera.aspect = width / height
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5))
+    renderer.setPixelRatio(software ? 0.5 : Math.min(devicePixelRatio, 1.5))
     renderer.setSize(width, height, false)
   }
   const observer = new ResizeObserver(resize)
@@ -339,57 +401,44 @@ export function createCanvas(
     const dt = Math.min(elapsed / 1000, 0.05)
     lastFrame = now
     time += dt
-    let dx = 0
-    let dy = 0
-    for (const key of keys) {
-      const direction = controls[key]
-      if (!direction) continue
-      dx += direction[0]
-      dy += direction[1]
-    }
     const pad = document.hasFocus() ? readGamepad() : undefined
-    let turn = Number(keys.has(turnRight)) - Number(keys.has(turnLeft))
-    if (pad && gameplayActive()) {
-      const axis = (value = 0) => (Math.abs(value) > 0.25 ? value : 0)
-      if (!dx && !dy) {
-        dx =
-          Number(pad.buttons[15]?.pressed) - Number(pad.buttons[14]?.pressed) ||
-          axis(pad.axes[0])
-        dy =
-          Number(pad.buttons[13]?.pressed) - Number(pad.buttons[12]?.pressed) ||
-          axis(pad.axes[1])
-      }
-      turn ||= axis(pad.axes[2])
-    }
-    heading += turn * dt * 1.9
+    const move = cameraRelative(
+      floorMovement(keys, gameplayActive() ? pad : undefined),
+      yaw,
+    )
     if (player) {
-      const step = (230 * dt) / Math.max(1, Math.hypot(dx, dy))
-      const vx = (Math.cos(heading) * dx - Math.sin(heading) * dy) * step
-      const vz = (Math.sin(heading) * dx + Math.cos(heading) * dy) * step
+      const sprint = keys.has('shift') || Boolean(pad?.buttons[10]?.pressed)
+      const speed = sprint ? 320 : 200
+      const vx = move.x * speed * dt
+      const vz = move.y * speed * dt
       const beforeX = position.x
       const beforeY = position.y
       if (vx && canMove(player, position, position.x + vx, position.y))
         position.x += vx
       if (vz && canMove(player, position, position.x, position.y + vz))
         position.y += vz
-      const moving = beforeX !== position.x || beforeY !== position.y
-      if (moving)
-        avatar.rotation.y = Math.atan2(
-          position.x - beforeX,
-          position.y - beforeY,
+      const moved = Math.hypot(position.x - beforeX, position.y - beforeY)
+      if (moved > 0)
+        avatar.rotation.y = turnToward(
+          avatar.rotation.y,
+          Math.atan2(position.x - beforeX, position.y - beforeY),
+          reducedMotion.matches ? 1 : dt,
+          reducedMotion.matches ? 100 : 12,
         )
       const x = position.x + player.width / 2
       const z = position.y + player.height / 2
       avatar.position.set(x, 0.6, z)
-      animateAvatar(
+      hero.update(
         reducedMotion.matches ? 0 : dt,
-        moving && !reducedMotion.matches,
+        reducedMotion.matches || !dt ? 0 : moved / dt,
       )
-      followCamera(x, z)
+      followCamera(x, z, reducedMotion.matches ? 0 : dt)
     }
     const animationTime = reducedMotion.matches ? 0 : time
     props.pulse(animationTime)
+    props.sync()
     for (const [key, handle] of handles) {
+      if (handle.visual.still) continue
       const { object, visual } = handle
       const { attrs } = object
       const npc = npcs.get(key)
@@ -406,6 +455,27 @@ export function createCanvas(
           (x, y) => canMove(object, npc, x, y),
         )
       const at = npc ?? object
+      const body = staff.get(key)
+      if (body) {
+        body.root.position.set(
+          at.x + object.width / 2,
+          0.6,
+          at.y + object.height / 2,
+        )
+        if (npc?.heading !== undefined)
+          body.root.rotation.y = turnToward(
+            body.root.rotation.y,
+            npc.heading,
+            reducedMotion.matches ? 1 : dt,
+            reducedMotion.matches ? 100 : 6,
+          )
+        body.update(
+          reducedMotion.matches ? 0 : dt,
+          walking && !reducedMotion.matches && attrs && 'speed' in attrs
+            ? Math.min(attrs.speed, chippedSpeed)
+            : 0,
+        )
+      }
       visual.root.position.set(
         at.x + object.width / 2,
         0.6,
@@ -420,7 +490,8 @@ export function createCanvas(
             Math.max(-step, Math.min(step, open - handle.opening))
       }
       visual.root.visible =
-        visual.root.position.distanceToSquared(camera.position) < 900 ** 2
+        object.kind !== 'npc' &&
+        visual.root.position.distanceToSquared(camera.position) < 1100 ** 2
       if (!visual.root.visible) continue
       visual.animate(
         animationTime,
@@ -430,13 +501,14 @@ export function createCanvas(
         [0, -Math.PI / 2, Math.PI / 2, Math.PI][npc?.direction ?? 0],
       )
     }
+    if (!satin && shell && !software) satin = satinShell(shell.root)
     renderer.render(scene, camera)
     onFrame(pad)
   })
 
   return {
     ready,
-    roomLabel() {
+    currentRoom() {
       if (!player) return undefined
       const x = position.x + player.width / 2
       const y = position.y + player.height / 2
@@ -446,7 +518,7 @@ export function createCanvas(
           x < room.x + room.width &&
           y >= room.y &&
           y < room.y + room.height,
-      )?.label
+      )
     },
     apply(objects: readonly SceneObject[], nextPlan = plan) {
       initialized = true
@@ -455,13 +527,17 @@ export function createCanvas(
       for (const object of removed) {
         const key = objectKey(object)
         handles.get(key)?.visual.root.removeFromParent()
+        handles.get(key)?.visual.release()
         handles.delete(key)
         npcs.delete(key)
+        staff.get(key)?.dispose()
+        staff.delete(key)
       }
       for (const object of [...updated, ...added]) {
         const key = objectKey(object)
         const old = handles.get(key)
         old?.visual.root.removeFromParent()
+        old?.visual.release()
         if (object.kind !== 'npc') npcs.delete(key)
         if (object.kind === 'player') {
           handles.delete(key)
@@ -480,6 +556,23 @@ export function createCanvas(
           if (npc) npc.target = undefined
         }
         const visual = props.build(object)
+        if (object.kind === 'npc') {
+          visual.root.visible = false
+          if (!staff.has(key)) {
+            const body = characters.spawn(
+              staffModel(
+                object.attrs && 'avatar' in object.attrs
+                  ? object.attrs.avatar
+                  : '',
+                object.id,
+              ),
+              'chipped',
+              object.id,
+            )
+            scene.add(body.root)
+            staff.set(key, body)
+          }
+        }
         scene.add(visual.root)
         const opening =
           old?.opening ??
@@ -499,7 +592,7 @@ export function createCanvas(
         (next.id !== player?.id || next.x !== player.x || next.y !== player.y)
       ) {
         position = { x: next.x, y: next.y }
-        avatar.rotation.y = Math.PI - heading
+        avatar.rotation.y = Math.PI
       }
       player = next
       avatar.visible = Boolean(next)
@@ -558,17 +651,26 @@ export function createCanvas(
       destroyed = true
       renderer.setAnimationLoop(null)
       observer.disconnect()
-      releaseMouse()
       listeners.abort()
       shell?.dispose()
+      ceiling?.dispose()
+      scene.environment?.dispose()
       props.dispose()
-      avatarCleanup?.()
+      hero.dispose()
+      for (const body of staff.values()) body.dispose()
+      characters.dispose()
       scene.clear()
       renderer.dispose()
     },
   }
 
   function behindWall(start: Vector3, end: Vector3) {
+    if (grid)
+      return wallBetween(
+        grid,
+        { x: start.x, y: start.z },
+        { x: end.x, y: end.z },
+      )
     const distance = start.distanceTo(end)
     ray.set(start, hit.copy(end).sub(start).normalize())
     return viewWalls.some(
