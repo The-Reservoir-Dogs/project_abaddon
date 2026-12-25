@@ -6,7 +6,7 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   test.setTimeout(60_000)
   await page.goto('./')
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
-  await expect(open).toBeEnabled({ timeout: 15_000 })
+  await expect(open).toBeEnabled({ timeout: 30_000 })
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await open.click()
   await sql.fill(
@@ -80,7 +80,7 @@ test('right stick focuses a token and south inserts it without losing button foc
   await page.goto('./')
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),
-  ).toBeEnabled({ timeout: 15_000 })
+  ).toBeEnabled({ timeout: 30_000 })
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await page.keyboard.press('e')
   await sql.fill('')

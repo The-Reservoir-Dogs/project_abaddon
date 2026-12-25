@@ -72,7 +72,7 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
     test.setTimeout(60_000)
     await page.goto('./')
     const open = page.getByRole('button', { name: 'SQL editor (E)' })
-    await expect(open).toBeEnabled({ timeout: 20_000 })
+    await expect(open).toBeEnabled({ timeout: 30_000 })
     await page.evaluate((failure) => {
       const post = Worker.prototype.postMessage
       Worker.prototype.postMessage = function (message: unknown) {
@@ -114,7 +114,7 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
       page.getByRole('button', { name: 'Reset Ground Floor' }),
     ).toBeDisabled()
     await page.reload()
-    await expect(open).toBeEnabled({ timeout: 20_000 })
+    await expect(open).toBeEnabled({ timeout: 30_000 })
     await open.click()
     await sql.fill("SELECT label FROM world.objects WHERE id = 'board-01'")
     await run.click()

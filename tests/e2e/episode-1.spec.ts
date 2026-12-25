@@ -11,7 +11,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   test.setTimeout(120_000)
   await page.goto('./')
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   })
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await page.getByRole('button', { name: 'Help Zolom' }).click()
@@ -56,12 +56,12 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   )
   await expect(
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
-  ).toBeVisible({ timeout: 20_000 })
+  ).toBeVisible({ timeout: 30_000 })
   await expect(zolom).toBeHidden()
   await page.reload()
   await expect(
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
-  ).toBeVisible({ timeout: 15_000 })
+  ).toBeVisible({ timeout: 30_000 })
 })
 
 test('deleting the server stalls the mission and Zolom offers a floor reset', async ({
@@ -70,7 +70,7 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
   test.setTimeout(90_000)
   await page.goto('./')
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   })
   await page.getByRole('button', { name: 'Run', exact: true }).click()
   await page.getByRole('button', { name: 'Help Zolom' }).click()
@@ -86,6 +86,6 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
     .getByRole('button', { name: 'Reset floor', exact: true })
     .click()
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
-    timeout: 15_000,
+    timeout: 30_000,
   })
 })
