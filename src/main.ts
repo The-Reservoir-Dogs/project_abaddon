@@ -1,11 +1,5 @@
-import {
-  FloorDisconnectedError,
-  loadMissionGuidance,
-  requestFloor,
-} from './db/floor-client.ts'
-import type { Guidance } from './db/gameplay.ts'
+import { FloorDisconnectedError, requestFloor } from './db/floor-client.ts'
 import type { RunnerRequest } from './db/protocol.ts'
-import type { SceneObject } from './engine/world.ts'
 import { createCanvas } from './engine/canvas.ts'
 import type { GamepadInput } from './engine/gamepad.ts'
 import {
@@ -14,18 +8,20 @@ import {
   playerName,
   secondFloor,
 } from './floors/catalog.ts'
+import {
+  checkpoints,
+  liftAnchor,
+  serverAnchor,
+} from './floors/ground-floor/checkpoints.ts'
 import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
 import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
-import { activeSlot, bindSaveButtons } from './game/save-transfer.ts'
-import { element, overlayTop, place, showResult } from './ui/overlays.ts'
+import { element, place, showResult } from './ui/overlays.ts'
 import './ui/game.css'
 
 const canvas = element<HTMLCanvasElement>('world')
 const status = element('status')
-const toolbar = element('controls')
 const roomName = element('room-name')
-const roomHint = element('room-hint')
 const dialogue = element('dialogue')
 const speaker = element('speaker')
 const lines = element('lines')
@@ -50,12 +46,9 @@ const queryStatus = element('query-status')
 const results = element('results')
 const parameter = element('parameter')
 const floorTitle = element('floor-title')
-const saveId = activeSlot()
+const saveId = 'default'
 let floorId: keyof typeof floorCatalog = groundFloor
 let progress = emptyProgress()
-let checkpoints: Guidance[] = []
-let scene: readonly SceneObject[] = []
-const labels = new Map<string, string>()
 let store: Awaited<ReturnType<typeof openProgress>>
 let ready = false
 let busy = false
@@ -70,50 +63,6 @@ const beat = () =>
   floorId === groundFloor
     ? checkpoints.find((item) => !progress.completed.includes(item.id))
     : undefined
-const guidanceAnchor = (id: string) =>
-  checkpoints.find((item) => item.id === id)?.anchor
-const show = (
-  objects: readonly SceneObject[],
-  plan?: Parameters<typeof engine.apply>[1],
-) => {
-  scene = objects
-  for (const object of objects)
-    if (object.label) labels.set(object.id, object.label)
-  engine.apply(objects, plan)
-}
-const missingAnchor = () => {
-  if (floorId !== groundFloor || !ready) return undefined
-  return checkpoints
-    .filter((item) => !progress.completed.includes(item.id))
-    .map((item) => item.anchor)
-    .find(
-      (anchor) =>
-        !scene.some(
-          (object) =>
-            object.source === anchor.source && object.id === anchor.id,
-        ),
-    )
-}
-const playerAnchor = () => {
-  const player = scene.find((object) => object.kind === 'player')
-  return player && engine.anchor(player)
-}
-const visibleAnchor = (
-  target: Parameters<typeof engine.anchor>[0],
-  edge?: 'top' | 'bottom',
-) => {
-  const point = engine.anchor(target, edge) ??
-    playerAnchor() ?? {
-      x: innerWidth / 2,
-      y: innerHeight / 2,
-    }
-  return {
-    x: Math.max(80, Math.min(innerWidth - 80, point.x)),
-    y: Math.max(160, Math.min(innerHeight - 120, point.y)),
-  }
-}
-const liftAnchor = () => guidanceAnchor('operate-lift')
-const serverAnchor = () => guidanceAnchor('inspect-database')
 const request = (
   data:
     | Omit<Extract<RunnerRequest, { type: 'run' }>, 'saveId' | 'floorId'>
@@ -188,46 +137,28 @@ function updateGamepad(pad: GamepadInput | undefined) {
 
 function updateOverlays() {
   if (!ready || disposed) return
-  const room = engine.currentRoom()
-  const label = room?.label ?? ''
-  const hint = room?.hint ?? ''
-  if (roomName.textContent !== label) roomName.textContent = label
-  if (roomHint.textContent !== hint) roomHint.textContent = hint
-  roomHint.hidden = !hint || !editor.hidden
-  const missing = missingAnchor()
-  const current = missing ? undefined : beat()
+  const room = engine.roomLabel() ?? ''
+  if (roomName.textContent !== room) roomName.textContent = room
+  const current = beat()
   const lift =
-    current?.liftRange && engine.nearest('operate-lift', liftAnchor())
+    current?.id === 'operate-lift' && engine.nearest('operate-lift', liftAnchor)
   const storyAnchor =
-    current?.liftRange && !lift ? serverAnchor() : current?.anchor
-  const fallback = missing && beat()?.anchor
-  const storyPoint = waitingForLift
-    ? undefined
-    : missing
-      ? fallback && engine.anchor(fallback)
-      : storyAnchor && visibleAnchor(storyAnchor)
+    current?.id === 'operate-lift' && !lift ? serverAnchor : current?.anchor
+  const storyPoint =
+    !waitingForLift && storyAnchor ? engine.anchor(storyAnchor) : undefined
   const showStory =
     storyPoint &&
     storyPoint.x >= 0 &&
     storyPoint.x <= innerWidth &&
     storyPoint.y >= 0 &&
     storyPoint.y <= innerHeight
-  const key = showStory
-    ? missing
-      ? `missing:${missing.id}`
-      : (current?.id ?? '')
-    : ''
+  const key = showStory ? (current?.id ?? '') : ''
   if (key !== lastDialogue) {
     lastDialogue = key
     dialogue.dataset.anonymous = String(current?.id === 'desktop-message')
-    speaker.textContent = current?.speaker ?? 'Zolom'
-    const text = !showStory
-      ? []
-      : missing
-        ? [
-            `The ${labels.get(missing.id) ?? missing.id} is gone, so we can’t go on. Reset the floor to put it back.`,
-          ]
-        : (current?.text ?? [])
+    speaker.textContent =
+      current?.id === 'desktop-message' ? 'Anonymous' : 'Zolom'
+    const text = showStory ? (current?.text ?? []) : []
     lines.replaceChildren(
       ...text.map((value) => {
         const line = document.createElement('p')
@@ -235,18 +166,16 @@ function updateOverlays() {
         return line
       }),
     )
-    const label = missing ? 'Reset floor' : current?.action
-    storyAction.hidden = !showStory || !label
-    storyAction.textContent = label ?? ''
+    storyAction.hidden = !showStory || !current?.action
+    storyAction.textContent = current?.action ?? ''
   }
   const ceiling = editor.hidden
     ? innerHeight
     : editor.getBoundingClientRect().top - 6
-  const toolbarBounds = toolbar.getBoundingClientRect()
-  place(dialogue, storyPoint, ceiling, toolbarBounds)
+  place(dialogue, storyPoint, ceiling)
   const terminal =
     current?.id === 'find-server' &&
-    engine.nearest('open-db-editor', serverAnchor())
+    engine.nearest('open-db-editor', serverAnchor)
   const prop =
     (current?.action && engine.nearest('inspect', current.anchor)) ||
     engine.nearest('inspect')
@@ -263,14 +192,9 @@ function updateOverlays() {
   }
   const point =
     action && editor.hidden && !waitingForLift
-      ? visibleAnchor(action, 'bottom')
+      ? engine.anchor(action, 'bottom')
       : undefined
-  place(
-    worldAction,
-    point && { x: point.x, y: point.y + 44 },
-    ceiling,
-    toolbarBounds,
-  )
+  place(worldAction, point && { x: point.x, y: point.y + 44 }, ceiling)
   if (!worldAction.hidden && !dialogue.hidden) {
     const button = worldAction.getBoundingClientRect()
     const bubble = dialogue.getBoundingClientRect()
@@ -282,8 +206,7 @@ function updateOverlays() {
     ) {
       const below = bubble.bottom + 12
       const above = bubble.top - button.height - 12
-      const top = overlayTop(button.left, button.right, toolbarBounds)
-      worldAction.style.top = `${below + button.height <= ceiling - 8 ? below : Math.max(top, above)}px`
+      worldAction.style.top = `${below + button.height <= ceiling - 8 ? below : Math.max(8, above)}px`
     }
   }
 }
@@ -300,13 +223,13 @@ function refreshControls() {
   storyAction.disabled = locked
   worldAction.disabled = locked
   resetButton.disabled = locked
-  refreshSaveButtons()
 }
 
 function showEditor(prefill = false) {
   if (controlsLocked()) return
   if (prefill) sql.value = beat()?.sql ?? ''
-  else if (!sql.value && !beat()?.liftRange) sql.value = beat()?.sql ?? ''
+  else if (!sql.value && beat()?.id !== 'operate-lift')
+    sql.value = beat()?.sql ?? ''
   const table = objectTable(action?.source)
   predictions.setContext(
     table && action
@@ -328,7 +251,7 @@ function showEditor(prefill = false) {
   )
   editor.hidden = false
   floorTitle.textContent = floorCatalog[floorId].title
-  parameter.hidden = !beat()?.playerParameter
+  parameter.hidden = beat()?.id !== 'find-own-desktop'
   parameter.textContent = `$1: ${playerName}`
   sql.focus()
 }
@@ -358,7 +281,7 @@ async function enterSecondFloor() {
   if (!reply.objects) throw new Error('Missing destination scene.')
   await complete('operate-lift')
   floorId = secondFloor
-  show(reply.objects, floorCatalog[secondFloor].plan)
+  engine.apply(reply.objects, floorCatalog[secondFloor].plan)
   sql.value = ''
   results.replaceChildren()
   queryStatus.textContent = ''
@@ -388,18 +311,12 @@ async function perform(task: () => Promise<void>, output = status) {
   }
 }
 
-storyAction.onclick = () => {
-  if (missingAnchor()) {
-    resetDialog.returnValue = ''
-    resetDialog.showModal()
-    return
-  }
+storyAction.onclick = () =>
   void perform(async () => {
     const current = beat()
     if (current?.action) await complete(current.id)
     canvas.focus()
   })
-}
 
 function inspectQuery(query: string) {
   sql.value = query
@@ -453,12 +370,12 @@ editor.onsubmit = (event) => {
       type: 'run',
       sql: sql.value,
       checkpoint: current?.id ?? '',
-      nearLift: Boolean(engine.nearest('operate-lift', liftAnchor())),
+      nearLift: Boolean(engine.nearest('operate-lift', liftAnchor)),
     })
     if (reply.query) showResult(results, reply.query)
     if (reply.departed) {
       const delay = engine.closeLift()
-      if (reply.objects) show(reply.objects)
+      if (reply.objects) engine.apply(reply.objects)
       waitingForLift = true
       closeEditor()
       try {
@@ -473,14 +390,14 @@ editor.onsubmit = (event) => {
         waitingForLift = false
       }
     } else {
-      if (reply.objects) show(reply.objects)
+      if (reply.objects) engine.apply(reply.objects)
       if (reply.matched && current) {
         await complete(current.id)
         const next = beat()
-        sql.value = next?.liftRange ? '' : (next?.sql ?? '')
+        sql.value = next?.id === 'operate-lift' ? '' : (next?.sql ?? '')
         predictions.refresh()
-        parameter.hidden = !next?.playerParameter
-        if (next?.liftRange) closeEditor()
+        parameter.hidden = next?.id !== 'find-own-desktop'
+        if (next?.id === 'operate-lift') closeEditor()
       }
     }
     if (reply.refreshFailed && !reply.departed) {
@@ -490,25 +407,6 @@ editor.onsubmit = (event) => {
     } else queryStatus.textContent = ''
   }, queryStatus)
 }
-
-const refreshSaveButtons = bindSaveButtons(
-  element<HTMLButtonElement>('export-save'),
-  element<HTMLButtonElement>('import-save'),
-  element<HTMLInputElement>('import-file'),
-  element<HTMLDialogElement>('import-dialog'),
-  {
-    saveId,
-    locked: controlsLocked,
-    prepare: async () => {
-      await store.flush()
-      return progress
-    },
-    release: () => store.close(),
-    report: (message) => {
-      status.textContent = message
-    },
-  },
-)
 
 openButton.onclick = () => showEditor()
 closeButton.onclick = closeEditor
@@ -529,7 +427,7 @@ resetDialog.onclose = () => {
     await saveProgress(emptyProgress())
     floorId = groundFloor
     engine.apply([])
-    show(reply.objects, floorCatalog[groundFloor].plan)
+    engine.apply(reply.objects, floorCatalog[groundFloor].plan)
     status.textContent = floorCatalog[groundFloor].title
     sql.value = ''
     queryStatus.textContent = ''
@@ -572,7 +470,8 @@ window.addEventListener(
       event.preventDefault()
       showEditor(
         Boolean(
-          beat()?.liftRange && engine.nearest('operate-lift', liftAnchor()),
+          beat()?.id === 'operate-lift' &&
+          engine.nearest('operate-lift', liftAnchor),
         ),
       )
     }
@@ -581,9 +480,8 @@ window.addEventListener(
 )
 
 try {
-  store = await openProgress(saveId)
+  store = await openProgress()
   progress = await store.read()
-  checkpoints = await loadMissionGuidance(groundFloor)
   const [, initial] = await Promise.all([
     engine.ready,
     request({ type: progress.resetPending ? 'reset' : 'snapshot' }),
@@ -592,7 +490,7 @@ try {
   if (initial.departed) await enterSecondFloor()
   else {
     if (!initial.objects) throw new Error('Missing Ground Floor scene.')
-    show(initial.objects)
+    engine.apply(initial.objects)
     status.textContent = 'Ground Floor'
   }
   ready = true

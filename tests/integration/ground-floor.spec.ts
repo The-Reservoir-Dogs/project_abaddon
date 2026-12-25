@@ -87,7 +87,14 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
     }
   }
   expect(outcome).toEqual({
-    machines: [],
+    machines: [
+      'cargo-scanner',
+      'coolant-pump-01',
+      'coolant-pump-02',
+      'lab-scanner',
+      'reactor-air-handler',
+      'server-air-handler',
+    ],
     matched: true,
     label: 'Open Meeting',
     blocked: true,
@@ -104,7 +111,7 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
     npcReset: {
       avatar: 'teal',
       behavior: 'wander',
-      job: 'Dispatch Operator',
+      job: 'Floor Technician',
       speed: 45,
       wanderRadius: 110,
     },
