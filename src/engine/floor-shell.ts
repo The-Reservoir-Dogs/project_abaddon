@@ -518,17 +518,25 @@ export function createFloorShell(source: FloorPlan) {
     shellBuffer(source.shell.asset)
       .then((buffer) => loader.parseAsync(buffer, ''))
       .then((gltf) => {
-        if (disposed) return
+        const resources = new Set<BufferGeometry | Material>()
         gltf.scene.traverse((node: Object3D) => {
           if (!(node instanceof Mesh)) return
-          const lit = new MeshStandardMaterial({
-            vertexColors: true,
-            roughness: 0.55,
-            metalness: 0.2,
-          })
-          node.material = tierMaterial(lit)
-          owned.push(node.geometry, lit)
+          resources.add(node.geometry)
+          const materialForTier = (material: Material) => {
+            const rendered = tierMaterial(material)
+            resources.add(material)
+            resources.add(rendered)
+            return rendered
+          }
+          node.material = Array.isArray(node.material)
+            ? node.material.map(materialForTier)
+            : materialForTier(node.material)
         })
+        if (disposed) {
+          for (const resource of resources) resource.dispose()
+          return
+        }
+        owned.push(...resources)
         root.add(gltf.scene)
       })
       .catch(() => undefined)
