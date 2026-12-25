@@ -41,7 +41,7 @@ test('authored Ground Floor rooms are connected from the saved spawn', async ({
   })
 })
 
-test('Generator clearance migration preserves an edited lift placement', async ({
+test('Ground Floor clearance upgrades preserve edited lift and staff placements', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -65,8 +65,11 @@ test('Generator clearance migration preserves an edited lift placement', async (
           "UPDATE ground_floor.elevator_placements SET y = 708, width = $1 WHERE elevator_id = 'lift-02'",
           [width],
         )
+        await previous.query("UPDATE world.npcs SET y = $1 WHERE id = 'mara'", [
+          width === 100 ? 560 : 597,
+        ])
         await previous.exec(
-          'DELETE FROM abaddon_internal.schema_migrations WHERE version = (SELECT max(version) FROM abaddon_internal.schema_migrations)',
+          'DELETE FROM abaddon_internal.schema_migrations WHERE version >= (SELECT max(version) - 1 FROM abaddon_internal.schema_migrations)',
         )
       } finally {
         await previous.close()
@@ -74,7 +77,7 @@ test('Generator clearance migration preserves an edited lift placement', async (
       const upgraded = await openFloorStore(id, 'ground-floor')
       try {
         const { rows } = await upgraded.query(
-          "SELECT y, width FROM ground_floor.elevator_placements WHERE elevator_id = 'lift-02'",
+          "SELECT y, width, (SELECT y FROM world.npcs WHERE id = 'mara') AS staff_y FROM ground_floor.elevator_placements WHERE elevator_id = 'lift-02'",
         )
         results.push(rows[0])
       } finally {
@@ -84,7 +87,7 @@ test('Generator clearance migration preserves an edited lift placement', async (
     return results
   })
   expect(placements).toEqual([
-    { y: 680, width: 100 },
-    { y: 708, width: 96 },
+    { y: 680, width: 100, staff_y: 604 },
+    { y: 708, width: 96, staff_y: 597 },
   ])
 })
