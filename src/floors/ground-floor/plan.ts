@@ -101,6 +101,7 @@ export const groundPlan: FloorPlan = {
       { x: 112, y: 304, width: 96, height: 48, axis: 'x' },
       { x: 464, y: 192, width: 48, height: 80, axis: 'y' },
       { x: 784, y: 368, width: 56, height: 64, axis: 'y' },
+      { x: 680, y: 472, width: 80, height: 32, axis: 'x' },
       { x: 784, y: 544, width: 48, height: 64, axis: 'y' },
       { x: 912, y: 544, width: 64, height: 64, axis: 'y' },
       { x: 920, y: 736, width: 64, height: 64, axis: 'y' },
