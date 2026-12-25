@@ -9,9 +9,7 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   await expect(open).toBeEnabled({ timeout: 30_000 })
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await open.click()
-  await sql.fill(
-    "UPDATE world.objects SET x = 1324, y = 450 WHERE id = 'player'",
-  )
+  await sql.fill("UPDATE world.objects SET x = 656, y = 48 WHERE id = 'player'")
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await page.getByRole('button', { name: 'Close editor' }).click()
