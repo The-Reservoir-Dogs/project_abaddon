@@ -4,27 +4,89 @@ import {
   BoxGeometry,
   CylinderGeometry,
   Group,
+  InstancedMesh,
+  Matrix4,
   Mesh,
+  type BufferGeometry,
+  type Material,
   MeshStandardMaterial,
   Vector3,
 } from 'three'
 import type { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { SceneObject } from './world.ts'
+import { tierMaterial } from './render-tier.ts'
+import { mergeModel } from './merge-model.ts'
 
 const iron = 0x1c2630
 const steel = 0x4c5f6f
 const silver = 0x8aa0ad
-const glass = 0x15342f
 const cyan = 0x50d9dc
 const amber = 0xffa74d
-const red = 0xda5559
-const canvas = 0x5b3e48
 
-const machineHeights = {
-  'air-handler': 95,
-  'coolant-pump': 67,
-  'scanner-gantry': 96,
+const worldModels: Record<string, [string, number]> = {
+  server: ['server-rack', 118],
+  'server-rack': ['server-rack', 112],
+  desktop: ['desktop-workstation', 72],
+  'console-terminal': ['console-terminal', 74],
+  'cooling-unit': ['cooling-unit', 82],
+  'storage-tank': ['storage-tank', 120],
+  generator: ['generator', 92],
+  'reactor-core': ['reactor-core', 150],
+  'power-distribution-unit': ['power-distribution-unit', 104],
+  'supply-crate': ['supply-crate', 40],
+  'wall-light-panel': ['wall-light-panel', 120],
+  chair: ['command-chair', 40],
+  'command-table': ['command-table', 60],
+  'command-chair': ['command-chair', 40],
+  'light-tube': ['light-tube', 140],
+  'door-frame': ['door-frame', 150],
+  'door-sliding': ['door-sliding', 130],
+  'crew-locker': ['crew-locker', 110],
+  'med-bed': ['med-bed', 60],
+  'med-fridge': ['med-fridge', 100],
+  'cryo-tube': ['cryo-tube', 140],
+  'crew-bed': ['crew-bed', 50],
+  'floor-grate': ['floor-grate', 4],
+  'holo-door-arch': ['holo-door-arch', 150],
+  default: ['supply-crate', 34],
 }
+
+const glowing = new Set([
+  'med-bed',
+  'light-tube',
+  'desktop-workstation',
+  'wall-light-panel',
+  'console-terminal',
+  'cryo-tube',
+  'med-fridge',
+])
+
+type FixtureFinish = { color: number; emission?: number }
+const paleCyan: FixtureFinish = { color: 0xb7f7ff, emission: 1.35 }
+const equipmentFinishes = new Map<string, Record<string, FixtureFinish>>([
+  [
+    'server-rack',
+    { cyan: paleCyan, white: paleCyan, trim: { color: 0x131b22 } },
+  ],
+  ['crew-bed', { maroon: { color: 0x64bdce, emission: 0.16 } }],
+  ['med-bed', { mint: { color: 0x78cbd8, emission: 0.2 }, cyan: paleCyan }],
+  [
+    'cryo-tube',
+    { mint: { color: 0x5dc9d9, emission: 0.27 }, screen: paleCyan },
+  ],
+  [
+    'generator',
+    { orange: { color: 0x82e4f3, emission: 0.95 }, white: paleCyan },
+  ],
+  ['reactor-core', { cyan: paleCyan }],
+])
+
+const heat = [
+  [30, 0x4d9dff],
+  [45, 0x52e08a],
+  [70, 0xffa74d],
+  [Infinity, 0xff4d4d],
+] as const
 
 export function createProps(loader: GLTFLoader) {
   const cube = new BoxGeometry()
@@ -33,6 +95,60 @@ export function createProps(loader: GLTFLoader) {
   const signals = new Set<MeshStandardMaterial>()
   const models = new Map<string, { gltf: GLTF; bounds: Box3; height: number }>()
   let disposed = false
+  const root = new Group()
+  const batches = new Map<
+    string,
+    {
+      geometry: BufferGeometry
+      material: Material
+      matrices: Map<object, Matrix4[]>
+      mesh?: InstancedMesh
+      dirty: boolean
+    }
+  >()
+  const dimmed = new Map<Material, Material>()
+  function batch(owner: object, node: Mesh) {
+    const material = node.material as Material
+    const { elements: e } = node.matrixWorld
+    const key = `${node.geometry.uuid}:${material.uuid}:${Math.floor(e[12] / 320)}:${Math.floor(e[14] / 320)}`
+    let entry = batches.get(key)
+    if (!entry) {
+      entry = {
+        geometry: node.geometry,
+        material,
+        matrices: new Map(),
+        dirty: true,
+      }
+      batches.set(key, entry)
+    }
+    const list = entry.matrices.get(owner) ?? []
+    list.push(node.matrixWorld.clone())
+    entry.matrices.set(owner, list)
+    entry.dirty = true
+    return entry
+  }
+  function sync() {
+    for (const entry of batches.values()) {
+      if (!entry.dirty) continue
+      entry.dirty = false
+      entry.mesh?.removeFromParent()
+      entry.mesh?.dispose()
+      entry.mesh = undefined
+      const all = [...entry.matrices.values()].flat()
+      if (!all.length) continue
+      const mesh = new InstancedMesh(entry.geometry, entry.material, all.length)
+      mesh.castShadow = mesh.receiveShadow = true
+      all.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
+      mesh.computeBoundingSphere()
+      entry.mesh = mesh
+      root.add(mesh)
+    }
+  }
+  function disposeGeometries(scene: GLTF['scene']) {
+    scene.traverse((node) => {
+      if (node instanceof Mesh) node.geometry.dispose()
+    })
+  }
   function disposeModel({ scene }: GLTF) {
     const geometries = new Set<BoxGeometry>()
     const materials = new Set<MeshStandardMaterial>()
@@ -49,18 +165,53 @@ export function createProps(loader: GLTFLoader) {
     }
   }
   const ready = Promise.all(
-    Object.entries(machineHeights).map(async ([key, height]) => {
-      const gltf = await loader.loadAsync(
-        `${import.meta.env.BASE_URL}assets/ground-floor/${key}.glb`,
-      )
-      if (disposed) return disposeModel(gltf)
-      models.set(key, {
-        gltf,
-        height,
-        bounds: new Box3().setFromObject(gltf.scene),
-      })
-    }),
-  )
+    [...new Set(Object.values(worldModels).map(([asset]) => asset))].map(
+      async (asset) => {
+        const gltf = await loader
+          .loadAsync(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
+          .catch(() => undefined)
+        if (!gltf) return
+        if (disposed) return disposeModel(gltf)
+        const finishes = equipmentFinishes.get(asset)
+        if (finishes || glowing.has(asset))
+          gltf.scene.traverse((node) => {
+            if (!(node instanceof Mesh)) return
+            const materials = Array.isArray(node.material)
+              ? node.material
+              : [node.material]
+            for (const material of materials) {
+              if (!(material instanceof MeshStandardMaterial)) continue
+              const finish = finishes?.[material.name]
+              if (finish) {
+                material.color.setHex(finish.color)
+                if (finish.emission !== undefined) {
+                  material.emissive.setHex(finish.color)
+                  material.emissiveIntensity = finish.emission
+                }
+              } else if (
+                glowing.has(asset) &&
+                material.color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6
+              ) {
+                material.emissive.copy(material.color)
+                material.emissiveIntensity = 0.9
+              }
+            }
+          })
+        if (!gltf.animations.length) {
+          const merged = mergeModel(gltf.scene)
+          if (merged !== gltf.scene) {
+            disposeGeometries(gltf.scene)
+            gltf.scene = merged
+          }
+        }
+        models.set(asset, {
+          gltf,
+          height: 0,
+          bounds: new Box3().setFromObject(gltf.scene),
+        })
+      },
+    ),
+  ).then(() => undefined)
 
   function block(
     parent: Group,
@@ -77,12 +228,14 @@ export function createProps(loader: GLTFLoader) {
     const key = `${color}:${signal}`
     let material = materials.get(key)
     if (!material) {
-      material = new MeshStandardMaterial({
-        color,
-        roughness: 0.68,
-        emissive: signal ? color : 0,
-        emissiveIntensity: 1,
-      })
+      material = tierMaterial(
+        new MeshStandardMaterial({
+          color,
+          roughness: 0.68,
+          emissive: signal ? color : 0,
+          emissiveIntensity: 1,
+        }),
+      )
       materials.set(key, material)
       if (signal === 2) signals.add(material)
     }
@@ -93,8 +246,27 @@ export function createProps(loader: GLTFLoader) {
     return mesh
   }
 
+  function fit(asset: string, width: number, height: number, depth: number) {
+    const loaded = models.get(asset)
+    if (!loaded) return undefined
+    const { gltf, bounds } = loaded
+    const size = bounds.getSize(new Vector3())
+    const center = bounds.getCenter(new Vector3())
+    const model = gltf.scene.clone()
+    model.scale.set(width / size.x, height / size.y, depth / size.z)
+    model.position.set(
+      -center.x * model.scale.x,
+      -bounds.min.y * model.scale.y,
+      -center.z * model.scale.z,
+    )
+    const holder = new Group()
+    holder.add(model)
+    return holder
+  }
+
   function build(object: SceneObject) {
     const root = new Group()
+    let held: ReturnType<typeof batch>[] = []
     const body = new Group()
     root.add(body)
     const { width: w, height: d, attrs } = object
@@ -122,12 +294,16 @@ export function createProps(loader: GLTFLoader) {
         signal,
       )
     let top = 32
-    let doors: Mesh[] | undefined
+    let doors: (Mesh | Group)[] | undefined
     let limbs: Mesh[] | undefined
-    let rotor: Mesh | undefined
     let mixer: AnimationMixer | undefined
     const key = object.assetKey ?? object.kind
-    const machine = models.get(key)
+    const entry =
+      key === 'elevator' || key === 'npc' || key === 'command-table'
+        ? undefined
+        : (worldModels[key] ?? worldModels.default)
+    const loaded = entry && models.get(entry[0])
+    const machine = loaded && { ...loaded, height: entry[1] }
     if (machine) {
       const { gltf, bounds, height } = machine
       const model = gltf.scene.clone()
@@ -140,161 +316,73 @@ export function createProps(loader: GLTFLoader) {
         -center.z * model.scale.z,
       )
       body.add(model)
-      mixer = new AnimationMixer(model)
-      mixer.clipAction(gltf.animations[0]).play()
+      if (gltf.animations.length) {
+        mixer = new AnimationMixer(model)
+        mixer.clipAction(gltf.animations[0]).play()
+      }
       top = height
+      const state = (attrs ?? {}) as Record<string, unknown>
+      const temperature = state.temperatureC ?? state.temperature_c
+      const power = state.powerState ?? state.power_state
+      if (power === 'off')
+        model.traverse((node) => {
+          if (node instanceof Mesh && node.material.emissive) {
+            let off = dimmed.get(node.material)
+            if (!off) {
+              const copy = node.material.clone()
+              copy.emissiveIntensity = 0
+              off = copy as Material
+              dimmed.set(node.material, off)
+            }
+            node.material = off
+          }
+        })
+      else if (typeof temperature === 'number') {
+        const color = heat.find(([limit]) => temperature < limit)![1]
+        for (const side of [-1, 1])
+          for (let y = 20; y < height - 8; y += 18)
+            box(color, -0.3, y, side * 0.5, 0.2, 2.5, 0.02, false, 2)
+      }
     } else
       switch (key) {
-        case 'desktop':
-        case 'server':
-        case 'terminal':
-        case 'kiosk': {
-          top = 70
-          box(iron, 0, 20, -0.1, 0.72, 40, 0.58)
-          box(steel, 0, 42, 0, 1, 6, 0.94)
-          box(steel, 0, 51, -0.25, 0.72, 14, 0.08)
-          for (const x of [-0.27, 0, 0.27]) {
-            box(iron, x, 60, -0.23, 0.24, 21, 0.13)
-            box(glass, x, 60, -0.155, 0.21, 17, 0.02)
-            box(cyan, x, 65, -0.142, 0.16, 2, 0.01, false, x ? 1 : 2)
-            box(cyan, x - 0.025, 59, -0.142, 0.11, 1, 0.01, false, 1)
-            box(steel, x, 60, -0.302, 0.19, 17, 0.018)
-            box(cyan, x, 60, -0.314, 0.12, 3, 0.012, false, 2)
-          }
-          box(silver, 0, 46, 0.18, 0.46, 2, 0.22)
-          break
-        }
-        case 'server-rack':
-          top = 112
-          box(iron, 0, 56, 0, 1, 112, 1)
-          for (const side of [-1, 1]) {
-            for (let y = 14; y < 112; y += 16) {
-              box(steel, 0, y, side * 0.485, 0.84, 12, 0.04)
-              box(
-                y % 3 ? cyan : amber,
-                -0.23,
-                y,
-                side * 0.51,
-                0.17,
-                2.3,
-                0.025,
-                false,
-                y % 3 ? 1 : 2,
-              )
-              box(iron, 0.18, y, side * 0.51, 0.29, 3, 0.02)
-            }
-          }
-          break
-        case 'elevator':
-          top = 137
-          box(steel, 0, 68, -0.45, 1, 136, 0.1)
-          box(steel, 0, 132, 0, 1, 10, 1)
-          box(steel, 0, 3, 0, 1, 6, 1)
-          for (const side of [-1, 1]) {
-            box(iron, side * 0.45, 65, 0, 0.1, 130, 1)
-            box(cyan, side * 0.45, 65, 0.505, 0.045, 89, 0.03, false, 1)
-          }
+        case 'elevator': {
+          top = 150
+          const frame = fit('door-frame', w, 150, d * 0.5)
+          const leaves = [-1, 1].map((side) => {
+            const leaf = fit('door-sliding', w * 0.396, 128, d * 0.12)
+            leaf?.position.set(side * w * 0.199, 0, d * 0.3)
+            return leaf
+          })
+          if (frame && leaves.every(Boolean)) {
+            frame.position.z = -d * 0.15
+            body.add(frame, ...(leaves as Group[]))
+            doors = leaves as Group[]
+          } else
+            doors = [-1, 1].map((side) =>
+              box(0x596a7a, side * 0.199, 66, 0.44, 0.396, 119, 0.1),
+            )
           box(
             attrs && 'doorState' in attrs && attrs.doorState === 'open'
               ? cyan
               : amber,
             0,
-            132,
-            0.51,
+            142,
+            0.4,
             0.24,
             4,
             0.04,
             false,
             1,
           )
-          doors = [-1, 1].map((side) =>
-            box(0x596a7a, side * 0.199, 66, 0.44, 0.396, 119, 0.1),
-          )
-          break
-        case 'reactor':
-        case 'battery':
-          top = object.assetKey === 'reactor' ? 150 : 75
-          box(iron, 0, 9, 0, 1, 18, 1, true)
-          box(glass, 0, top / 2, 0, 0.8, top - 20, 0.8, true)
-          box(amber, 0, top * 0.48, 0, 0.82, 7, 0.82, true, 2)
-          box(steel, 0, top - 10, 0, 0.92, 20, 0.92, true)
-          const sweep = Math.min(w, d)
-          rotor = block(
-            body,
-            cyan,
-            0,
-            top + 2,
-            0,
-            sweep * 0.69,
-            4,
-            sweep * 0.12,
-            false,
-            1,
-          )
-          for (const x of [-0.29, 0.29])
-            for (const z of [-0.29, 0.29])
-              box(silver, x, top / 2, z, 0.08, top - 10, 0.08)
-          break
-        case 'med-pod':
-          top = 52
-          box(steel, 0, 18, 0, 0.96, 36, 0.96)
-          box(glass, 0, 40, 0, 0.8, 18, 0.75)
-          for (const x of [-0.44, 0.44])
-            box(cyan, x, 37, 0, 0.06, 3, 0.75, false, 2)
-          box(silver, 0, 47, -0.38, 0.78, 10, 0.18)
-          box(amber, 0, 50, 0.39, 0.22, 3, 0.13, false, 1)
-          break
-        case 'bunk':
-          for (const y of [32, 67]) {
-            box(steel, 0, y - 5, 0, 0.94, 5, 0.96)
-            box(canvas, 0, y, 0, 0.88, 8, 0.91)
-            box(silver, 0, y + 5, -0.32, 0.7, 4, 0.18)
-          }
-          for (const x of [-0.44, 0.44])
-            for (const z of [-0.44, 0.44]) box(steel, x, 38, z, 0.1, 76, 0.08)
-          top = 76
-          break
-        case 'meeting-table':
-        case 'coffee-table': {
-          top = object.assetKey === 'meeting-table' ? 42 : 22
-          box(iron, 0, top / 2, 0, 0.54, top, 0.56)
-          box(
-            object.assetKey === 'meeting-table' ? 0x873f45 : steel,
-            0,
-            top,
-            0,
-            1,
-            6,
-            1,
-            true,
-          )
-          box(cyan, 0, top + 4, 0, 0.35, 2, 0.32, true, 1)
           break
         }
-        case 'sofa':
-        case 'chair':
-        case 'stool':
-        case 'bench':
-          box(iron, 0, 8, 0, 0.8, 16, 0.8)
-          box(canvas, 0, 18, 0, 1, 9, 1)
-          if (object.assetKey === 'chair' || object.assetKey === 'sofa')
-            box(canvas, 0, 31, -0.37, 1, 21, 0.24)
-          top = 40
+        case 'command-table': {
+          top = 30
+          box(0x3a1016, 0, 11, 0, 1, 22, 1)
+          box(0x5a1a22, 0, 24, 0, 1.04, 4, 1.08)
+          box(0xff3a4a, 0, 26.5, -0.3, 0.8, 1, 0.12, false, 1)
           break
-        case 'plant':
-          box(steel, 0, 11, 0, 0.82, 22, 0.82, true)
-          for (const x of [-0.2, 0, 0.2])
-            box(0x52795f, x, 31, x, 0.3, 31, 0.35, true).rotation.z = -x * 2
-          top = 47
-          break
-        case 'board':
-        case 'sign':
-          box(steel, 0, 27, 0, 0.14, 54, 0.26)
-          box(iron, 0, 51, 0, 1, 26, 0.38)
-          box(amber, 0, 56, 0.21, 0.77, 2, 0.06, false, 1)
-          box(silver, -0.13, 48, 0.21, 0.51, 3, 0.06)
-          top = 64
-          break
+        }
         case 'npc': {
           const uniforms = { violet: 0x766093, teal: 0x457e79, amber: 0x9d774c }
           const uniform =
@@ -310,29 +398,45 @@ export function createProps(loader: GLTFLoader) {
           top = 58
           break
         }
-        case 'lockers':
-        case 'vending':
-        case 'cooler':
-          top = 82
-          box(iron, 0, 41, 0, 1, 82, 1)
-          for (const x of [-0.24, 0.24]) {
-            box(steel, x, 44, 0.48, 0.44, 70, 0.05)
-            box(amber, x, 58, 0.52, 0.22, 3, 0.04, false, 1)
-            box(silver, x + 0.13, 40, 0.52, 0.05, 9, 0.04)
-          }
-          break
         default:
-          box(steel, 0, 16, 0, 1, 32, 1)
-          box(iron, 0, 27, 0, 1, 6, 1.01)
-          for (const x of [-0.32, 0, 0.32])
-            box(amber, x, 25, 0.51, 0.14, 4, 0.02)
+          top = 34
+          if (!entry || entry === worldModels.default)
+            box(steel, 0, 17, 0, 1, 34, 1)
       }
     const bounds = new Box3().setFromObject(body)
     body.scale.x = Math.min(1, w / (2 * Math.max(-bounds.min.x, bounds.max.x)))
     body.scale.z = Math.min(1, d / (2 * Math.max(-bounds.min.z, bounds.max.z)))
+    if (attrs && 'rotation' in attrs && attrs.rotation)
+      body.rotation.y = (-attrs.rotation * Math.PI) / 180
+    if (
+      !doors &&
+      !limbs &&
+      !mixer &&
+      !object.ctaKey &&
+      key !== 'desktop' &&
+      key !== 'console-terminal'
+    ) {
+      root.position.set(object.x + w / 2, 0.6, object.y + d / 2)
+      root.updateMatrixWorld(true)
+      root.traverse((node) => {
+        if (node instanceof Mesh) held.push(batch(root, node))
+      })
+      body.clear()
+    } else
+      body.traverse((node) => {
+        if (node instanceof Mesh) node.castShadow = node.receiveShadow = true
+      })
     return {
       root,
       top,
+      still: held.length > 0,
+      release() {
+        for (const entry of held) {
+          entry.matrices.delete(root)
+          entry.dirty = true
+        }
+        held = []
+      },
       animate(
         time: number,
         dt: number,
@@ -341,10 +445,10 @@ export function createProps(loader: GLTFLoader) {
         facing: number,
       ) {
         mixer?.update(dt)
-        if (rotor) rotor.rotation.y = time
         doors?.forEach((door, index) => {
           door.position.x = (index ? 1 : -1) * w * (0.199 + 0.197 * open)
-          door.scale.x = w * (0.396 - 0.36 * open)
+          door.scale.x =
+            door instanceof Group ? 1 - 0.9 * open : w * (0.396 - 0.36 * open)
         })
         if (limbs) {
           root.rotation.y = facing
@@ -360,13 +464,20 @@ export function createProps(loader: GLTFLoader) {
 
   return {
     ready,
+    root,
+    sync,
     build,
     pulse(time: number) {
+      if (!signals.size) return
       for (const signal of signals)
         signal.emissiveIntensity = 0.9 + 0.45 * Math.sin(time * 3)
     },
     dispose() {
       disposed = true
+      for (const entry of batches.values()) entry.mesh?.dispose()
+      batches.clear()
+      root.clear()
+      for (const material of dimmed.values()) material.dispose()
       for (const { gltf } of models.values()) disposeModel(gltf)
       models.clear()
       cube.dispose()
