@@ -21,7 +21,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    "UPDATE world.objects SET x = 130, y = 890 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 130, y = 860 WHERE id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await page.getByRole('button', { name: 'Close editor' }).click()
@@ -45,7 +45,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    "UPDATE world.objects SET x = 1324, y = 480 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 1324, y = 450 WHERE id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await page.getByRole('button', { name: 'Close editor' }).click()

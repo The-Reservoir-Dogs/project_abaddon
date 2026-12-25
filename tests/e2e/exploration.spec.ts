@@ -87,12 +87,12 @@ test('nearby NPC opens its own SQL row for inspection', async ({ page }) => {
   const sql = page.getByRole('textbox', { name: 'SQL' })
   const run = page.getByRole('button', { name: 'Run SQL' })
   await sql.fill(
-    "UPDATE world.npcs SET behavior = 'idle', x = 110, y = 780 WHERE id = 'mara'",
+    "UPDATE world.npcs SET behavior = 'idle', x = 220, y = 780 WHERE id = 'mara'",
   )
   await run.click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
   await sql.fill(
-    "UPDATE world.objects SET x = 108, y = 830 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 218, y = 830 WHERE id = 'player'",
   )
   await run.click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible()
