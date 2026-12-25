@@ -365,7 +365,8 @@ export function createProps(loader: GLTFLoader) {
         }
         default:
           top = 34
-          box(steel, 0, 17, 0, 1, 34, 1)
+          if (!entry || entry === worldModels.default)
+            box(steel, 0, 17, 0, 1, 34, 1)
       }
     const bounds = new Box3().setFromObject(body)
     body.scale.x = Math.min(1, w / (2 * Math.max(-bounds.min.x, bounds.max.x)))

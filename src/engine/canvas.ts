@@ -7,13 +7,19 @@ import {
   HemisphereLight,
   DirectionalLight,
   Mesh,
+  MeshStandardMaterial,
+  type Object3D,
   PerspectiveCamera,
   PointLight,
   Ray,
   Scene,
   Vector3,
   WebGLRenderer,
+  ACESFilmicToneMapping,
+  PMREMGenerator,
 } from 'three'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+import { createCeiling } from './ceiling.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { diffScene } from './reconcile.ts'
 import {
@@ -37,11 +43,9 @@ import {
 import {
   cameraRelative,
   chaseOffset,
-  clampZoom,
   floorMovement,
   isCameraKey,
   isMovementKey,
-  turnInput,
   readGamepad,
   type GamepadInput,
 } from './gamepad.ts'
@@ -53,8 +57,16 @@ import {
   turnToward,
 } from './characters.ts'
 import { createProps } from './props.ts'
-import { interactionRadius, walkNpc, type NpcMotion } from './wander.ts'
+import {
+  bodyClear,
+  interactionRadius,
+  walkNpc,
+  type NpcMotion,
+} from './wander.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
+
+const cameraDistance = 120
+const cameraPitch = (40 * Math.PI) / 180
 
 export function createCanvas(
   canvas: HTMLCanvasElement,
@@ -68,17 +80,29 @@ export function createCanvas(
     antialias: !software,
     powerPreference: 'high-performance',
   })
-  const haze = 0x1a1216
+  const haze = 0x0b1220
   renderer.setClearColor(haze)
   const scene = new Scene()
-  scene.fog = new Fog(haze, 700, 950)
-  const camera = new PerspectiveCamera(62, 1, 4, 950)
+  scene.fog = new Fog(haze, 800, 1250)
+  if (!software) {
+    renderer.toneMapping = ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.05
+    const pmrem = new PMREMGenerator(renderer)
+    const room = new RoomEnvironment()
+    scene.environment = pmrem.fromScene(room, 0.04).texture
+    scene.environmentIntensity = 0.35
+    room.dispose()
+    pmrem.dispose()
+  }
+  const camera = new PerspectiveCamera(62, 1, 4, 1300)
   scene.add(new HemisphereLight(0xc8dcff, 0x1a2236, software ? 1.2 : 1.5))
   const key = new DirectionalLight(0xf2f6ff, software ? 1.9 : 2.3)
   key.position.set(-600, 900, -300)
   scene.add(key)
-  const light = new PointLight(0xf4f8ff, 72000, 420, 2)
+  const light = new PointLight(0xfff1dc, 72000, 420, 2)
   scene.add(light)
+  const accents = new Group()
+  scene.add(accents)
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
   const characters = createCharacters(loader)
@@ -91,9 +115,7 @@ export function createCanvas(
   const staff = new Map<string, ReturnType<typeof characters.spawn>>()
   scene.add(props.root)
   const ready = Promise.all([avatarReady, props.ready])
-  let yaw = 0
-  let zoom = 1
-  let dragging: number | undefined
+  const yaw = 0
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const keys = new Set<string>()
   const listeners = new AbortController()
@@ -121,46 +143,6 @@ export function createCanvas(
   window.addEventListener('blur', () => keys.clear(), { signal })
   canvas.addEventListener('blur', () => keys.clear(), { signal })
   canvas.addEventListener(
-    'wheel',
-    (event) => {
-      event.preventDefault()
-      zoom = clampZoom(zoom * Math.exp(event.deltaY * 0.0015))
-    },
-    { signal, passive: false },
-  )
-  window.addEventListener(
-    'keydown',
-    (event) => {
-      if (document.activeElement !== canvas) return
-      if (event.key === '=' || event.key === '+') zoom = clampZoom(zoom * 0.85)
-      if (event.key === '-' || event.key === '_') zoom = clampZoom(zoom / 0.85)
-    },
-    { signal },
-  )
-  canvas.addEventListener(
-    'pointerdown',
-    (event) => {
-      dragging = event.clientX
-    },
-    { signal },
-  )
-  window.addEventListener(
-    'pointermove',
-    (event) => {
-      if (dragging === undefined) return
-      yaw -= (event.clientX - dragging) * 0.006
-      dragging = event.clientX
-    },
-    { signal },
-  )
-  window.addEventListener(
-    'pointerup',
-    () => {
-      dragging = undefined
-    },
-    { signal },
-  )
-  canvas.addEventListener(
     'click',
     () => {
       if (gameplayActive()) canvas.focus()
@@ -183,6 +165,8 @@ export function createCanvas(
   let position = { x: 0, y: 0 }
   let plan = initialPlan
   let shell: ReturnType<typeof createFloorShell> | undefined
+  let ceiling: ReturnType<typeof createCeiling> | undefined
+  let satin = false
   let walls: Footprint[] = []
   let viewWalls: Box3[] = []
   let grid: ShellGrid | undefined
@@ -203,7 +187,28 @@ export function createCanvas(
     shell?.dispose()
     plan = next
     shell = createFloorShell(next)
+    satin = false
     scene.add(shell.root)
+    ceiling?.root.removeFromParent()
+    ceiling?.dispose()
+    ceiling = createCeiling(next, ceilingHeight - 0.5)
+    scene.add(ceiling.root)
+    accents.clear()
+    for (const room of next.rooms) {
+      const tint = /sentinel/i.test(room.label)
+        ? 0xff2a3a
+        : /cryo/i.test(room.label)
+          ? 0x38e8ff
+          : undefined
+      if (tint === undefined || software) continue
+      const glow = new PointLight(tint, 60000, 380, 2)
+      glow.position.set(
+        room.x + room.width / 2,
+        ceilingHeight - 20,
+        room.y + room.height / 2,
+      )
+      accents.add(glow)
+    }
     const sections = [...wallSections(next)]
     walls = sections.filter((section) => !section.portal)
     viewWalls = sections.map(
@@ -273,8 +278,43 @@ export function createCanvas(
           prop !== object &&
           prop.solid &&
           overlap(footprint, prop) > overlap(before, prop),
-      )
+      ) &&
+      bodyClear(centre(object, at), centre(object, { x, y }), bodies(object))
     )
+  }
+
+  function satinShell(root: Object3D) {
+    let found = false
+    root.traverse((node) => {
+      if (!(node instanceof Mesh)) return
+      for (const material of [node.material].flat())
+        if (
+          material instanceof MeshStandardMaterial &&
+          /wall|cap|floor|ring/i.test(material.name)
+        ) {
+          material.roughness = 0.45
+          material.metalness = 0.2
+          found = true
+        }
+    })
+    return found
+  }
+
+  function centre(
+    object: { width: number; height: number },
+    at: { x: number; y: number },
+  ) {
+    return { x: at.x + object.width / 2, y: at.y + object.height / 2 }
+  }
+
+  function bodies(except: SceneObject) {
+    const out: { x: number; y: number }[] = []
+    if (player && except !== player) out.push(centre(player, position))
+    for (const { object } of handles.values()) {
+      if (object === except || object.kind !== 'npc') continue
+      out.push(centre(object, npcs.get(objectKey(object)) ?? object))
+    }
+    return out
   }
 
   const ray = new Ray()
@@ -283,7 +323,12 @@ export function createCanvas(
   const target = new Vector3()
   function followCamera(x: number, z: number, dt: number) {
     target.set(x, 48, z)
-    const offset = chaseOffset(yaw, 150 * zoom, 40 + 70 * zoom)
+    const reachOut = cameraDistance
+    const offset = chaseOffset(
+      yaw,
+      reachOut,
+      48 + reachOut * Math.tan(cameraPitch),
+    )
     eye.set(x + offset.x, offset.height, z + offset.z)
     const distance = eye.distanceTo(target)
     ray.set(target, hit.copy(eye).sub(target).normalize())
@@ -307,10 +352,18 @@ export function createCanvas(
     for (const wall of viewWalls)
       if (ray.intersectBox(wall, hit))
         reach = Math.min(reach, target.distanceTo(hit) - 6)
-    eye.lerpVectors(target, eye, Math.max(0.25, reach / distance))
-    if (dt > 0 && camera.position.lengthSq() > 0)
-      camera.position.lerp(eye, Math.min(1, dt * 8))
-    else camera.position.copy(eye)
+    eye.lerpVectors(target, eye, Math.max(0.2, reach / distance))
+    if (dt > 0 && camera.position.lengthSq() > 0) {
+      const closer =
+        camera.position.distanceToSquared(target) >
+        eye.distanceToSquared(target)
+      camera.position.lerp(eye, Math.min(1, dt * (closer ? 20 : 5)))
+    } else camera.position.copy(eye)
+    ceiling?.clearAround(
+      x,
+      z,
+      camera.position.y > ceilingHeight - 12 ? distance + 80 : 0,
+    )
     camera.lookAt(target)
     camera.updateMatrixWorld()
     light.position.set(x, 150, z)
@@ -337,8 +390,6 @@ export function createCanvas(
     lastFrame = now
     time += dt
     const pad = document.hasFocus() ? readGamepad() : undefined
-    const turn = turnInput(keys, gameplayActive() ? pad : undefined)
-    yaw += turn * 2.4 * dt
     const move = cameraRelative(
       floorMovement(keys, gameplayActive() ? pad : undefined),
       yaw,
@@ -428,7 +479,7 @@ export function createCanvas(
       }
       visual.root.visible =
         object.kind !== 'npc' &&
-        visual.root.position.distanceToSquared(camera.position) < 900 ** 2
+        visual.root.position.distanceToSquared(camera.position) < 1100 ** 2
       if (!visual.root.visible) continue
       visual.animate(
         animationTime,
@@ -438,6 +489,7 @@ export function createCanvas(
         [0, -Math.PI / 2, Math.PI / 2, Math.PI][npc?.direction ?? 0],
       )
     }
+    if (!satin && shell && !software) satin = satinShell(shell.root)
     renderer.render(scene, camera)
     onFrame(pad)
   })
@@ -529,7 +581,6 @@ export function createCanvas(
       ) {
         position = { x: next.x, y: next.y }
         avatar.rotation.y = Math.PI
-        yaw = 0
       }
       player = next
       avatar.visible = Boolean(next)
@@ -590,6 +641,8 @@ export function createCanvas(
       observer.disconnect()
       listeners.abort()
       shell?.dispose()
+      ceiling?.dispose()
+      scene.environment?.dispose()
       props.dispose()
       hero.dispose()
       for (const body of staff.values()) body.dispose()

@@ -66,3 +66,21 @@ export function walkNpc(
     Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 1 : 2) : dy < 0 ? 3 : 0
   return true
 }
+
+export const bodyRadius = 14
+
+export function bodyClear(
+  from: Point,
+  to: Point,
+  others: Iterable<Point>,
+  radius = bodyRadius,
+) {
+  const reach = radius * 2
+  for (const other of others) {
+    const after = Math.hypot(to.x - other.x, to.y - other.y)
+    if (after >= reach) continue
+    const before = Math.hypot(from.x - other.x, from.y - other.y)
+    if (after <= before) return false
+  }
+  return true
+}
