@@ -34,6 +34,7 @@ test('authored Ground Floor rooms are connected from the saved spawn', async ({
     missing: [],
     spawn: { x: 144, y: 536, width: 32, height: 40 },
     spawnClear: true,
+    opsAisleClear: true,
     crossing: true,
     wallBlocked: true,
     liftBlocked: true,
@@ -41,7 +42,7 @@ test('authored Ground Floor rooms are connected from the saved spawn', async ({
   })
 })
 
-test('Ground Floor clearance upgrades preserve edited lift and staff placements', async ({
+test('Ground Floor clearance upgrades preserve edited lift, rack and staff placements', async ({
   page,
 }) => {
   test.setTimeout(90_000)
@@ -68,8 +69,12 @@ test('Ground Floor clearance upgrades preserve edited lift and staff placements'
         await previous.query("UPDATE world.npcs SET y = $1 WHERE id = 'mara'", [
           width === 100 ? 560 : 597,
         ])
+        await previous.query(
+          "UPDATE world.objects SET x = $1 WHERE id = 'rack-01'",
+          [width === 100 ? 380 : 370],
+        )
         await previous.exec(
-          'DELETE FROM abaddon_internal.schema_migrations WHERE version >= (SELECT max(version) - 1 FROM abaddon_internal.schema_migrations)',
+          'DELETE FROM abaddon_internal.schema_migrations WHERE version >= (SELECT max(version) - 2 FROM abaddon_internal.schema_migrations)',
         )
       } finally {
         await previous.close()
@@ -77,7 +82,7 @@ test('Ground Floor clearance upgrades preserve edited lift and staff placements'
       const upgraded = await openFloorStore(id, 'ground-floor')
       try {
         const { rows } = await upgraded.query(
-          "SELECT y, width, (SELECT y FROM world.npcs WHERE id = 'mara') AS staff_y FROM ground_floor.elevator_placements WHERE elevator_id = 'lift-02'",
+          "SELECT y, width, (SELECT y FROM world.npcs WHERE id = 'mara') AS staff_y, (SELECT x FROM world.objects WHERE id = 'rack-01') AS rack_x FROM ground_floor.elevator_placements WHERE elevator_id = 'lift-02'",
         )
         results.push(rows[0])
       } finally {
@@ -87,7 +92,7 @@ test('Ground Floor clearance upgrades preserve edited lift and staff placements'
     return results
   })
   expect(placements).toEqual([
-    { y: 680, width: 100, staff_y: 604 },
-    { y: 708, width: 96, staff_y: 597 },
+    { y: 680, width: 100, staff_y: 604, rack_x: 360 },
+    { y: 708, width: 96, staff_y: 597, rack_x: 370 },
   ])
 })

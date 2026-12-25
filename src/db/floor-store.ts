@@ -25,6 +25,7 @@ import shellAlignment from '../floors/ground-floor/014_shell_alignment.sql?raw'
 import exitSpawn from '../floors/ground-floor/015_exit_spawn.sql?raw'
 import generatorLiftClearance from '../floors/ground-floor/016_generator_lift_clearance.sql?raw'
 import operationsSpawnClearance from '../floors/ground-floor/017_operations_spawn_clearance.sql?raw'
+import operationsRackAisle from '../floors/ground-floor/018_operations_rack_aisle.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -47,6 +48,7 @@ const groundUpgrades: Migration[] = [
   { sql: exitSpawn },
   { sql: generatorLiftClearance },
   { sql: operationsSpawnClearance },
+  { sql: operationsRackAisle },
 ]
 
 function floorOf(floorId: string): Floor | undefined {
@@ -98,6 +100,7 @@ async function seedAuthoredGround(tx: Transaction) {
   await tx.exec(exitSpawn)
   await tx.exec(generatorLiftClearance)
   await tx.exec(operationsSpawnClearance)
+  await tx.exec(operationsRackAisle)
   await tx.exec(`UPDATE ground_floor.desktops AS desktop SET mission_id = assignment.mission_id
     FROM (VALUES ('desk-01', 'intake-queue'), ('desk-02', 'dispatch-routes'),
       ('desk-03', 'uptime-report'), ('desk-04', 'service-tickets'),
