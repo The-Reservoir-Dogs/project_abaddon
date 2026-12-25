@@ -48,12 +48,14 @@ const stripWall = /crew.*med|med.*crew|generator|sentinel/i
 const frameColor = 0x14181f
 const stripColor = 0xf4f8ff
 
-// Correct the neutral materials seen from inside the authored ground floor.
-// Keep the GLB's screens, lamps and room accents at their authored brightness.
 const groundFloorPalette: ReadonlyMap<string, number> = new Map([
   ['wallIn', 0x536f8e],
   ['capIn', 0x6685a6],
   ['floor', 0x3d4d67],
+  ['grate', 0x566778],
+  ['dark', 0x39414c],
+  ['teal', 0x536f70],
+  ['bedRed', 0x6d4745],
 ])
 
 function tint(base: number, accent: number, amount: number) {
@@ -550,6 +552,8 @@ export function createFloorShell(source: FloorPlan) {
             ) {
               const color = groundFloorPalette.get(material.name)
               if (color !== undefined) material.color.setHex(color)
+              if (/^(dark|teal|bedRed)$/.test(material.name))
+                material.roughness = 0.82
               if (!disposed) surfaces.apply(node, material)
             }
             const rendered = tierMaterial(material)

@@ -231,8 +231,8 @@ export function createCanvas(
     scene.add(ceiling.root)
     accents.clear()
     if (!software) {
-      for (const { x, z, tint } of ceiling.fixtures) {
-        const glow = new PointLight(tint, 21000, 230, 2)
+      for (const { x, z, tint, intensity, range } of ceiling.fixtures) {
+        const glow = new PointLight(tint, intensity, range, 2)
         glow.position.set(x, ceiling.height - 32, z)
         accents.add(glow)
       }

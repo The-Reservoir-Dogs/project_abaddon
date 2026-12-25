@@ -77,7 +77,13 @@ export function createCeiling(plan: FloorPlan) {
   const geometry = new PlaneGeometry()
   // Front faces point down; the roof never masks a view from above.
   geometry.rotateX(Math.PI / 2)
-  const fixtures: { x: number; z: number; tint: number }[] = []
+  const fixtures: {
+    x: number
+    z: number
+    tint: number
+    intensity: number
+    range: number
+  }[] = []
   const panels = new Map<PanelKind, Matrix4[]>()
   for (const room of plan.rooms) {
     const cols = Math.ceil(room.width / panelSpan)
@@ -85,6 +91,7 @@ export function createCeiling(plan: FloorPlan) {
     const width = room.width / cols
     const depth = room.height / rows
     const style = fixtureStyle(room.label)
+    const industrial = /generator/i.test(room.label)
     let nearest = Infinity
     let fixture: (typeof fixtures)[number] | undefined
     for (let row = 0; row < rows; row++)
@@ -100,7 +107,15 @@ export function createCeiling(plan: FloorPlan) {
           )
           if (distance < nearest) {
             nearest = distance
-            fixture = { x, z, tint: parseInt(stripColor[style].slice(1), 16) }
+            fixture = {
+              x,
+              z,
+              tint: industrial
+                ? 0xffe3c4
+                : parseInt(stripColor[style].slice(1), 16),
+              intensity: industrial ? 36000 : 21000,
+              range: industrial ? 320 : 230,
+            }
           }
         }
         const batch = panels.get(kind) ?? []
