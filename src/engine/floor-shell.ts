@@ -1,6 +1,9 @@
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import {
   BoxGeometry,
+  Color,
+  CylinderGeometry,
+  PointLight,
   Group,
   InstancedMesh,
   Matrix4,
@@ -29,27 +32,24 @@ function chunks(matrices: Matrix4[]) {
   return [...groups.values()]
 }
 
-const cheap = new Set(['floor', 'hex', 'grate', 'tray', 'pipe', 'light'])
+const outerColor = 0x7f9bc0
+const innerColor = 0xc9d3de
+const frameColor = 0x14181f
+const stripColor = 0xf4f8ff
+
+function tint(base: number, accent: number) {
+  return new Color(base).lerp(new Color(accent), 0.18).getHex()
+}
 
 export function createFloorShell(plan: FloorPlan) {
   const root = new Group()
   const cube = new BoxGeometry()
+  const octagon = new CylinderGeometry(0.5, 0.5, 1, 8)
+  octagon.rotateY(Math.PI / 8)
   const batches = new Map<string, Matrix4[]>()
   const placements = {
-    floor: [] as Matrix4[],
     hex: [] as Matrix4[],
     grate: [] as Matrix4[],
-    wall: [] as Matrix4[],
-    inner: [] as Matrix4[],
-    window: [] as Matrix4[],
-    wallLight: [] as Matrix4[],
-    pillar: [] as Matrix4[],
-    light: [] as Matrix4[],
-    tray: [] as Matrix4[],
-    pipe: [] as Matrix4[],
-    camera: [] as Matrix4[],
-    alarm: [] as Matrix4[],
-    arch: [] as Matrix4[],
   }
   const place = (
     group: keyof typeof placements,
@@ -59,27 +59,18 @@ export function createFloorShell(plan: FloorPlan) {
     w: number,
     h: number,
     d: number,
-    angle = 0,
   ) =>
     placements[group].push(
-      new Matrix4()
-        .makeTranslation(x, y, z)
-        .multiply(new Matrix4().makeRotationY(angle))
-        .multiply(new Matrix4().makeScale(w, h, d)),
+      new Matrix4().makeScale(w, h, d).setPosition(x, y, z),
     )
-  const xs = plan.rooms.map((room) => room.x)
-  const minX = Math.min(...xs)
-  const maxX = Math.max(...plan.rooms.map((room) => room.x + room.width))
-  const minY = Math.min(...plan.rooms.map((room) => room.y))
-  const maxY = Math.max(...plan.rooms.map((room) => room.y + room.height))
-  const glassRooms = plan.rooms.filter((room) =>
-    /generator|cooling/i.test(room.label),
+  const largest = plan.rooms.reduce((a, b) =>
+    b.width * b.height > a.width * a.height ? b : a,
   )
   let disposed = false
   const extra: InstancedMesh[] = []
   const owned: (BufferGeometry | Material)[] = []
-  let tag = ''
   const box = (
+    kind: string,
     color: number,
     x: number,
     y: number,
@@ -89,192 +80,172 @@ export function createFloorShell(plan: FloorPlan) {
     d: number,
   ) => {
     if (w <= 0 || d <= 0) return
-    const key = `${color}:${tag}`
+    const key = `${color}:${kind}`
     const batch = batches.get(key) ?? []
     batch.push(new Matrix4().makeScale(w, h, d).setPosition(x, y, z))
     batches.set(key, batch)
   }
 
-  for (const { x, y: z, width, height: depth, color, label } of plan.rooms) {
-    box(0x181e25, x + width / 2, -5, z + depth / 2, width, 10, depth)
-    const surface: keyof typeof placements =
-      /aisle|core|operations|spine/i.test(label)
-        ? 'grate'
-        : /cool|chiller/i.test(label)
-          ? 'hex'
-          : 'floor'
-    for (let dx = 0; dx < width; dx += 64) {
+  for (const room of plan.rooms) {
+    const { x, y: z, width, height: depth, accent, label } = room
+    const grate = room === largest || /spine|corridor|aisle/i.test(label)
+    box(
+      grate ? 'grate' : 'floor',
+      grate ? 0x1b1f26 : tint(0xaab3bf, accent),
+      x + width / 2,
+      -5,
+      z + depth / 2,
+      width,
+      10,
+      depth,
+    )
+    for (let dx = 0; dx < width; dx += 64)
       for (let dz = 0; dz < depth; dz += 64) {
         const w = Math.min(64, width - dx)
         const d = Math.min(64, depth - dz)
-        const cx = x + dx + w / 2
-        const cz = z + dz + d / 2
-        tag = 'floor'
-        box(color, cx, -1, cz, w - 2, 3, d - 2)
-        tag = ''
-        place(surface, cx, -2.5, cz, w, 3, d)
+        place(
+          grate ? 'grate' : 'hex',
+          x + dx + w / 2,
+          -2.5,
+          z + dz + d / 2,
+          w,
+          3,
+          d,
+        )
       }
+    if (!softwareRenderer) {
+      const fill = new PointLight(accent, 9000, Math.max(width, depth), 2)
+      fill.position.set(x + width / 2, ceilingHeight * 0.7, z + depth / 2)
+      root.add(fill)
     }
-    for (let dz = 96; dz < depth - 48; dz += 192)
-      for (let dx = 96; dx < width - 48; dx += 192)
-        place('light', x + dx, ceilingHeight - 8, z + dz, 96, 8, 24)
-    for (let dx = 64; dx < width - 64; dx += 128) {
-      place('tray', x + dx + 64, ceilingHeight - 34, z + 40, 128, 14, 18)
-      place(
-        'pipe',
-        x + dx + 64,
-        ceilingHeight - 54,
-        z + depth - 30,
-        128,
-        16,
-        10,
-      )
-    }
-    for (let dz = 64; dz < depth - 64; dz += 128)
-      place(
-        'tray',
-        x + 40,
-        ceilingHeight - 34,
-        z + dz + 64,
-        128,
-        14,
-        18,
-        Math.PI / 2,
-      )
-    place('camera', x + 20, ceilingHeight - 40, z + 20, 10, 40, 22, Math.PI / 4)
-    place(
-      'camera',
-      x + width - 20,
-      ceilingHeight - 40,
-      z + depth - 20,
-      10,
-      40,
-      22,
-      (-3 * Math.PI) / 4,
-    )
-    place('alarm', x + width - 24, ceilingHeight - 30, z + 12, 18, 28, 10)
   }
 
+  const joints = new Map<string, [number, number]>()
+  const joint = (x: number, z: number) =>
+    joints.set(`${Math.round(x / 12)}:${Math.round(z / 12)}`, [x, z])
   for (const section of wallSections(plan)) {
     const { x, y: z, width: w, height: d, axis } = section
     const cx = x + w / 2
     const cz = z + d / 2
     const horizontal = axis === 'x'
-    const angle = horizontal ? 0 : Math.PI / 2
+    const run = horizontal ? w : d
+    const thick = horizontal ? d : w
+    const along = (offset: number): [number, number] =>
+      horizontal ? [cx + offset, cz] : [cx, cz + offset]
     if (section.portal) {
-      place(
-        'arch',
+      for (const side of [-1, 1]) {
+        const [px, pz] = along((side * (run - 10)) / 2)
+        box(
+          'frame',
+          frameColor,
+          px,
+          (ceilingHeight - 30) / 2,
+          pz,
+          horizontal ? 10 : thick + 6,
+          ceilingHeight - 30,
+          horizontal ? thick + 6 : 10,
+        )
+      }
+      box(
+        'frame',
+        frameColor,
         cx,
-        0,
+        ceilingHeight - 50,
         cz,
-        horizontal ? w + 24 : d + 24,
-        ceilingHeight - 20,
-        (horizontal ? d : w) + 8,
-        angle,
+        horizontal ? run : thick + 6,
+        12,
+        horizontal ? thick + 6 : run,
       )
       continue
     }
-    tag = 'wall'
-    box(0x26313d, cx, ceilingHeight / 2, cz, w, ceilingHeight, d)
-    tag = ''
-    const run = horizontal ? w : d
-    const thick = horizontal ? d : w
-    const outer = horizontal
-      ? cz <= minY + 8 || cz >= maxY - 8
-      : cx <= minX + 8 || cx >= maxX - 8
-    const glazed = glassRooms.some((room) =>
-      horizontal
-        ? Math.abs(cz - room.y) < 9 || Math.abs(cz - room.y - room.height) < 9
-        : Math.abs(cx - room.x) < 9 || Math.abs(cx - room.x - room.width) < 9,
+    const inside = (px: number, pz: number) =>
+      plan.rooms.some(
+        (room) =>
+          px > room.x &&
+          px < room.x + room.width &&
+          pz > room.y &&
+          pz < room.y + room.height,
+      )
+    const outer = !(horizontal
+      ? inside(cx, cz - 24) && inside(cx, cz + 24)
+      : inside(cx - 24, cz) && inside(cx + 24, cz))
+    const grow = outer ? 14 : 0
+    box(
+      outer ? 'outer' : 'inner',
+      outer ? outerColor : innerColor,
+      cx,
+      ceilingHeight / 2,
+      cz,
+      horizontal ? w : w + grow,
+      ceilingHeight,
+      horizontal ? d + grow : d,
     )
-    const count = Math.max(1, Math.round(run / 96))
-    const step = run / count
-    for (let i = 0; i < count; i++) {
-      const along = -run / 2 + step * (i + 0.5)
-      const group: keyof typeof placements = outer
-        ? i % 3 === 1
-          ? 'wallLight'
-          : 'wall'
-        : glazed && i % 2 === 0
-          ? 'window'
-          : i % 4 === 2
-            ? 'wallLight'
-            : 'inner'
-      place(
-        group,
-        horizontal ? cx + along : cx,
-        0,
-        horizontal ? cz : cz + along,
-        step,
-        ceilingHeight,
-        thick + (group === 'wall' ? 6 : 2),
-        angle,
-      )
-    }
-    for (let i = 0; i <= count; i++) {
-      const along = -run / 2 + step * i
-      place(
-        'pillar',
-        horizontal ? cx + along : cx,
-        0,
-        horizontal ? cz : cz + along,
-        thick + 6,
-        ceilingHeight,
-        thick + 6,
-        angle,
-      )
-    }
+    joint(...along(-run / 2))
+    joint(...along(run / 2))
+    if (!outer)
+      for (let offset = -run / 2 + 24; offset < run / 2 - 16; offset += 40)
+        for (const side of [-1, 1]) {
+          const [px, pz] = along(offset)
+          box(
+            'strip',
+            stripColor,
+            horizontal ? px : px + (side * (thick + 1)) / 2,
+            ceilingHeight * 0.45,
+            horizontal ? pz + (side * (thick + 1)) / 2 : pz,
+            horizontal ? 2 : 1,
+            ceilingHeight * 0.7,
+            horizontal ? 1 : 2,
+          )
+        }
+  }
+  const pillars: Matrix4[] = []
+  for (const [x, z] of joints.values()) {
+    pillars.push(
+      new Matrix4()
+        .makeScale(34, ceilingHeight, 34)
+        .setPosition(x, ceilingHeight / 2, z),
+      new Matrix4().makeScale(46, 16, 46).setPosition(x, ceilingHeight + 6, z),
+    )
   }
 
-  const meshes = Array.from(batches, ([key, matrices]) => {
-    const [code, group] = key.split(':')
-    const color = Number(code)
-    const lit =
-      color === 0x72dce7 ||
-      color === 0xffd27a ||
-      plan.rooms.some((room) => room.accent === color)
-    const material = tierMaterial(
+  const material = (color: number, lit: boolean) => {
+    const made = tierMaterial(
       new MeshStandardMaterial({
         color,
-        roughness: 0.82,
+        roughness: 0.72,
         emissive: lit ? color : 0,
-        emissiveIntensity: 0.75,
+        emissiveIntensity: lit ? 1.1 : 0,
       }),
     )
-    owned.push(material)
-    return chunks(matrices).map((chunk) => {
-      const mesh = new InstancedMesh(cube, material, chunk.length)
+    owned.push(made)
+    return made
+  }
+  const instance = (
+    geometry: BufferGeometry,
+    made: Material,
+    matrices: Matrix4[],
+    name: string,
+  ) =>
+    chunks(matrices).map((chunk) => {
+      const mesh = new InstancedMesh(geometry, made, chunk.length)
       chunk.forEach((matrix, i) => mesh.setMatrixAt(i, matrix))
       mesh.computeBoundingSphere()
-      mesh.name = group
+      mesh.name = name
       root.add(mesh)
       return mesh
     })
-  }).flat()
+  const meshes = [
+    ...Array.from(batches, ([key, matrices]) => {
+      const [code, kind] = key.split(':')
+      const color = Number(code)
+      return instance(cube, material(color, kind === 'strip'), matrices, kind)
+    }).flat(),
+    ...instance(octagon, material(0x9db3d1, false), pillars, 'pillar'),
+  ]
   const assets = {
-    floor: 'floor-tile',
     hex: 'floor-hex',
     grate: 'floor-grate',
-    wall: 'wall-outer',
-    inner: 'wall-inner',
-    window: 'window-frame',
-    wallLight: 'wall-light-panel',
-    pillar: 'wall-pillar',
-    light: 'ceiling-light-panel',
-    tray: 'cable-tray',
-    pipe: 'pipe-run',
-    camera: 'surveillance-camera',
-    alarm: 'alarm',
-    arch: 'holo-door-arch',
   } as const
-  const pending = {
-    floor: ['floor', 'grate', 'hex'].filter(
-      (group) => placements[group as keyof typeof placements].length,
-    ).length,
-    wall: ['wall', 'inner'].filter(
-      (group) => placements[group as keyof typeof placements].length,
-    ).length,
-  }
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   for (const [group, asset] of Object.entries(assets) as [
     keyof typeof assets,
@@ -282,7 +253,7 @@ export function createFloorShell(plan: FloorPlan) {
   ][]) {
     const targets = placements[group]
     if (!targets.length) continue
-    if (softwareRenderer && cheap.has(group)) continue
+    if (softwareRenderer) continue
     loader
       .loadAsync(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
       .then((gltf) => {
@@ -319,15 +290,6 @@ export function createFloorShell(plan: FloorPlan) {
             root.add(mesh)
           }
         })
-        const hides =
-          group === 'floor' || group === 'grate' || group === 'hex'
-            ? 'floor'
-            : group === 'wall' || group === 'inner'
-              ? 'wall'
-              : ''
-        if (hides && !--pending[hides])
-          for (const mesh of meshes)
-            if (mesh.name === hides) mesh.visible = false
       })
       .catch(() => undefined)
   }
@@ -339,6 +301,7 @@ export function createFloorShell(plan: FloorPlan) {
       for (const item of owned) item.dispose()
       for (const mesh of meshes) mesh.dispose()
       cube.dispose()
+      octagon.dispose()
     },
   }
 }
