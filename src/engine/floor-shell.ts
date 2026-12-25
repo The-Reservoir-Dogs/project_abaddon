@@ -23,7 +23,7 @@ import {
 import { softwareRenderer, tierMaterial } from './render-tier.ts'
 import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { wallSections, type FloorPlan } from './floor-plan.ts'
+import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
 
 function chunks(matrices: Matrix4[]) {
   const groups = new Map<string, Matrix4[]>()
@@ -64,6 +64,7 @@ export function createFloorShell(plan: FloorPlan) {
   const seams: Matrix4[] = []
   const cyanDiscs: Matrix4[] = []
   const washes: Matrix4[] = []
+  const ceilings: Matrix4[] = []
   let discColor = 0
   const placements = {
     hex: [] as Matrix4[],
@@ -212,6 +213,12 @@ export function createFloorShell(plan: FloorPlan) {
           )
           .setPosition(x + width / 2, 0.4, z + depth / 2),
       )
+    ceilings.push(
+      new Matrix4()
+        .makeTranslation(x + width / 2, ceilingHeight, z + depth / 2)
+        .multiply(new Matrix4().makeRotationX(Math.PI / 2))
+        .multiply(new Matrix4().makeScale(width, depth, 1)),
+    )
     if (!softwareRenderer) {
       const fill = new PointLight(
         focal ? sentinelRed : accent,
@@ -431,6 +438,10 @@ export function createFloorShell(plan: FloorPlan) {
     owned.push(made)
     return made
   }
+  // Faces down only, so it closes the room from the chase camera but
+  // stays invisible from the overview camera above.
+  const ceilingMaterial = new MeshBasicMaterial({ color: 0x1a1216 })
+  owned.push(ceilingMaterial)
   const panelMaterial = new MeshBasicMaterial({ color: stripColor })
   owned.push(panelMaterial)
   const pillarMaterial = (
@@ -474,6 +485,7 @@ export function createFloorShell(plan: FloorPlan) {
     ...instance(disc, glow(0x40d8f0, 0.22), cyanDiscs, 'cyan'),
     ...instance(plane, glow(0x40d8f0, 0.35), washes, 'wash'),
     ...instance(cube, material(0x2a3240, false), seams, 'seam'),
+    ...instance(plane, ceilingMaterial, ceilings, 'ceiling'),
     ...(softwareRenderer
       ? []
       : instance(plane, glow(0xffffff, 0.16), halos, 'halo')),
