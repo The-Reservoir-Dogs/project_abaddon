@@ -50,6 +50,23 @@ function tint(base: number, accent: number, amount: number) {
   return new Color(base).lerp(new Color(accent), amount).getHex()
 }
 
+const shellBuffers = new Map<string, Promise<ArrayBuffer>>()
+
+export function shellBuffer(asset: string) {
+  let buffer = shellBuffers.get(asset)
+  if (!buffer) {
+    buffer = fetch(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`).then(
+      (response) => {
+        if (!response.ok) throw new Error(`Missing shell ${asset}`)
+        return response.arrayBuffer()
+      },
+    )
+    buffer.catch(() => shellBuffers.delete(asset))
+    shellBuffers.set(asset, buffer)
+  }
+  return buffer
+}
+
 export function createFloorShell(source: FloorPlan) {
   const plan: FloorPlan = source.shell ? { rooms: [], bulkheads: [] } : source
   const root = new Group()
@@ -498,10 +515,8 @@ export function createFloorShell(source: FloorPlan) {
   } as const
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   if (source.shell)
-    loader
-      .loadAsync(
-        `${import.meta.env.BASE_URL}assets/world/${source.shell.asset}.glb`,
-      )
+    shellBuffer(source.shell.asset)
+      .then((buffer) => loader.parseAsync(buffer, ''))
       .then((gltf) => {
         if (disposed) return
         gltf.scene.traverse((node: Object3D) => {

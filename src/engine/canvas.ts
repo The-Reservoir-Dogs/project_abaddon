@@ -32,6 +32,7 @@ import {
 } from './floor-plan.ts'
 import { softwareRenderer } from './render-tier.ts'
 import { createFloorShell } from './floor-shell.ts'
+import { shellBuffer } from './floor-shell.ts'
 import {
   carveDoors,
   glbPositions,
@@ -175,8 +176,7 @@ export function createCanvas(
     grid = undefined
     if (next.shell) {
       const { asset, doors } = next.shell
-      fetch(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
-        .then((response) => response.arrayBuffer())
+      shellBuffer(asset)
         .then((buffer) => {
           if (plan === next)
             grid = carveDoors(rasteriseShell(glbPositions(buffer)), doors)
@@ -244,6 +244,10 @@ export function createCanvas(
   ) {
     const footprint = { x, y, width: object.width, height: object.height }
     const before = { ...footprint, ...at }
+    if (
+      !bodyClear(centre(object, at), centre(object, { x, y }), bodies(object))
+    )
+      return false
     if (plan.shell) {
       if (grid && shellBlocks(grid, footprint) && !shellBlocks(grid, before))
         return false
