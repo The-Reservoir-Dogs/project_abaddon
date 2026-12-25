@@ -50,7 +50,8 @@ function tint(base: number, accent: number, amount: number) {
   return new Color(base).lerp(new Color(accent), amount).getHex()
 }
 
-export function createFloorShell(plan: FloorPlan) {
+export function createFloorShell(source: FloorPlan) {
+  const plan: FloorPlan = source.shell ? { rooms: [], bulkheads: [] } : source
   const root = new Group()
   const cube = new BoxGeometry()
   const octagon = new CylinderGeometry(0.5, 0.5, 1, 8).toNonIndexed()
@@ -484,6 +485,26 @@ export function createFloorShell(plan: FloorPlan) {
     panel: 'wall-light-panel',
   } as const
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  if (source.shell)
+    loader
+      .loadAsync(
+        `${import.meta.env.BASE_URL}assets/world/${source.shell.asset}.glb`,
+      )
+      .then((gltf) => {
+        if (disposed) return
+        gltf.scene.traverse((node: Object3D) => {
+          if (!(node instanceof Mesh)) return
+          const lit = new MeshStandardMaterial({
+            vertexColors: true,
+            roughness: 0.55,
+            metalness: 0.2,
+          })
+          node.material = tierMaterial(lit)
+          owned.push(node.geometry, lit)
+        })
+        root.add(gltf.scene)
+      })
+      .catch(() => undefined)
   for (const [group, asset] of Object.entries(assets) as [
     keyof typeof assets,
     string,

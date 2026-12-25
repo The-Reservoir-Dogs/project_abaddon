@@ -288,3 +288,16 @@ export function carveDoors(grid: ShellGrid, doors: readonly Footprint[]) {
       }
   return grid
 }
+
+export function shellBlocks(grid: ShellGrid, area: Footprint) {
+  for (let x = area.x; x <= area.x + area.width; x += cellSize / 2)
+    for (let y = area.y; y <= area.y + area.height; y += cellSize / 2) {
+      const px = Math.min(x, area.x + area.width - 0.01)
+      const py = Math.min(y, area.y + area.height - 0.01)
+      if (wallAt(grid, px, py)) return true
+      const column = Math.floor((px - grid.originX) / cellSize)
+      const row = Math.floor((py - grid.originZ) / cellSize)
+      if (!grid.floor[row * grid.columns + column]) return true
+    }
+  return false
+}

@@ -27,6 +27,14 @@ import {
 import { softwareRenderer } from './render-tier.ts'
 import { createFloorShell } from './floor-shell.ts'
 import {
+  carveDoors,
+  glbPositions,
+  rasteriseShell,
+  shellBlocks,
+  wallBetween,
+  type ShellGrid,
+} from './shell-grid.ts'
+import {
   cameraRelative,
   chaseOffset,
   clampZoom,
@@ -177,8 +185,20 @@ export function createCanvas(
   let shell: ReturnType<typeof createFloorShell> | undefined
   let walls: Footprint[] = []
   let viewWalls: Box3[] = []
+  let grid: ShellGrid | undefined
 
   function usePlan(next: FloorPlan) {
+    grid = undefined
+    if (next.shell) {
+      const { asset, doors } = next.shell
+      fetch(`${import.meta.env.BASE_URL}assets/world/${asset}.glb`)
+        .then((response) => response.arrayBuffer())
+        .then((buffer) => {
+          if (plan === next)
+            grid = carveDoors(rasteriseShell(glbPositions(buffer)), doors)
+        })
+        .catch(() => undefined)
+    }
     shell?.root.removeFromParent()
     shell?.dispose()
     plan = next
@@ -219,6 +239,16 @@ export function createCanvas(
   ) {
     const footprint = { x, y, width: object.width, height: object.height }
     const before = { ...footprint, ...at }
+    if (plan.shell) {
+      if (grid && shellBlocks(grid, footprint) && !shellBlocks(grid, before))
+        return false
+      return !previous.some(
+        (prop) =>
+          prop !== object &&
+          prop.solid &&
+          overlap(footprint, prop) > overlap(before, prop),
+      )
+    }
     if (!inRooms(plan, footprint)) {
       if (inRooms(plan, before)) return false
       const closestRoom = (px: number, py: number) =>
@@ -258,6 +288,22 @@ export function createCanvas(
     const distance = eye.distanceTo(target)
     ray.set(target, hit.copy(eye).sub(target).normalize())
     let reach = distance
+    if (grid) {
+      const steps = Math.ceil(distance / 4)
+      for (let step = 1; step <= steps; step++) {
+        const t = step / steps
+        const px = target.x + (eye.x - target.x) * t
+        const pz = target.z + (eye.z - target.z) * t
+        const py = target.y + (eye.y - target.y) * t
+        if (
+          py < 120 &&
+          wallBetween(grid, { x: target.x, y: target.z }, { x: px, y: pz })
+        ) {
+          reach = Math.max(0, distance * t - 6)
+          break
+        }
+      }
+    }
     for (const wall of viewWalls)
       if (ray.intersectBox(wall, hit))
         reach = Math.min(reach, target.distanceTo(hit) - 6)
@@ -554,6 +600,12 @@ export function createCanvas(
   }
 
   function behindWall(start: Vector3, end: Vector3) {
+    if (grid)
+      return wallBetween(
+        grid,
+        { x: start.x, y: start.z },
+        { x: end.x, y: end.z },
+      )
     const distance = start.distanceTo(end)
     ray.set(start, hit.copy(end).sub(start).normalize())
     return viewWalls.some(
