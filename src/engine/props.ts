@@ -51,6 +51,16 @@ const worldModels: Record<string, [string, number]> = {
   default: ['supply-crate', 34],
 }
 
+const glowing = new Set([
+  'med-bed',
+  'light-tube',
+  'desktop-workstation',
+  'wall-light-panel',
+  'console-terminal',
+  'cryo-tube',
+  'med-fridge',
+])
+
 const heat = [
   [30, 0x4d9dff],
   [45, 0x52e08a],
@@ -141,6 +151,17 @@ export function createProps(loader: GLTFLoader) {
           .catch(() => undefined)
         if (!gltf) return
         if (disposed) return disposeModel(gltf)
+        if (glowing.has(asset))
+          gltf.scene.traverse((node) => {
+            if (
+              node instanceof Mesh &&
+              node.material.emissive &&
+              node.material.color.getHSL({ h: 0, s: 0, l: 0 }).l > 0.6
+            ) {
+              node.material.emissive.copy(node.material.color)
+              node.material.emissiveIntensity = 0.9
+            }
+          })
         if (!gltf.animations.length) {
           const merged = mergeModel(gltf.scene)
           if (merged !== gltf.scene) {

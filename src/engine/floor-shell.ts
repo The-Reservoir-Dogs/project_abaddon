@@ -10,6 +10,7 @@ import {
   Group,
   InstancedMesh,
   MeshBasicMaterial,
+  MeshPhongMaterial,
   Matrix4,
   Mesh,
   MeshStandardMaterial,
@@ -36,8 +37,8 @@ function chunks(matrices: Matrix4[]) {
   return [...groups.values()]
 }
 
-const outerColor = 0x6585b2
-const innerColor = 0xc3d0e0
+const outerColor = 0x6d8fbf
+const innerColor = 0xc8d4e6
 const sentinelRed = 0xff2a40
 const capColor = 0x9fb8da
 const wallHeight = 112
@@ -62,6 +63,7 @@ export function createFloorShell(plan: FloorPlan) {
   const halos: Matrix4[] = []
   const seams: Matrix4[] = []
   const cyanDiscs: Matrix4[] = []
+  const washes: Matrix4[] = []
   let discColor = 0
   const placements = {
     hex: [] as Matrix4[],
@@ -127,7 +129,7 @@ export function createFloorShell(plan: FloorPlan) {
           ? 0x3e7c8c
           : focal
             ? 0x7a3a46
-            : tint(0x66778f, accent, 0.08),
+            : tint(0x8b9bb3, accent, 0.06),
       x + width / 2,
       -5,
       z + depth / 2,
@@ -194,6 +196,12 @@ export function createFloorShell(plan: FloorPlan) {
           }
         }
     }
+    if (/cryo/i.test(label))
+      washes.push(
+        new Matrix4()
+          .makeTranslation(x + width / 2, wallHeight * 0.5, z + 12)
+          .multiply(new Matrix4().makeScale(width - 20, wallHeight, 1)),
+      )
     if (/cryo/i.test(label))
       cyanDiscs.push(
         new Matrix4()
@@ -397,15 +405,17 @@ export function createFloorShell(plan: FloorPlan) {
     )
   }
 
-  const material = (color: number, lit: boolean) => {
-    const made = tierMaterial(
-      new MeshStandardMaterial({
-        color,
-        roughness: 0.72,
-        emissive: lit ? color : 0,
-        emissiveIntensity: lit ? 1.1 : 0,
-      }),
-    )
+  const material = (color: number, lit: boolean, glossy = false) => {
+    const made = glossy
+      ? new MeshPhongMaterial({ color, specular: 0x2e3c52, shininess: 18 })
+      : tierMaterial(
+          new MeshStandardMaterial({
+            color,
+            roughness: 0.72,
+            emissive: lit ? color : 0,
+            emissiveIntensity: lit ? 1.6 : 0,
+          }),
+        )
     owned.push(made)
     return made
   }
@@ -423,7 +433,9 @@ export function createFloorShell(plan: FloorPlan) {
   }
   const panelMaterial = new MeshBasicMaterial({ color: stripColor })
   owned.push(panelMaterial)
-  const pillarMaterial = tierMaterial(
+  const pillarMaterial = (
+    softwareRenderer ? (m: MeshStandardMaterial) => m : tierMaterial
+  )(
     new MeshStandardMaterial({
       color: 0xa9c0de,
       roughness: 0.7,
@@ -450,15 +462,21 @@ export function createFloorShell(plan: FloorPlan) {
     ...Array.from(batches, ([key, matrices]) => {
       const [code, kind] = key.split(':')
       const color = Number(code)
-      return instance(cube, material(color, kind === 'strip'), matrices, kind)
+      return instance(
+        cube,
+        material(color, kind === 'strip', /outer|inner|cap/.test(kind)),
+        matrices,
+        kind,
+      )
     }).flat(),
     ...instance(octagon, pillarMaterial, pillars, 'pillar'),
-    ...instance(disc, glow(0xff5a6e, 0.16), discs, 'disc'),
+    ...instance(disc, glow(0xff4a60, 0.26), discs, 'disc'),
     ...instance(disc, glow(0x40d8f0, 0.22), cyanDiscs, 'cyan'),
-    ...instance(cube, material(0x1a1f28, false), seams, 'seam'),
+    ...instance(plane, glow(0x40d8f0, 0.35), washes, 'wash'),
+    ...instance(cube, material(0x2a3240, false), seams, 'seam'),
     ...(softwareRenderer
       ? []
-      : instance(plane, glow(0xdfeaff, 0.12), halos, 'halo')),
+      : instance(plane, glow(0xffffff, 0.16), halos, 'halo')),
   ]
   const assets = {
     hex: 'floor-hex',
