@@ -11,6 +11,7 @@ export type ShellGrid = {
   originX: number
   originZ: number
   solid: Uint8Array
+  floor: Uint8Array
 }
 
 const wall = 1
@@ -30,6 +31,7 @@ export function rasteriseShell(
   const columns = Math.ceil(maxX / cellSize) + 1
   const rows = Math.ceil(maxZ / cellSize) + 1
   const solid = new Uint8Array(columns * rows)
+  const floor = new Uint8Array(columns * rows)
   const low = new Float32Array(columns * rows).fill(Infinity)
   const high = new Float32Array(columns * rows).fill(-Infinity)
   const mark = (x: number, z: number, value: number) => {
@@ -63,7 +65,7 @@ export function rasteriseShell(
     const nz = ux * vy - uy * vx
     const length = Math.hypot(nx, ny, nz) || 1
     const vertical = Math.abs(ny / length) < 0.3
-    if (vertical) {
+    if (vertical && bottom < floorTop + furnitureTop) {
       const steps = Math.ceil(
         Math.max(Math.hypot(ux, uz), Math.hypot(vx, vz)) / (cellSize / 2),
       )
@@ -81,7 +83,23 @@ export function rasteriseShell(
         }
       continue
     }
-    if (!vertical && bottom > furnitureTop && peak < 72) {
+    if (vertical) continue
+    if (peak <= floorTop + 4) {
+      const minX = Math.min(...xs)
+      const maxTriX = Math.max(...xs)
+      const minZ = Math.min(...zs)
+      const maxTriZ = Math.max(...zs)
+      for (let x = minX; x <= maxTriX; x += cellSize / 2)
+        for (let z = minZ; z <= maxTriZ; z += cellSize / 2) {
+          const column = Math.floor(x / cellSize)
+          const row = Math.floor(z / cellSize)
+          if (column < 0 || row < 0 || column >= columns || row >= rows)
+            continue
+          if (inside(x, z, xs, zs)) floor[row * columns + column] = 1
+        }
+      continue
+    }
+    if (bottom > furnitureTop && peak < 72) {
       const minX = Math.min(...xs)
       const maxTriX = Math.max(...xs)
       const minZ = Math.min(...zs)
@@ -98,7 +116,7 @@ export function rasteriseShell(
     )
       solid[cell] = wall
   dropSlivers(solid, columns, rows)
-  return { columns, rows, originX, originZ, solid }
+  return { columns, rows, originX, originZ, solid, floor }
 }
 
 function dropSlivers(solid: Uint8Array, columns: number, rows: number) {
