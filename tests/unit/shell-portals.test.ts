@@ -9,6 +9,29 @@ import {
 } from '../../src/engine/shell-portals.ts'
 import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
 
+test('Operations freestanding pillars are absent from shell geometry', async () => {
+  const bytes = readFileSync('public/assets/world/ground-floor-shell.glb')
+  const { scene } = await new GLTFLoader().parseAsync(
+    bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
+    '',
+  )
+  scene.updateMatrixWorld(true)
+  for (const [x, z] of [
+    [164, 492],
+    [340, 492],
+    [164, 676],
+    [344, 676],
+  ]) {
+    const ray = new Raycaster(
+      new Vector3(x, 200, z),
+      new Vector3(0, -1, 0),
+      0,
+      180,
+    )
+    assert.equal(ray.intersectObject(scene).length, 0, `pillar at ${x},${z}`)
+  }
+})
+
 test('authored passages have real openings and keep the adjoining walls', async () => {
   const bytes = readFileSync('public/assets/world/ground-floor-shell.glb')
   const { scene } = await new GLTFLoader().parseAsync(
@@ -37,6 +60,15 @@ test('authored passages have real openings and keep the adjoining walls', async 
     'diagonal extension does not cover the walkway',
   )
   openShellPortals(scene, doors)
+  const frames = scene.getObjectByName('Open passage frames')!
+  assert.equal(
+    frames.children.length,
+    doors.filter((door) => door.frame !== false).length,
+  )
+  assert(
+    !frames.children.some((frame) => frame.position.z > 848),
+    'server room has no passage frame',
+  )
   scene.updateMatrixWorld(true)
   const ray = new Raycaster()
   for (const { x, y, width, height, axis } of doors) {

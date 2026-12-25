@@ -9,18 +9,20 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   await expect(open).toBeEnabled({ timeout: 30_000 })
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await open.click()
-  await sql.fill("UPDATE world.objects SET x = 656, y = 48 WHERE id = 'player'")
+  await sql.fill(
+    "UPDATE world.objects SET x = 1312, y = 816 WHERE id = 'player'",
+  )
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
   })
   await page.getByRole('button', { name: 'Close editor' }).click()
-  await page.getByRole('button', { name: 'Inspect Ground Floor Lift' }).click()
+  await page.getByRole('button', { name: 'Inspect Other Lift' }).click()
   const tokens = page.getByRole('region', { name: 'SQL predictions' })
   const token = (name: string) =>
     tokens.getByRole('button', { name, exact: true })
   await expect(token("'closed'")).toHaveCount(0)
-  await expect(page.getByRole('cell', { name: 'lift-01' })).toBeVisible({
+  await expect(page.getByRole('cell', { name: 'lift-02' })).toBeVisible({
     timeout: 15_000,
   })
   const clear = page.getByRole('button', { name: 'Clear SQL' })
@@ -35,13 +37,13 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
     'WHERE',
     'elevator_id',
     '=',
-    "'lift-01'",
+    "'lift-02'",
     ';',
   ]) {
     await token(name).click()
   }
   await expect(sql).toHaveValue(
-    "SELECT door_state FROM ground_floor.elevators WHERE elevator_id = 'lift-01';",
+    "SELECT door_state FROM ground_floor.elevators WHERE elevator_id = 'lift-02';",
   )
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(
@@ -58,7 +60,7 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
     'WHERE',
     'elevator_id',
     '=',
-    "'lift-01'",
+    "'lift-02'",
   ]) {
     await token(name).click()
   }

@@ -16,7 +16,7 @@ const grid = rasteriseShell(
 )
 
 test('shell grid covers the shell footprint', () => {
-  assert.equal(grid.columns, Math.ceil(1442 / cellSize) + 1)
+  assert.equal(grid.columns, Math.ceil(1426 / cellSize) + 1)
   assert.equal(grid.rows, Math.ceil(1132 / cellSize) + 1)
 })
 

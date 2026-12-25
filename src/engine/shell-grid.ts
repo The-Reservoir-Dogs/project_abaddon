@@ -275,6 +275,20 @@ export function planShellGrid(
   shell: NonNullable<FloorPlan['shell']>,
 ) {
   const grid = carveDoors(rasteriseShell(glbPositions(buffer)), shell.doors)
+  for (const { x, y, width, height } of shell.infillFloors ?? []) {
+    const left = Math.max(0, Math.floor((x - grid.originX) / cellSize))
+    const top = Math.max(0, Math.floor((y - grid.originZ) / cellSize))
+    const right = Math.min(
+      grid.columns,
+      Math.ceil((x + width - grid.originX) / cellSize),
+    )
+    const bottom = Math.min(
+      grid.rows,
+      Math.ceil((y + height - grid.originZ) / cellSize),
+    )
+    for (let row = top; row < bottom; row++)
+      grid.floor.fill(1, row * grid.columns + left, row * grid.columns + right)
+  }
   for (const { x, y, width, height } of shell.infillWalls ?? []) {
     const left = Math.max(0, Math.floor((x - grid.originX) / cellSize))
     const top = Math.max(0, Math.floor((y - grid.originZ) / cellSize))

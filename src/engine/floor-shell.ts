@@ -169,6 +169,26 @@ export function createFloorShell(source: FloorPlan) {
   let disposed = false
   const extra: InstancedMesh[] = []
   const owned: (BufferGeometry | Material)[] = []
+  for (const { x, y, width, height } of source.shell?.infillFloors ?? []) {
+    const geometry = new PlaneGeometry(width, height)
+    const material = new MeshStandardMaterial({
+      name: 'grate',
+      color: 0x7f8d99,
+    })
+    const floor = new Mesh(geometry, material)
+    floor.rotation.x = -Math.PI / 2
+    floor.position.set(
+      x + width / 2,
+      source.shell?.deckY ?? 6.34,
+      y + height / 2,
+    )
+    floor.receiveShadow = true
+    floor.updateMatrixWorld(true)
+    surfaces.apply(floor, material)
+    floor.material = tierMaterial(material)
+    owned.push(geometry, floor.geometry, material, floor.material)
+    root.add(floor)
+  }
   if (source.shell?.infillWalls?.length) {
     const cap = tierMaterial(new MeshStandardMaterial({ color: 0x7895ad }))
     owned.push(cap)

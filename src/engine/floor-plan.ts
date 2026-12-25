@@ -1,5 +1,5 @@
 export type Footprint = { x: number; y: number; width: number; height: number }
-export type ShellDoor = Footprint & { axis: 'x' | 'y' }
+export type ShellDoor = Footprint & { axis: 'x' | 'y'; frame?: boolean }
 
 export type FloorPlan = {
   rooms: readonly (Footprint & {
@@ -20,6 +20,7 @@ export type FloorPlan = {
     deckY?: number
     doors: readonly ShellDoor[]
     infillWalls?: readonly Footprint[]
+    infillFloors?: readonly Footprint[]
   }
 }
 
