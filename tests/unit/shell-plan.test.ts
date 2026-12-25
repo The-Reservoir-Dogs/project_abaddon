@@ -16,6 +16,12 @@ test('the north bulkhead closes the exposed floor edge', () => {
   assert(!shellBlocks(grid, { ...area, y: 248 }))
 })
 
+test('the central passage fits the full player with room to steer', () => {
+  for (const x of [688, 704, 720])
+    for (let y = 434; y <= 514; y += 4)
+      assert(!shellBlocks(grid, { x, y, width: 32, height: 40 }), `${x},${y}`)
+})
+
 test('every Ground Floor room is reachable inside the shell', () => {
   const step = 8
   const stand = (x: number, y: number) =>
