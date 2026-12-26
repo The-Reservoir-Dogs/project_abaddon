@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { openMenu } from './story.ts'
 
 test('a row converted to player clears its old object anchor', async ({
   page,
@@ -112,6 +113,8 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
       timeout: 15_000,
     })
     await expect(run).toBeDisabled()
+    await page.getByRole('button', { name: 'Close editor' }).click()
+    await openMenu(page)
     await expect(
       page.getByRole('button', { name: 'Reset Ground Floor' }),
     ).toBeDisabled()

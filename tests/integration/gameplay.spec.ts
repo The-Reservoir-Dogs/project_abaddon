@@ -46,6 +46,11 @@ test('Episode 1 follows the story order and checks results, not query text', asy
     )
     return {
       order: guidance.map((step) => step.id),
+      objective: [
+        guidance[2].mission,
+        guidance[2].title,
+        guidance[2].anchor.id,
+      ],
       speakers: guidance.map((step) => step.speaker),
       grading: guidance.some((step) =>
         Object.keys(step).some((key) => /expected|precondition/.test(key)),
@@ -58,6 +63,7 @@ test('Episode 1 follows the story order and checks results, not query text', asy
     }
   })
   expect(outcome).toEqual({
+    objective: ['The Revelation', 'Find the database server', 'server-01'],
     order: [
       'desktop-message',
       'zolom-contact',

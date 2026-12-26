@@ -4,6 +4,8 @@ import groundMissions from '../floors/ground-floor/missions.sql?raw'
 
 export type Guidance = {
   id: string
+  mission: string
+  title: string
   speaker: 'Anonymous' | 'Zolom'
   text: string[]
   anchor: { source: string; id: string }
@@ -24,6 +26,8 @@ export type Criterion = {
 
 type Row = {
   id: string
+  mission: string
+  title: string
   kind: string
   speaker: string
   text: string[]
@@ -43,6 +47,8 @@ const speakers = ['Anonymous', 'Zolom'] as const
 function validRow(row: Row) {
   return (
     typeof row.id === 'string' &&
+    typeof row.mission === 'string' &&
+    typeof row.title === 'string' &&
     kinds.some((kind) => kind === row.kind) &&
     speakers.some((speaker) => speaker === row.speaker) &&
     Array.isArray(row.text) &&
@@ -67,15 +73,17 @@ async function loadRows(floorId: string) {
          SELECT unlock.unlocks_mission_id, ordered.step + 1
          FROM ordered JOIN unlocks AS unlock USING (mission_id)
        )
-       SELECT ordered.mission_id AS id, checkpoint.kind,
+       SELECT ordered.mission_id AS id, parent.title AS mission, mission.title, checkpoint.kind,
               (SELECT speaker FROM dialogue WHERE mission_id = ordered.mission_id ORDER BY sort_order LIMIT 1) AS speaker,
               ARRAY(SELECT text FROM dialogue WHERE mission_id = ordered.mission_id ORDER BY sort_order) AS text,
               anchor.source, anchor.asset_id, checkpoint.action_label, checkpoint.suggested_sql,
               checkpoint.expected_sql, checkpoint.precondition_sql,
               checkpoint.requires_player_parameter, checkpoint.requires_lift_range
        FROM ordered
-       JOIN checkpoints AS checkpoint USING (mission_id)
-       JOIN anchors AS anchor USING (mission_id)
+       JOIN missions AS mission ON mission.mission_id = ordered.mission_id
+       JOIN missions AS parent ON parent.mission_id = mission.parent_mission_id
+       JOIN checkpoints AS checkpoint ON checkpoint.mission_id = ordered.mission_id
+       JOIN anchors AS anchor ON anchor.mission_id = ordered.mission_id
        ORDER BY ordered.step`,
       [floorId],
     )
@@ -89,6 +97,8 @@ async function loadRows(floorId: string) {
 export async function loadGuidance(floorId: string): Promise<Guidance[]> {
   return (await loadRows(floorId)).map((row) => ({
     id: row.id,
+    mission: row.mission,
+    title: row.title,
     speaker: row.speaker as Guidance['speaker'],
     text: row.text,
     anchor: { source: row.source, id: row.asset_id },

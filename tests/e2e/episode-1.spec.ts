@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { answerZolom } from './story.ts'
 
 async function runSql(page: Page, sql: string) {
   await page.getByRole('textbox', { name: 'SQL' }).fill(sql)
@@ -13,8 +14,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })
-  await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await page.getByRole('button', { name: 'Help Zolom' }).click()
+  await answerZolom(page)
   const zolom = page.getByRole('region', { name: 'Zolom' })
   await expect(zolom).toContainText('find any server in your place')
 
@@ -80,8 +80,7 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })
-  await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await page.getByRole('button', { name: 'Help Zolom' }).click()
+  await answerZolom(page)
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(page, "DELETE FROM world.objects WHERE id = 'server-01'")
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({

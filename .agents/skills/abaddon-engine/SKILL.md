@@ -52,7 +52,7 @@ This is the target design. See the [README](../../../README.md#how-the-current-b
 - Keep the third-person chase camera behind the player (`src/engine/canvas.ts`, `src/engine/gamepad.ts`). WASD and the left stick move relative to the camera, Shift runs, and Q/C or a drag turn it, without pointer lock. Keep paths, interaction targets, and gameplay state cues legible from that view.
 
 - World canvas is primary. Show SQL editor as a bottom overlay; `E` opens it from anywhere in gameplay, independent of distance to a terminal. Do not intercept typing in focused controls. Restore gameplay focus on close. Keep a keyboard-accessible open button.
-- Anchor Zolom dialogue to the active in-world CTA. First scene anchors to the player desktop; later scenes use the active terminal, lift, or other CTA. Update the anchor when the object, viewport, or view position changes; keep the bubble readable and pointing at its source. Dismiss it when its source disappears or the floor changes. Never pin dialogue to the top right.
+- Show dialogue as a subtitle at the bottom centre, one line at a time, above the SQL editor when it is open. Guide the player with the objective tracker at centre-right and the minimap route, not labels or waypoints in the world. Mark only the nearest object in interaction range, with an `i` icon. The mission `anchors` record is the guidance target; show only its room until the player enters it. When the target is missing, replace the objective with the recovery path.
 
 ## Folder structure and maintenance rules
 

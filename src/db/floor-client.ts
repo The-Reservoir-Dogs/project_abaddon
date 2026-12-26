@@ -33,11 +33,23 @@ function validQuery(query: unknown) {
 
 function isGuidance(value: unknown): value is Guidance {
   if (!value || typeof value !== 'object') return false
-  const { id, speaker, text, anchor, action, sql, playerParameter, liftRange } =
-    value as Record<string, unknown>
+  const {
+    id,
+    mission,
+    title,
+    speaker,
+    text,
+    anchor,
+    action,
+    sql,
+    playerParameter,
+    liftRange,
+  } = value as Record<string, unknown>
   const target = anchor as Record<string, unknown> | null
   return (
     typeof id === 'string' &&
+    typeof mission === 'string' &&
+    typeof title === 'string' &&
     (speaker === 'Anonymous' || speaker === 'Zolom') &&
     Array.isArray(text) &&
     text.every((line) => typeof line === 'string') &&
