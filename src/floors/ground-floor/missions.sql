@@ -63,7 +63,7 @@ WHERE elevator_id = ''lift-02'' AND door_state = ''open'' AND current_floor = 0'
 INSERT INTO anchors (mission_id, source, asset_id) VALUES
 ('desktop-message', 'desktops', 'desk-01'),
 ('zolom-contact', 'desktops', 'desk-01'),
-('find-server', 'desktops', 'desk-01'),
+('find-server', 'objects', 'server-01'),
 ('inspect-database', 'objects', 'server-01'),
 ('list-desktops', 'objects', 'server-01'),
 ('find-own-desktop', 'objects', 'server-01'),

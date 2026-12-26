@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerZolom } from './story.ts'
 
 test('the player walks straight from the opening scene through the Operations doorway', async ({
   page,
@@ -6,10 +7,7 @@ test('the player walks straight from the opening scene through the Operations do
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('./')
-  await page.getByRole('button', { name: 'Run', exact: true }).click({
-    timeout: 30_000,
-  })
-  await page.getByRole('button', { name: 'Help Zolom' }).click()
+  await answerZolom(page)
   await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
   await expect(page.getByText(/Crew Quarters exit/)).toBeVisible()
 
@@ -22,27 +20,30 @@ test('the player walks straight from the opening scene through the Operations do
   await expect(page.getByText(/Crew Quarters exit/)).toBeHidden()
 })
 
-test('third-person movement walks the player without pointer lock', async ({
+test('keys walk the player and dragging turns the view without pointer lock', async ({
   page,
 }) => {
+  test.setTimeout(60_000)
   await page.goto('./')
   const canvas = page.getByRole('img', { name: 'Game world' })
-  await expect(canvas).toBeFocused({ timeout: 30_000 })
+  await answerZolom(page)
   const inspect = page.getByRole('button', { name: 'Inspect Intake Desk' })
   await expect(inspect).toBeVisible()
-  const before = (await inspect.boundingBox())!
-  await canvas.click({ position: { x: 75, y: 210 } })
+  const icon = page.locator('#inspect-icon')
+  await expect(icon).toBeVisible()
+  const compass = page.locator('#compass')
+  const before = await compass.getAttribute('style')
+  await page.mouse.move(140, 300)
+  await page.mouse.down()
+  await page.mouse.move(245, 350, { steps: 8 })
+  await page.mouse.up()
+  await expect(compass).not.toHaveAttribute('style', before!)
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
-  await page.keyboard.down('ArrowLeft')
-  await expect
-    .poll(async () => {
-      const after = await inspect.boundingBox()
-      return after ? Math.hypot(after.x - before.x, after.y - before.y) : 999
-    })
-    .toBeGreaterThan(10)
-  await page.keyboard.up('ArrowLeft')
-  await page.keyboard.press('e')
-  await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
+  await expect(canvas).toBeFocused()
+  await page.keyboard.down('ArrowDown')
+  await expect(inspect).toBeHidden()
+  await expect(icon).toBeHidden()
+  await page.keyboard.up('ArrowDown')
 })
 
 test('walking past the Operations jamb clears a small shoulder overlap', async ({
@@ -69,29 +70,6 @@ test('walking past the Operations jamb clears a small shoulder overlap', async (
   } finally {
     await page.keyboard.up('s')
   }
-})
-
-test('dragging the mouse changes the view without capturing the cursor', async ({
-  page,
-}) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('./')
-  const canvas = page.getByRole('img', { name: 'Game world' })
-  await expect(canvas).toBeFocused({ timeout: 30_000 })
-  const inspect = page.getByRole('button', { name: 'Inspect Intake Desk' })
-  const before = await inspect.boundingBox()
-  expect(before).not.toBeNull()
-  await page.mouse.move(140, 400)
-  await page.mouse.down()
-  await page.mouse.move(245, 450, { steps: 8 })
-  await page.mouse.up()
-  await expect
-    .poll(async () => {
-      const next = await inspect.boundingBox()
-      return next ? Math.hypot(next.x - before!.x, next.y - before!.y) : 0
-    })
-    .toBeGreaterThan(20)
-  expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
 })
 
 test('unmapped Kzly gamepad walks through a portal and controls SQL', async ({
@@ -174,6 +152,7 @@ test('nearby NPC opens its own SQL row for inspection', async ({ page }) => {
     timeout: 15_000,
   })
   await page.getByRole('button', { name: 'Close editor' }).click()
+  await answerZolom(page)
   await page.getByRole('button', { name: 'Inspect Nora' }).click()
   await expect(page.getByText('Nora · world.npcs')).toBeVisible()
   await expect(

@@ -69,6 +69,7 @@ import {
 } from './wander.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 import { passageCorrection } from './passage.ts'
+import { routeField, traceRoute, type RouteField } from './route.ts'
 
 // Keep the chase eye under the roof with room for its underside in the frame.
 const cameraDistance = 142
@@ -228,6 +229,16 @@ export function createCanvas(
   let walls: Footprint[] = []
   let viewWalls: Box3[] = []
   let grid: ShellGrid | undefined
+  let running = false
+  let guidance:
+    | {
+        scene: readonly SceneObject[]
+        object: SceneObject
+        room: FloorPlan['rooms'][number] | undefined
+        grid: ShellGrid | undefined
+        field: RouteField | undefined
+      }
+    | undefined
 
   function usePlan(next: FloorPlan) {
     const isGround = next.shell?.asset === 'ground-floor-shell'
@@ -299,19 +310,30 @@ export function createCanvas(
   }
   usePlan(initialPlan)
 
+  function distanceBetween(a: Footprint, b: Footprint) {
+    return Math.hypot(
+      Math.max(b.x - a.x - a.width, a.x - b.x - b.width, 0),
+      Math.max(b.y - a.y - a.height, a.y - b.y - b.height, 0),
+    )
+  }
+
   function distanceToPlayer(object: SceneObject, at: { x: number; y: number }) {
     if (!player) return Infinity
-    const dx = Math.max(
-      at.x - position.x - player.width,
-      position.x - at.x - object.width,
-      0,
+    const { width, height } = object
+    return distanceBetween(
+      { ...position, width: player.width, height: player.height },
+      { x: at.x, y: at.y, width, height },
     )
-    const dy = Math.max(
-      at.y - position.y - player.height,
-      position.y - at.y - object.height,
-      0,
+  }
+
+  function roomAt({ x, y }: { x: number; y: number }) {
+    return plan.rooms.find(
+      (room) =>
+        x >= room.x &&
+        x < room.x + room.width &&
+        y >= room.y &&
+        y < room.y + room.height,
     )
-    return Math.hypot(dx, dy)
   }
 
   function canMove(
@@ -609,6 +631,7 @@ export function createCanvas(
         stepPlayer(player, 'y', vz / steps)
       }
       const moved = Math.hypot(position.x - beforeX, position.y - beforeY)
+      running = sprint && moved > 0
       if (moved > 0)
         avatar.rotation.y = turnToward(
           avatar.rotation.y,
@@ -700,16 +723,7 @@ export function createCanvas(
   return {
     ready,
     currentRoom() {
-      if (!player) return undefined
-      const x = position.x + player.width / 2
-      const y = position.y + player.height / 2
-      return plan.rooms.find(
-        (room) =>
-          x >= room.x &&
-          x < room.x + room.width &&
-          y >= room.y &&
-          y < room.y + room.height,
-      )
+      return player && roomAt(centre(player, position))
     },
     apply(objects: readonly SceneObject[], nextPlan = plan) {
       initialized = true
@@ -820,11 +834,68 @@ export function createCanvas(
       }
       return closest
     },
-    anchor(target: ObjectRef, edge: 'top' | 'bottom' = 'top') {
+    view() {
+      if (!player) return undefined
+      return {
+        ...centre(player, position),
+        yaw: viewAngle.yaw,
+        heading: avatar.rotation.y,
+        running,
+        plan,
+        grid,
+        objects: [...handles].map(([key, { object }]) => ({
+          object,
+          at: npcs.get(key) ?? object,
+        })),
+      }
+    },
+    guide(target: ObjectRef) {
+      const key = objectKey(target)
+      const object = previous.find((item) => objectKey(item) === key)
+      if (!player || !object) return undefined
+      const body = player
+      const goal = centre(object, object)
+      const home = roomAt(goal)
+      const room = home === roomAt(centre(body, position)) ? undefined : home
+      if (
+        guidance?.scene !== previous ||
+        guidance.object !== object ||
+        guidance.room !== room ||
+        guidance.grid !== grid
+      )
+        guidance = {
+          scene: previous,
+          object,
+          room,
+          grid,
+          field:
+            grid &&
+            routeField(
+              grid,
+              previous.filter((item) => item.solid),
+              body,
+              (area) =>
+                room
+                  ? roomAt(centre(area, area)) === room
+                  : distanceBetween(area, object) <= interactionRadius &&
+                    !wallBetween(grid!, centre(area, area), goal),
+            ),
+        }
+      return {
+        object,
+        room,
+        route: guidance.field
+          ? traceRoute(guidance.field, position).map((step) =>
+              centre(body, step),
+            )
+          : [],
+      }
+    },
+    anchor(target: ObjectRef) {
       const visual = handles.get(objectKey(target))?.visual
       if (!visual) return undefined
       const point = visual.root.position.clone()
-      point.y += edge === 'top' ? visual.top : Math.min(32, visual.top)
+      point.y += visual.top
       if (behindWall(camera.position, point)) return undefined
       point.project(camera)
       if (point.z < -1 || point.z > 1) return undefined

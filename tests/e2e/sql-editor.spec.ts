@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerZolom } from './story.ts'
 
 test('nearby lift tokens build runnable SQL with click and drag', async ({
   page,
@@ -17,6 +18,7 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
     timeout: 15_000,
   })
   await page.getByRole('button', { name: 'Close editor' }).click()
+  await answerZolom(page)
   await page.getByRole('button', { name: 'Inspect Other Lift' }).click()
   const tokens = page.getByRole('region', { name: 'SQL predictions' })
   const token = (name: string) =>

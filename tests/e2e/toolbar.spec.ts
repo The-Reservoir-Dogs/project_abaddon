@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerZolom } from './story.ts'
 
 test('Zolom dialogue leaves the SQL toolbar clickable', async ({ page }) => {
   test.setTimeout(60_000)
@@ -7,12 +8,20 @@ test('Zolom dialogue leaves the SQL toolbar clickable', async ({ page }) => {
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })
-  await page.getByRole('button', { name: 'Run', exact: true }).click()
-  await page.getByRole('button', { name: 'Help Zolom' }).click()
+  await answerZolom(page)
   await expect(page.getByRole('region', { name: 'Zolom' })).toContainText(
     'find any server in your place',
   )
 
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
-  await expect(page.getByRole('textbox', { name: 'SQL' })).toBeVisible()
+  const editor = page.getByRole('form', { name: 'Database editor' })
+  await expect(editor).toBeVisible()
+  await expect
+    .poll(async () => {
+      const subtitle = (await page
+        .getByRole('region', { name: 'Zolom' })
+        .boundingBox())!
+      return subtitle.y + subtitle.height - (await editor.boundingBox())!.y
+    })
+    .toBeLessThanOrEqual(0)
 })

@@ -18,17 +18,32 @@ import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
 import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
 import { activeSlot, bindSaveButtons } from './game/save-transfer.ts'
-import { element, overlayTop, place, showResult } from './ui/overlays.ts'
+import { createMinimap } from './ui/minimap.ts'
+import { element, showResult } from './ui/overlays.ts'
 import './ui/game.css'
 
 const canvas = element<HTMLCanvasElement>('world')
+const hud = element('hud')
 const status = element('status')
-const toolbar = element('controls')
+const menu = element<HTMLDialogElement>('menu')
+const floorName = element('floor-name')
 const roomName = element('room-name')
 const roomHint = element('room-hint')
 const dialogue = element('dialogue')
 const speaker = element('speaker')
 const lines = element('lines')
+const nextLine = element<HTMLButtonElement>('next-line')
+const storyLabel = element('story-label')
+const worldLabel = element('world-label')
+const objective = element('objective')
+const missionTitle = element('mission-title')
+const objectiveText = element('objective-text')
+const minimapFrame = element('minimap')
+const minimap = createMinimap(
+  element<HTMLCanvasElement>('minimap-canvas'),
+  element('compass'),
+)
+const inspectIcon = element('inspect-icon')
 const objectSource = element('object-source')
 const inspector = element('object-inspector')
 const browseTable = element<HTMLButtonElement>('browse-table')
@@ -50,6 +65,7 @@ const queryStatus = element('query-status')
 const results = element('results')
 const parameter = element('parameter')
 const floorTitle = element('floor-title')
+const connection = element('connection')
 const saveId = activeSlot()
 let floorId: keyof typeof floorCatalog = groundFloor
 let progress = emptyProgress()
@@ -64,6 +80,8 @@ let waitingForLift = false
 let action:
   { id: string; label: string; key: string; source: string } | undefined
 let lastDialogue = ''
+let lastLine = ''
+let lineIndex = 0
 let disposed = false
 
 const beat = () =>
@@ -94,24 +112,6 @@ const missingAnchor = () => {
         ),
     )
 }
-const playerAnchor = () => {
-  const player = scene.find((object) => object.kind === 'player')
-  return player && engine.anchor(player)
-}
-const visibleAnchor = (
-  target: Parameters<typeof engine.anchor>[0],
-  edge?: 'top' | 'bottom',
-) => {
-  const point = engine.anchor(target, edge) ??
-    playerAnchor() ?? {
-      x: innerWidth / 2,
-      y: innerHeight / 2,
-    }
-  return {
-    x: Math.max(80, Math.min(innerWidth - 80, point.x)),
-    y: Math.max(160, Math.min(innerHeight - 120, point.y)),
-  }
-}
 const liftAnchor = () => guidanceAnchor('operate-lift')
 const serverAnchor = () => guidanceAnchor('inspect-database')
 const request = (
@@ -122,6 +122,16 @@ const request = (
 const closeButton = element<HTMLButtonElement>('close-editor')
 let heldButtons: boolean[] = []
 let stickTilted = false
+const menuArrows: Partial<Record<string, readonly [number, number]>> = {
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+}
+const openDialog = () =>
+  document.querySelector<HTMLDialogElement>('dialog[open]') ?? undefined
+const gameplayActive = () =>
+  ready && !disposed && !waitingForLift && editor.hidden && !openDialog()
 const engine = (() => {
   try {
     return createCanvas(
@@ -131,29 +141,31 @@ const engine = (() => {
         updateOverlays()
         updateGamepad(pad)
       },
-      () =>
-        ready &&
-        !disposed &&
-        !waitingForLift &&
-        editor.hidden &&
-        !resetDialog.open,
+      gameplayActive,
     )
   } catch (error) {
+    status.dataset.error = 'true'
     status.textContent = error instanceof Error ? error.message : String(error)
     throw error
   }
 })()
 
+function dialogueChoice() {
+  if (dialogue.hidden) return undefined
+  return [nextLine, storyAction].find((button) => !button.hidden)
+}
+
+function interact() {
+  const choice = dialogueChoice()
+  if (choice && dialogue.dataset.focused === 'true') choice.click()
+  else if (!worldAction.hidden) worldAction.click()
+}
+
 function updateGamepad(pad: GamepadInput | undefined) {
   const buttons = pad?.buttons.map((button) => button.pressed) ?? []
   const pressed = (index: number) =>
     Boolean(buttons[index] && !heldButtons[index])
-  const [confirm, back, story, open] = [
-    pressed(0),
-    pressed(1),
-    pressed(2),
-    pressed(3),
-  ]
+  const [confirm, back, story, open, pause] = [0, 1, 2, 3, 9].map(pressed)
   const [, , x = 0, y = 0] = pad?.axes ?? []
   const tilt = Math.max(Math.abs(x), Math.abs(y))
   const stickMove = !stickTilted && tilt >= 0.6
@@ -167,23 +179,68 @@ function updateGamepad(pad: GamepadInput | undefined) {
         Number(pressed(13)) - Number(pressed(12)),
       ]
   heldButtons = buttons
-  if (!ready || disposed || resetDialog.open) return
-  if (!editor.hidden) {
-    if (back || open) closeEditor()
-    else if (dx || dy) moveEditorFocus(editor, dx, dy)
+  if (!ready || disposed) return
+  const dialog = openDialog()
+  const panel = dialog ?? (editor.hidden ? undefined : editor)
+  if (panel) {
+    if (back || (dialog ? dialog === menu && pause : open)) {
+      if (dialog) dialog.close()
+      else closeEditor()
+    } else if (dx || dy) moveEditorFocus(panel, dx, dy)
     else if (
       confirm &&
-      editor.contains(document.activeElement) &&
+      panel.contains(document.activeElement) &&
       document.activeElement instanceof HTMLButtonElement
     ) {
       document.activeElement.click()
     }
     return
   }
-  if (open) showEditor(action?.key === 'lift')
-  else if (confirm && !worldAction.hidden) worldAction.click()
-  else if ((confirm || story) && !dialogue.hidden && !storyAction.hidden)
-    storyAction.click()
+  if (pause) menu.showModal()
+  else if (open) showEditor(action?.key === 'lift')
+  else if (confirm) interact()
+  else if (story) dialogueChoice()?.click()
+}
+
+function updateDialogue(
+  missing: ReturnType<typeof missingAnchor>,
+  current: Guidance | undefined,
+) {
+  const key = waitingForLift
+    ? ''
+    : missing
+      ? `missing:${missing.id}`
+      : (current?.id ?? '')
+  if (key !== lastDialogue) {
+    lastDialogue = key
+    lineIndex = 0
+    lastLine = ''
+  }
+  const text = missing
+    ? [
+        `The ${labels.get(missing.id) ?? missing.id} is gone, so we can’t go on. Reset the floor to put it back.`,
+      ]
+    : (current?.text ?? [])
+  const line = key ? (text[lineIndex] ?? '') : ''
+  const lineKey = `${key}:${lineIndex}`
+  if (lineKey !== lastLine) {
+    lastLine = lineKey
+    speaker.textContent = current?.speaker ?? 'Zolom'
+    lines.textContent = line
+    dialogue.hidden = !line
+    const more = lineIndex < text.length - 1
+    const label = missing ? 'Reset floor' : current?.action
+    nextLine.hidden = !more
+    storyAction.hidden = more || !label
+    storyLabel.textContent = label ?? ''
+    objective.hidden = !line
+    objective.dataset.alert = String(Boolean(missing))
+    minimapFrame.dataset.alert = String(Boolean(missing))
+    missionTitle.textContent = (current ?? beat())?.mission ?? ''
+    objectiveText.textContent = missing
+      ? `${labels.get(missing.id) ?? missing.id} missing`
+      : (current?.title ?? '')
+  }
 }
 
 function updateOverlays() {
@@ -196,61 +253,13 @@ function updateOverlays() {
   roomHint.hidden = !hint || !editor.hidden
   const missing = missingAnchor()
   const current = missing ? undefined : beat()
+  updateDialogue(missing, current)
   const lift =
     current?.liftRange && engine.nearest('operate-lift', liftAnchor())
-  const storyAnchor =
-    current?.liftRange && !lift ? serverAnchor() : current?.anchor
-  const fallback = missing && beat()?.anchor
-  const storyPoint = waitingForLift
-    ? undefined
-    : missing
-      ? fallback && engine.anchor(fallback)
-      : storyAnchor && visibleAnchor(storyAnchor)
-  const showStory =
-    storyPoint &&
-    storyPoint.x >= 0 &&
-    storyPoint.x <= innerWidth &&
-    storyPoint.y >= 0 &&
-    storyPoint.y <= innerHeight
-  const key = showStory
-    ? missing
-      ? `missing:${missing.id}`
-      : (current?.id ?? '')
-    : ''
-  if (key !== lastDialogue) {
-    lastDialogue = key
-    dialogue.dataset.anonymous = String(current?.id === 'desktop-message')
-    speaker.textContent = current?.speaker ?? 'Zolom'
-    const text = !showStory
-      ? []
-      : missing
-        ? [
-            `The ${labels.get(missing.id) ?? missing.id} is gone, so we can’t go on. Reset the floor to put it back.`,
-          ]
-        : (current?.text ?? [])
-    lines.replaceChildren(
-      ...text.map((value) => {
-        const line = document.createElement('p')
-        line.textContent = value
-        return line
-      }),
-    )
-    const label = missing ? 'Reset floor' : current?.action
-    storyAction.hidden = !showStory || !label
-    storyAction.textContent = label ?? ''
-  }
-  const ceiling = editor.hidden
-    ? innerHeight
-    : editor.getBoundingClientRect().top - 6
-  const toolbarBounds = toolbar.getBoundingClientRect()
-  place(dialogue, storyPoint, ceiling, toolbarBounds)
   const terminal =
     current?.id === 'find-server' &&
     engine.nearest('open-db-editor', serverAnchor())
-  const prop =
-    (current?.action && engine.nearest('inspect', current.anchor)) ||
-    engine.nearest('inspect')
-  const candidate = terminal || lift || prop
+  const candidate = terminal || lift || engine.nearest('inspect')
   const keyForAction = terminal ? 'server' : lift ? 'lift' : 'inspect'
   action = candidate ? { ...candidate, key: keyForAction } : undefined
   if (action) {
@@ -259,33 +268,24 @@ function updateOverlays() {
       : lift
         ? 'Open Lift Command'
         : `Inspect ${action.label || action.id}`
-    if (worldAction.textContent !== label) worldAction.textContent = label
+    if (worldLabel.textContent !== label) worldLabel.textContent = label
   }
-  const point =
-    action && editor.hidden && !waitingForLift
-      ? visibleAnchor(action, 'bottom')
-      : undefined
-  place(
-    worldAction,
-    point && { x: point.x, y: point.y + 44 },
-    ceiling,
-    toolbarBounds,
+  const waiting = Boolean(dialogueChoice()) && !missing
+  worldAction.hidden = !action || !editor.hidden || waitingForLift || waiting
+  dialogue.dataset.focused = String(
+    editor.hidden && (waiting || worldAction.hidden),
   )
-  if (!worldAction.hidden && !dialogue.hidden) {
-    const button = worldAction.getBoundingClientRect()
-    const bubble = dialogue.getBoundingClientRect()
-    if (
-      button.left < bubble.right &&
-      button.right > bubble.left &&
-      button.top < bubble.bottom + 10 &&
-      button.bottom > bubble.top - 10
-    ) {
-      const below = bubble.bottom + 12
-      const above = bubble.top - button.height - 12
-      const top = overlayTop(button.left, button.right, toolbarBounds)
-      worldAction.style.top = `${below + button.height <= ceiling - 8 ? below : Math.max(top, above)}px`
-    }
-  }
+  const view = engine.view()
+  if (view && editor.hidden)
+    minimap.draw(
+      view,
+      current && !waitingForLift ? engine.guide(current.anchor) : undefined,
+    )
+  const point =
+    action && !worldAction.hidden ? engine.anchor(action) : undefined
+  inspectIcon.hidden = !point
+  if (point)
+    inspectIcon.style.transform = `translate(${point.x}px, ${Math.max(point.y, 48)}px)`
 }
 
 function controlsLocked() {
@@ -298,6 +298,7 @@ function refreshControls() {
   runButton.disabled = locked
   browseTable.disabled = locked
   storyAction.disabled = locked
+  connection.textContent = recoveryRequired ? 'Offline' : 'Connected'
   worldAction.disabled = locked
   resetButton.disabled = locked
   refreshSaveButtons()
@@ -327,14 +328,22 @@ function showEditor(prefill = false) {
       : undefined,
   )
   editor.hidden = false
+  hud.dataset.editor = 'open'
   floorTitle.textContent = floorCatalog[floorId].title
   parameter.hidden = !beat()?.playerParameter
   parameter.textContent = `$1: ${playerName}`
   sql.focus()
 }
 
+function showFloor() {
+  floorName.textContent = floorCatalog[floorId].title
+  status.textContent = ''
+  delete status.dataset.error
+}
+
 function closeEditor() {
   editor.hidden = true
+  delete hud.dataset.editor
   inspector.hidden = true
   canvas.focus()
 }
@@ -362,20 +371,23 @@ async function enterSecondFloor() {
   sql.value = ''
   results.replaceChildren()
   queryStatus.textContent = ''
-  status.textContent = floorCatalog[floorId].title
+  showFloor()
   closeEditor()
 }
 
 async function perform(task: () => Promise<void>, output = status) {
   if (controlsLocked()) return
   busy = true
+  delete output.dataset.error
   refreshControls()
   try {
     await task()
   } catch (error) {
+    output.dataset.error = 'true'
     if (error instanceof FloorDisconnectedError) {
       recoveryRequired = true
       status.textContent = error.message
+      status.dataset.error = 'true'
     }
     output.textContent = progress.resetPending
       ? 'Ground Floor reset pending. Reload to finish recovery.'
@@ -397,7 +409,8 @@ storyAction.onclick = () => {
   void perform(async () => {
     const current = beat()
     if (current?.action) await complete(current.id)
-    canvas.focus()
+    if (editor.hidden) canvas.focus()
+    else sql.focus()
   })
 }
 
@@ -505,19 +518,43 @@ const refreshSaveButtons = bindSaveButtons(
     },
     release: () => store.close(),
     report: (message) => {
+      delete status.dataset.error
       status.textContent = message
     },
   },
 )
 
 openButton.onclick = () => showEditor()
+element('open-menu').onclick = () => menu.showModal()
+menu.addEventListener(
+  'click',
+  ({ target }) => {
+    if (target instanceof HTMLButtonElement) menu.close()
+  },
+  true,
+)
+menu.onclose = () => canvas.focus()
+menu.onpointermove = ({ target }) => {
+  if (target instanceof HTMLButtonElement) target.focus()
+}
+nextLine.onclick = () => {
+  lineIndex++
+  if (editor.hidden) canvas.focus()
+  else sql.focus()
+}
+new ResizeObserver(() =>
+  hud.style.setProperty('--editor-height', `${editor.offsetHeight}px`),
+).observe(editor)
 closeButton.onclick = closeEditor
 resetButton.onclick = () => {
   resetDialog.returnValue = ''
   resetDialog.showModal()
 }
 resetDialog.onclose = () => {
-  if (resetDialog.returnValue !== 'reset') return
+  if (resetDialog.returnValue !== 'reset') {
+    canvas.focus()
+    return
+  }
   void perform(async () => {
     await saveProgress({ ...progress, resetPending: true })
     const reply = await requestFloor({
@@ -530,7 +567,7 @@ resetDialog.onclose = () => {
     floorId = groundFloor
     engine.apply([])
     show(reply.objects, floorCatalog[groundFloor].plan)
-    status.textContent = floorCatalog[groundFloor].title
+    showFloor()
     sql.value = ''
     queryStatus.textContent = ''
     results.replaceChildren()
@@ -541,7 +578,14 @@ resetDialog.onclose = () => {
 window.addEventListener(
   'keydown',
   (event) => {
-    if (resetDialog.open) return
+    const dialog = openDialog()
+    if (dialog) {
+      const direction = menuArrows[event.key]
+      if (!direction) return
+      event.preventDefault()
+      moveEditorFocus(dialog, direction[0], direction[1])
+      return
+    }
     if (!editor.hidden) {
       if (event.key === 'Escape') closeEditor()
       if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -550,14 +594,18 @@ window.addEventListener(
       }
       return
     }
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      menu.showModal()
+      return
+    }
     if (
       !event.repeat &&
       (event.key === 'Enter' || event.key.toLowerCase() === 'f') &&
-      document.activeElement === canvas &&
-      !worldAction.hidden
+      document.activeElement === canvas
     ) {
       event.preventDefault()
-      worldAction.click()
+      interact()
       return
     }
     if (
@@ -593,13 +641,14 @@ try {
   else {
     if (!initial.objects) throw new Error('Missing Ground Floor scene.')
     show(initial.objects)
-    status.textContent = 'Ground Floor'
+    showFloor()
   }
   ready = true
   refreshControls()
   canvas.focus()
 } catch (error) {
   engine.destroy()
+  status.dataset.error = 'true'
   status.textContent = error instanceof Error ? error.message : String(error)
 }
 
