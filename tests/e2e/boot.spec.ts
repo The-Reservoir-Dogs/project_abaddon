@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { answerZolom, openMenu } from './story.ts'
 
 test('Ground Floor fills the viewport and the desktop contact survives reload', async ({
   page,
@@ -14,10 +15,11 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })
+  await answerZolom(page)
   await expect(
     page.getByRole('button', { name: 'Inspect Intake Desk' }),
   ).toBeVisible()
-  await page.keyboard.press('Enter')
+  await page.keyboard.press('f')
   await expect(
     page.getByText('Intake Desk · ground_floor.desktops'),
   ).toBeVisible()
@@ -32,18 +34,9 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
     'SELECT * FROM ground_floor.desktops;',
   )
   await page.getByRole('button', { name: 'Close editor' }).click()
-  await page.getByRole('button', { name: 'Run', exact: true }).click()
-  const zolom = page.getByRole('region', { name: 'Zolom' })
-  await expect(zolom).toBeVisible()
-  const bubble = (await zolom.boundingBox())!
-  const inspect = (await page
-    .getByRole('button', { name: 'Inspect Intake Desk' })
-    .boundingBox())!
-  expect(
-    inspect.y >= bubble.y + bubble.height ||
-      inspect.y + inspect.height <= bubble.y,
-  ).toBe(true)
-  await page.getByRole('button', { name: 'Help Zolom' }).click()
+  await expect(
+    page.getByRole('region', { name: 'Current objective' }),
+  ).toContainText('Find the database server')
   const nextLine = page.getByText('find any server in your place', {
     exact: false,
   })
@@ -89,12 +82,14 @@ test('Reset Ground Floor is available after departure and returns to the opening
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
   ).toBeVisible({ timeout: 30_000 })
   const reset = page.getByRole('button', { name: 'Reset Ground Floor' })
+  await openMenu(page)
   await expect(reset).toBeEnabled()
   await reset.click()
   await page.getByRole('button', { name: 'Cancel' }).click()
   await expect(
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
   ).toBeVisible()
+  await openMenu(page)
   await reset.click()
   await page.getByRole('button', { name: 'Reset floor', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible()
@@ -111,7 +106,9 @@ test('failed reset blocks writes until reload finishes recovery', async ({
   for (const afterCommit of [false, true]) {
     await page.goto('./')
     const reset = page.getByRole('button', { name: 'Reset Ground Floor' })
-    await expect(reset).toBeEnabled({ timeout: 30_000 })
+    await expect(
+      page.getByRole('button', { name: 'SQL editor (E)' }),
+    ).toBeEnabled({ timeout: 30_000 })
     await page.evaluate((afterCommit) => {
       if (afterCommit) {
         let resetSent = false
@@ -134,6 +131,7 @@ test('failed reset blocks writes until reload finishes recovery', async ({
         }
       }
     }, afterCommit)
+    await openMenu(page)
     await reset.click()
     await page.getByRole('button', { name: 'Reset floor', exact: true }).click()
     await expect(
@@ -147,9 +145,7 @@ test('failed reset blocks writes until reload finishes recovery', async ({
     ).toBeDisabled()
   }
   await page.reload()
-  await expect(
-    page.getByRole('button', { name: 'SQL editor (E)' }),
-  ).toBeEnabled({ timeout: 30_000 })
+  await answerZolom(page)
   await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await expect(
@@ -191,7 +187,7 @@ test('dialogue and inspection keep their owning table when IDs overlap', async (
     timeout: 15_000,
   })
   await page.getByRole('button', { name: 'Close editor' }).click()
-  await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible()
+  await answerZolom(page)
   await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()
   await expect(
     page.getByRole('cell', { name: 'Riley', exact: true }),
@@ -220,6 +216,7 @@ test('standard gamepad opens the nearby inspector and navigates editor controls'
       document.dispatchEvent(new CustomEvent('pad-press', { detail }))
     }, index)
   await page.goto('./')
+  await answerZolom(page)
   await expect(
     page.getByRole('button', { name: 'Inspect Intake Desk' }),
   ).toBeVisible({ timeout: 30_000 })

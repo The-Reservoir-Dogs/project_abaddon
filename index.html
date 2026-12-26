@@ -14,51 +14,68 @@
         aria-describedby="movement-controls"
         tabindex="0"
       ></canvas>
-      <p id="status" role="status">Starting engine…</p>
-      <div id="exploration">
-        <span id="room-name"></span>
-        <span id="room-hint" hidden></span>
-        <span id="movement-controls"
-          >WASD or arrows · Move &nbsp; Drag or Q/C · Look &nbsp; Shift · Run
-          &nbsp; E · SQL editor</span
-        >
-      </div>
-      <div id="controls">
-        <button id="open-editor" type="button" disabled>SQL editor (E)</button>
-        <button id="reset" type="button" disabled>Reset Ground Floor</button>
-        <button id="export-save" type="button" disabled>Export Save</button>
-        <button id="import-save" type="button" disabled>Import Save</button>
-        <input id="import-file" type="file" accept=".sql,text/plain" hidden />
-      </div>
-      <section id="dialogue" aria-labelledby="speaker" hidden>
-        <header class="speaker-card">
-          <svg
-            viewBox="0 0 16 16"
-            shape-rendering="crispEdges"
-            aria-hidden="true"
+      <div id="hud">
+        <p id="status" role="status">Starting engine…</p>
+        <span id="inspect-icon" aria-hidden="true" hidden>i</span>
+        <div id="navigation">
+          <div id="minimap">
+            <canvas
+              id="minimap-canvas"
+              role="img"
+              aria-label="Minimap"
+            ></canvas>
+            <span id="compass" aria-hidden="true"><b>N</b></span>
+          </div>
+          <div id="location">
+            <span id="floor-name" role="status"></span>
+            <span id="room-name"></span>
+            <span id="room-hint" hidden></span>
+          </div>
+          <section id="objective" aria-label="Current objective" hidden>
+            <strong id="mission-title"></strong>
+            <p>
+              <span class="objective-mark" aria-hidden="true">!</span>
+              <span id="objective-text"></span>
+            </p>
+          </section>
+        </div>
+        <div id="controls">
+          <button
+            id="open-editor"
+            type="button"
+            aria-label="SQL editor (E)"
+            disabled
           >
-            <path fill="#172329" d="M0 0h16v16H0z" />
-            <path
-              class="anonymous-portrait"
-              fill="#adbec1"
-              d="M5 3h6v1h1v4h-1v1H9v2H7V8h3V5H6v2H4V4h1zM7 12h2v2H7z"
-            />
-            <g class="zolom-portrait">
-              <path fill="#4e6b65" d="M5 2h6v1h2v3h1v6h1v4H1v-4h1V6h1V3h2z" />
-              <path fill="#243b3c" d="M5 5h6v1h1v5h-1v2H5v-2H4V6h1z" />
-              <path fill="#9de8c5" d="M5 7h2v2H5zm4 0h2v2H9z" />
-              <path fill="#678f85" d="M6 11h4v1H6z" />
-            </g>
-          </svg>
-          <strong id="speaker">Anonymous</strong>
-        </header>
-        <div id="lines" aria-live="polite" tabindex="0"></div>
-        <button id="story-action" type="button" hidden></button>
-      </section>
-      <button id="world-action" type="button" hidden></button>
+            <span>SQL</span><kbd>E</kbd>
+          </button>
+          <button id="open-menu" type="button" aria-label="Menu (Escape)">
+            <span>Menu</span><kbd>Esc</kbd>
+          </button>
+        </div>
+        <section id="dialogue" aria-labelledby="speaker" hidden>
+          <div class="choices">
+            <button id="next-line" type="button" hidden>
+              <kbd aria-hidden="true">F</kbd><span>Next</span>
+            </button>
+            <button id="story-action" type="button" hidden>
+              <kbd aria-hidden="true">F</kbd><span id="story-label"></span>
+            </button>
+          </div>
+          <div class="subtitle">
+            <strong id="speaker">Anonymous</strong>
+            <p id="lines" aria-live="polite"></p>
+          </div>
+        </section>
+        <button id="world-action" type="button" hidden>
+          <span id="world-label"></span><kbd aria-hidden="true">F</kbd>
+        </button>
+      </div>
       <form id="editor" aria-label="Database editor" hidden>
         <div class="editor-toolbar">
-          <strong id="floor-title"></strong>
+          <p class="editor-title">
+            <strong id="floor-title"></strong>
+            <span id="connection">Connected</span>
+          </p>
           <button id="close-editor" type="button">Close editor</button>
         </div>
         <div id="object-inspector" class="editor-toolbar" hidden>
@@ -93,6 +110,30 @@
           tabindex="0"
         ></div>
       </form>
+      <input id="import-file" type="file" accept=".sql,text/plain" hidden />
+      <dialog id="menu" aria-labelledby="menu-title">
+        <h2 id="menu-title"><span>Project</span> Abaddon</h2>
+        <div class="menu-actions">
+          <button autofocus type="button">Resume</button>
+          <button id="export-save" type="button" disabled>Export Save</button>
+          <button id="import-save" type="button" disabled>Import Save</button>
+          <button id="reset" type="button" disabled>Reset Ground Floor</button>
+        </div>
+        <dl id="movement-controls">
+          <dt>WASD / Arrows</dt>
+          <dd>Move</dd>
+          <dt>Drag / Q / C</dt>
+          <dd>Look</dd>
+          <dt>Shift</dt>
+          <dd>Run</dd>
+          <dt>F / Enter</dt>
+          <dd>Interact</dd>
+          <dt>E</dt>
+          <dd>SQL editor</dd>
+          <dt>Esc</dt>
+          <dd>Menu</dd>
+        </dl>
+      </dialog>
       <dialog id="reset-dialog">
         <form method="dialog">
           <p>
