@@ -53,13 +53,17 @@ test('walking past the Operations jamb clears a small shoulder overlap', async (
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await startGame(page)
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
-  await page
-    .getByRole('textbox', { name: 'SQL' })
-    .fill("UPDATE world.objects SET x = 178, y = 264 WHERE id = 'player'")
-  await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
-    timeout: 15_000,
-  })
+  for (const [statement, result] of [
+    ['DELETE FROM world.npcs', /^([2-9]|\d{2,}) row\(s\) affected\.$/],
+    [
+      "UPDATE world.objects SET x = 178, y = 264 WHERE id = 'player'",
+      '1 row(s) affected.',
+    ],
+  ] as const) {
+    await page.getByRole('textbox', { name: 'SQL' }).fill(statement)
+    await page.getByRole('button', { name: 'Run SQL' }).click()
+    await expect(page.getByText(result)).toBeVisible({ timeout: 15_000 })
+  }
   await page.getByRole('button', { name: 'Close editor' }).click()
   await expect(page.locator('#room-name')).toHaveText('01 / Crew Quarters')
   await page.keyboard.down('s')
