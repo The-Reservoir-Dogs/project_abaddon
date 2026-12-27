@@ -1,0 +1,920 @@
+<!doctype html>
+<meta charset="utf-8" />
+<style>
+  body {
+    margin: 0;
+    background: #555;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  canvas {
+    height: 255px;
+  }
+</style>
+<script type="importmap">
+  {
+    "imports": {
+      "three": "/three/build/three.module.js",
+      "three/addons/": "/three/examples/jsm/"
+    }
+  }
+</script>
+<script type="module">
+  import * as THREE from 'three'
+  import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+  import { clone } from 'three/addons/utils/SkeletonUtils.js'
+  import {
+    connected,
+    crowd,
+    drawPeople,
+    partial,
+    shadow,
+    watcher,
+  } from './people.js'
+  import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+
+  const only = new URLSearchParams(location.search).get('only')?.split(',')
+  const out = '/public/assets/cutscenes/the-revelation/'
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
+  const renderer = new THREE.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    preserveDrawingBuffer: true,
+  })
+  renderer.toneMapping = THREE.ACESFilmicToneMapping
+  const cache = new Map()
+  const load = (url) => {
+    if (!cache.has(url)) cache.set(url, loader.loadAsync(url))
+    return cache.get(url)
+  }
+  let seed = 7
+  const random = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const cyan = 0x5ef6ff
+  const red = 0xff3a32
+
+  async function prop(name, x, y, z, scale = 1, turn = 0, tilt = 0) {
+    const model = (await load(`/public/assets/world/${name}.glb`)).scene.clone()
+    model.position.set(x, y, z)
+    model.scale.setScalar(scale)
+    model.rotation.set(tilt, turn, tilt / 2)
+    return model
+  }
+
+  async function person(name, x, z, turn = 0, { height }) {
+    const url = `/public/assets/characters/${name}/${name}.glb`
+    const { scene, animations } = await load(url)
+    const model = clone(scene)
+    const measure = () => {
+      model.updateMatrixWorld(true)
+      const box = new THREE.Box3()
+      const point = new THREE.Vector3()
+      model.traverse((node) => {
+        if (!node.isMesh) return
+        node.skeleton?.update()
+        for (
+          let index = 0;
+          index < node.geometry.attributes.position.count;
+          index += 7
+        )
+          box.expandByPoint(
+            node.getVertexPosition(index, point).applyMatrix4(node.matrixWorld),
+          )
+      })
+      return box
+    }
+    const first = measure()
+    model.scale.multiplyScalar(height / (first.max.y - first.min.y))
+    model.position.y -= measure().min.y
+    const root = new THREE.Group()
+    root.add(model)
+    root.position.set(x, 0, z)
+    root.rotation.y = turn
+    const mixer = new THREE.AnimationMixer(model)
+    const action =
+      animations.find((item) => item.name.endsWith('Idle')) ?? animations[0]
+    if (action) mixer.clipAction(action).play()
+    root.pose = (frame) => {
+      mixer.setTime(((frame * 0.12) % 1) * (action?.duration ?? 0))
+      root.updateMatrixWorld(true)
+    }
+    return root
+  }
+
+  function lamp(color, power, x, y, z) {
+    const light = new THREE.PointLight(color, power, 0, 1.6)
+    light.position.set(x, y, z)
+    return light
+  }
+  function sun(color, power, x, y, z) {
+    const light = new THREE.DirectionalLight(color, power)
+    light.position.set(x, y, z)
+    return light
+  }
+
+  const pink = 0xff2f92
+  const violet = 0x8a3dff
+  const amber = 0xffa51f
+  const neon = [cyan, pink, red, amber, violet]
+  const css = (hex) => `#${hex.toString(16).padStart(6, '0')}`
+  const pick = (list) => list[Math.floor(random() * list.length)]
+  const surface = (canvas) => {
+    const map = new THREE.CanvasTexture(canvas)
+    map.colorSpace = THREE.SRGBColorSpace
+    map.anisotropy = 8
+    return map
+  }
+  const glow = (color) =>
+    new THREE.MeshBasicMaterial({ color, toneMapped: false })
+  const box = (w, h, d, material, x, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material)
+    mesh.position.set(x, y, z)
+    return mesh
+  }
+
+  function facade(w, h, wall, lit, accent) {
+    const columns = Math.max(5, Math.round(w * 1.5)),
+      rows = Math.max(6, Math.round(h * 0.95))
+    const canvas = Object.assign(document.createElement('canvas'), {
+      width: columns * 16,
+      height: rows * 16,
+    })
+    const c = canvas.getContext('2d')
+    c.fillStyle = css(wall)
+    c.fillRect(0, 0, canvas.width, canvas.height)
+    c.fillStyle = css(accent)
+    for (let row = 1; row < rows; row++)
+      for (let column = 1; column < columns - 1; column++) {
+        if (random() > lit) continue
+        c.globalAlpha = 0.45 + random() * 0.55
+        c.fillRect(column * 16 + 5, row * 16 + 4, 6, 8)
+      }
+    return new THREE.MeshBasicMaterial({
+      map: surface(canvas),
+      toneMapped: false,
+    })
+  }
+
+  function tower(
+    x,
+    z,
+    w,
+    d,
+    h,
+    {
+      base = 0,
+      lit = 0.3,
+      wall = 0x0b1828,
+      accent = pick([cyan, cyan, pink, violet, amber]),
+      strips = 1 + Math.floor(random() * 3),
+    } = {},
+  ) {
+    const group = new THREE.Group()
+    group.position.set(x, base, z)
+    const trim = new THREE.MeshBasicMaterial({ color: 0x172d42 })
+    const front = facade(w, h, wall, lit, accent),
+      side = facade(d, h, wall, lit, accent)
+    group.add(box(w, h, d, [side, side, trim, trim, front, front], 0, h / 2, 0))
+    for (const edge of [-0.5, 0.5])
+      group.add(box(w * 0.05, h, 0.5, trim, edge * w, h / 2, d / 2))
+    group.add(box(w * 1.08, 1, d * 1.08, trim, 0, h + 0.5, 0))
+    if (strips) {
+      group.add(box(w * 1.1, 0.22, d * 1.1, glow(accent), 0, h + 1.1, 0))
+      for (let strip = 1; strip <= strips; strip++)
+        group.add(
+          box(
+            0.2,
+            h * 0.94,
+            0.2,
+            glow(strip % 2 ? accent : accent === pink ? cyan : pink),
+            (strip / (strips + 1) - 0.5) * w,
+            h * 0.47,
+            d / 2 + 0.15,
+          ),
+        )
+      group.add(
+        box(w * 0.5, 2, d * 0.5, trim, 0, h + 2.2, 0),
+        box(0.16, 4, 0.16, trim, w * 0.12, h + 5, 0),
+        box(0.5, 0.5, 0.5, glow(red), w * 0.12, h + 7, 0),
+      )
+    }
+    return group
+  }
+
+  function car(x, y, z, scale, turn, color = 0x2a2438) {
+    const body = new THREE.Shape(
+      [
+        [-2.3, 0.35],
+        [2.2, 0.35],
+        [2.35, 0.7],
+        [1.1, 0.95],
+        [0.2, 1.4],
+        [-1.2, 1.4],
+        [-2.4, 1],
+      ].map(([a, b]) => new THREE.Vector2(a, b)),
+    )
+    const paint = new THREE.MeshStandardMaterial({
+      color,
+      metalness: 0.3,
+      roughness: 0.35,
+    })
+    const group = new THREE.Group()
+    const shell = new THREE.Mesh(
+      new THREE.ExtrudeGeometry(body, { depth: 1.8, bevelEnabled: false }),
+      paint,
+    )
+    shell.position.z = -0.9
+    group.add(
+      shell,
+      box(0.1, 0.16, 1.7, glow(red), -2.38, 0.85, 0),
+      box(0.12, 0.14, 1.5, glow(0xfff2cf), 2.3, 0.62, 0),
+      box(3.6, 0.1, 1.5, glow(cyan), 0, 0.28, 0),
+    )
+    group.position.set(x, y, z)
+    group.rotation.y = turn
+    group.scale.setScalar(scale)
+    return group
+  }
+
+  function palm(x, z, h, base = 0) {
+    const bark = new THREE.MeshStandardMaterial({ color: 0x241a1c }),
+      leaf = new THREE.MeshStandardMaterial({
+        color: 0x14352c,
+        side: THREE.DoubleSide,
+      })
+    const group = new THREE.Group().add(
+      new THREE.Mesh(
+        new THREE.CylinderGeometry(0.1, 0.2, h, 6).translate(0, h / 2, 0),
+        bark,
+      ),
+    )
+    for (let index = 0; index < 11; index++) {
+      const blade = new THREE.Mesh(
+        new THREE.ConeGeometry(0.28, 2.6, 3).translate(0, 1.3, 0),
+        leaf,
+      )
+      blade.position.y = h
+      blade.rotation.set(
+        0,
+        (index / 11) * Math.PI * 2,
+        1.35 + random() * 0.8,
+        'YXZ',
+      )
+      group.add(blade)
+    }
+    group.position.set(x, base, z)
+    return group
+  }
+
+  function flyover(y, z, length, turn = 0) {
+    const concrete = new THREE.MeshStandardMaterial({
+      color: 0x4b4658,
+      roughness: 0.9,
+    })
+    const group = new THREE.Group().add(
+      box(length, 1.3, 7, concrete, 0, 0, 0),
+      box(length, 0.9, 0.4, concrete, 0, 1, 3.4),
+      box(length, 0.12, 0.2, glow(amber), 0, 0.2, 3.62),
+    )
+    for (let x = -length / 2 + 6; x < length / 2; x += 17)
+      group.add(
+        box(2, y, 3, concrete, x, -y / 2, 0),
+        box(4.4, 1.2, 5, concrete, x, -1.1, 0),
+      )
+    for (let x = -length / 2 + 4; x < length / 2; x += 11)
+      group.add(
+        car(
+          x + random() * 3,
+          0.7,
+          1.4,
+          1.1,
+          random() > 0.5 ? 0 : Math.PI,
+          pick([0x7a2440, 0x24526b, 0x8a5a16]),
+        ),
+      )
+    group.position.set(0, y, z)
+    group.rotation.y = turn
+    return group
+  }
+
+  function cable(from, to, sag) {
+    const middle = new THREE.Vector3().addVectors(from, to).multiplyScalar(0.5)
+    middle.y -= sag
+    return new THREE.Mesh(
+      new THREE.TubeGeometry(
+        new THREE.QuadraticBezierCurve3(from, middle, to),
+        30,
+        0.035,
+        4,
+      ),
+      new THREE.MeshBasicMaterial({ color: 0x05060c }),
+    )
+  }
+  const placed = (mesh, x, y, z, turn = 0) => {
+    mesh.position.set(x, y, z)
+    mesh.rotation.y = turn
+    return mesh
+  }
+
+  async function skyline(z, count, spread, low, high, wide, bright) {
+    const group = new THREE.Group()
+    for (let index = 0; index < count; index++) {
+      const x =
+        (index / (count - 1) - 0.5) * spread + (random() - 0.5) * wide * 0.5
+      const h = low + random() * (high - low),
+        w = wide * (0.7 + random() * 0.6)
+      group.add(
+        tower(
+          x,
+          z,
+          w,
+          w * 0.8,
+          h + 40,
+          bright
+            ? { base: -40 }
+            : { base: -40, lit: 0.1, wall: 0x172d42, strips: 0 },
+        ),
+      )
+    }
+    return group
+  }
+
+  async function street() {
+    const road = new THREE.Group().add(
+      box(
+        60,
+        0.1,
+        160,
+        new THREE.MeshStandardMaterial({ color: 0x191a2c, roughness: 0.6 }),
+        0,
+        -0.05,
+        -60,
+      ),
+    )
+    for (let z = 2; z > -90; z -= 6)
+      road.add(box(0.22, 0.02, 2.8, glow(amber), 0, 0.02, z))
+    for (const side of [-1, 1])
+      for (let index = 0; index < 6; index++) {
+        const z = -6 - index * 14
+        road.add(
+          tower(side * 17, z, 16, 12.5, 30 + random() * 34, {
+            accent: neon[(index + (side > 0 ? 2 : 0)) % neon.length],
+          }),
+        )
+        const color = neon[(index + (side > 0 ? 2 : 0)) % neon.length]
+        road.add(
+          box(0.16, 0.16, 12.5, glow(color), side * 8.9, 0.3, z),
+          box(0.18, 30, 0.18, glow(color), side * 8.9, 15, z + 6.3),
+        )
+        for (let part = 0; part < 7; part++)
+          road.add(
+            box(
+              (0.4 + random() * 1.1) * (1 - part * 0.1),
+              0.02,
+              0.35,
+              glow(color),
+              side * (6.4 - part * 0.55) + random() * 0.4,
+              0.03,
+              z + 5 + random() * 3,
+            ),
+          )
+        road.add(
+          box(
+            0.14,
+            5.5,
+            0.14,
+            new THREE.MeshStandardMaterial({ color: 0x31304a }),
+            side * 5.8,
+            2.75,
+            z,
+          ),
+          box(2.2, 0.14, 0.3, glow(0xdffcff), side * 4.8, 5.5, z),
+        )
+      }
+    road.add(tower(0, -96, 26, 20, 74, { accent: red, strips: 4 }))
+    road.add(
+      flyover(10, -44, 70, 0.12),
+      palm(-5.6, -9, 7),
+      palm(5.9, -16, 8),
+      palm(-5.8, -28, 8),
+    )
+    road.add(
+      car(-3.2, 0, -12, 1, Math.PI / 2, 0x8a1f4a),
+      car(3.1, 0, -24, 1, Math.PI / 2, 0xb5781a),
+      car(-3, 0, -34, 1, -Math.PI / 2),
+    )
+    road.add(
+      car(4, 17, -34, 1.2, 0.5, 0xb5541a),
+      car(-3.5, 22, -48, 1.3, 2.7, 0x24526b),
+      car(0.8, 30, -60, 1.5, 0.2, 0x7a2440),
+    )
+    for (let index = 0; index < 7; index++)
+      road.add(
+        cable(
+          new THREE.Vector3(-9, 7 + random() * 5, -3 - index * 3),
+          new THREE.Vector3(9, 7 + random() * 5, -5 - index * 3),
+          1 + random() * 2,
+        ),
+      )
+    return road
+  }
+  async function deck(width, depth, name = 'floor-grate') {
+    const group = new THREE.Group()
+    for (let x = -width; x <= width; x++)
+      for (let z = -depth; z <= depth; z++)
+        group.add(await prop(name, x, -0.0625, z))
+    return group
+  }
+  const night = [
+    new THREE.HemisphereLight(0x9fc4ff, 0x05070c, 0.9),
+    sun(0xcfe6ff, 2.4, -4, 5, 2),
+  ]
+
+  const shots = {
+    'city-back': async () => ({
+      size: [1920, 1000],
+      eye: [0, 16, 74],
+      look: [0, 21, 0],
+      fov: 38,
+      ink: [0x182846, 0x45608c],
+      cast: [await skyline(-50, 21, 150, 18, 52, 9, false)],
+    }),
+    'city-mid': async () => ({
+      size: [1920, 1000],
+      eye: [0, 16, 74],
+      look: [0, 21, 0],
+      fov: 38,
+      ink: [0x0b1828, 0x5d7a9c],
+      cast: [await skyline(-12, 9, 108, 14, 40, 9, true)],
+    }),
+    'city-front': async () => ({
+      size: [1920, 1000],
+      eye: [0, 16, 74],
+      look: [0, 21, 0],
+      fov: 38,
+      ink: [0x060c16, 0x2c4260],
+      cast: [
+        flyover(4, 24, 120, -0.05),
+        tower(-37, 26, 13, 9, 74, { base: -40 }),
+        tower(38, 26, 13, 9, 82, { base: -40 }),
+        box(
+          140,
+          40,
+          8,
+          new THREE.MeshStandardMaterial({ color: 0x07060d }),
+          0,
+          -23,
+          30,
+        ),
+        ...[-19, -11, 9, 21].map((x) => palm(x, 34, 9, -2)),
+      ],
+    }),
+    'world-2045': async () => ({
+      size: [1500, 760],
+      eye: [0.9, 0.85, 7.2],
+      look: [0, 4.1, -8],
+      fov: 58,
+      sky: [0x0b1428, 0x7a3a9c],
+      back: [await street()],
+      cast: [
+        await person('apollyon-bot', 3.3, -2.4, -0.5, { height: 4.2 }),
+        await person('apollyon-bot', -4, -5, 0.6, { height: 4.2 }),
+      ],
+      people: () =>
+        crowd(
+          { from: 50, y: 330, width: 1500, outline: 'back' },
+          { from: 354, y: 540, width: 1500, outline: 'front', flip: true },
+        ),
+      lights: [lamp(pink, 40, -5, 4, 0), lamp(cyan, 40, 5, 4, 1)],
+    }),
+    'drift-car': async () => ({
+      size: [520, 260],
+      eye: [-3.4, 0.2, 6.4],
+      look: [0, 0.85, 0],
+      fov: 32,
+      cast: [car(0, 0, 0, 1, 0.25, 0xb5541a)],
+    }),
+    'chips-2035': async () => ({
+      size: [1500, 640],
+      eye: [0, 1.62, 2.7],
+      look: [0, 1.42, 0],
+      fov: 32,
+      sky: [0x0b1828, 0x2f7d95],
+      back: [
+        box(
+          9,
+          0.1,
+          0.2,
+          new THREE.MeshStandardMaterial({ color: 0x555b66 }),
+          0,
+          1.02,
+          -1.6,
+        ),
+        ...[-3, -1.8, -0.6, 0.6, 1.8, 3].map((x) =>
+          box(
+            0.07,
+            1.1,
+            0.1,
+            new THREE.MeshStandardMaterial({ color: 0x555b66 }),
+            x,
+            0.5,
+            -1.6,
+          ),
+        ),
+        placed(await skyline(-70, 11, 74, 10, 24, 7, true), 0, -9, 0),
+      ],
+      cast: [],
+      people: connected,
+    }),
+    'fade-2035': async () => ({
+      size: [1200, 760],
+      eye: [-2.7, 1.65, 3.2],
+      look: [0.5, 0.95, -0.6],
+      fov: 42,
+      sky: [0x080f1b, 0x2b4a66],
+      bright: 0.7,
+      back: [
+        await deck(6, 6),
+        ...(await Promise.all(
+          [-1.4, 0.4, 2.2, 4].map((x) =>
+            prop('console-terminal', x, 0, -1.2, 1),
+          ),
+        )),
+      ],
+      cast: [],
+      people: () =>
+        crowd(
+          { from: 0, y: 0, width: 1200 },
+          { from: 354, y: 500, width: 1240, outline: 'front' },
+        ),
+    }),
+    sentinel: async () => ({
+      size: [900, 980],
+      eye: [-0.7, 0.45, 3.6],
+      look: [0, 1.75, 0],
+      fov: 47,
+      sky: [0x0d1322, 0xc23a4e],
+      key: 0xffc7b8,
+      back: [
+        await prop('reactor-core', 0, 0, -4, 1.4),
+        await prop('server-rack', -2.7, 0, -1.6, 1.7, 0.4),
+        await prop('server-rack', 2.7, 0, -1.6, 1.7, -0.4),
+      ],
+      cast: [await person('apollyon-bot', 0, 0, -0.2, { height: 2.9 })],
+      lights: [lamp(red, 60, 0, 3.4, -2), lamp(red, 26, -2, 1, 1.5)],
+    }),
+    march: async () => ({
+      size: [1500, 640],
+      eye: [-1.1, 2.1, 5.4],
+      look: [0, 0.95, -1],
+      fov: 40,
+      sky: [0x0b1424, 0x93304a],
+      key: 0xffd9cc,
+      back: [
+        await deck(9, 9),
+        ...(await Promise.all(
+          [-6, -4, -2, 0, 2, 4, 6].map((x) =>
+            prop('server-rack', x, 0, -5.4, 1.6),
+          ),
+        )),
+      ],
+      cast: [
+        await person('apollyon-bot', -3, -2.6, 0.3, { height: 3.6 }),
+        await person('apollyon-bot', 3, -2.6, -0.3, { height: 3.6 }),
+      ],
+      people: () =>
+        crowd(
+          { from: 141, y: 240, width: 1500, outline: 'middle', flip: true },
+          { from: 354, y: 430, width: 1500, outline: 'front' },
+        ),
+      lights: [lamp(red, 50, 0, 4, -4)],
+    }),
+    zolom: async () => ({
+      size: [1200, 760],
+      eye: [0.35, 1.35, 2.7],
+      look: [0, 1.28, 0],
+      fov: 40,
+      sky: [0x04121a, 0x8df3f8],
+      back: [
+        ...(await Promise.all(
+          [-2.3, 2.3].map((x) => prop('server-rack', x, 0, -2.6, 1.25)),
+        )),
+      ],
+      cast: [],
+      people: shadow,
+      shadow: true,
+      lights: [lamp(cyan, 16, 0, 1.7, -1.4), lamp(cyan, 6, -1.6, 2.2, -0.5)],
+    }),
+    update: async () => ({
+      size: [1000, 900],
+      eye: [0.5, 1.58, 1.65],
+      look: [0.02, 1.47, 0],
+      fov: 38,
+      sky: [0x060b14, 0x35566a],
+      key: 0x9fc4d8,
+      back: [
+        await prop('server-rack', -1.4, 0, -2, 1.3, 0.3),
+        await prop('server-rack', 1.3, 0, -2.2, 1.3, -0.2),
+        await prop('cable-tray', 0, 0.3, -1.6, 1.2),
+      ],
+      cast: [],
+      people: partial,
+      lights: [lamp(red, 9, 1.4, 1.6, 0.5), lamp(cyan, 5, -1.1, 1.6, 0.9)],
+    }),
+    desk: async () => ({
+      size: [1500, 640],
+      eye: [0, 1.75, 2.9],
+      look: [0, 0.98, 0],
+      fov: 38,
+      sky: [0x03060b, 0x14303d],
+      bright: 0.55,
+      back: [
+        await deck(6, 5),
+        await prop('server-rack', -2.9, 0, -1.6, 1.2, 0.3),
+        await prop('server-rack', 2.9, 0, -1.6, 1.2, -0.3),
+        await prop('crew-locker', -1.7, 0, -2, 1.1),
+        await prop('crew-locker', 1.7, 0, -2, 1.1),
+      ],
+      cast: [],
+      people: watcher,
+      lights: [lamp(cyan, 9, 0, 1.55, 0.6)],
+    }),
+    'drift-hex': async () => ({
+      size: [360, 360],
+      eye: [0, 1.4, 1.5],
+      look: [0, 0, 0],
+      fov: 48,
+      cast: [await prop('floor-hex', 0, 0, 0, 1, 0.5, 0.5)],
+    }),
+    'drift-camera': async () => ({
+      size: [360, 360],
+      eye: [0.8, 2, 1.7],
+      look: [0, 1.9, 0.25],
+      fov: 34,
+      cast: [await prop('surveillance-camera', 0, 0, 0)],
+      lights: [lamp(red, 3, 0.6, 2.2, 0.9)],
+    }),
+    'drift-rack': async () => ({
+      size: [360, 520],
+      eye: [1.6, 2, 4.2],
+      look: [-0.25, 0.95, 0.3],
+      fov: 42,
+      cast: [await prop('server-rack', 0, 0, 0, 1, 0.2, 0.35)],
+    }),
+  }
+
+  const noise = (x, y, k) =>
+    Math.sin(x * 0.021 + k * 2.1) * Math.cos(y * 0.027 + k * 1.3) +
+    Math.sin((x + y) * 0.011 + k * 4.2)
+  const rgb = (hex) => [(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]
+  const smooth = (a, b, v) => {
+    const t = Math.min(1, Math.max(0, (v - a) / (b - a)))
+    return t * t * (3 - 2 * t)
+  }
+
+  function ink(color, normal, width, height, frame, [dark, light], sky) {
+    const image = new ImageData(width, height)
+    const [lo, hi] = [rgb(dark), rgb(light)]
+    const read = (buffer, x, y, c) =>
+      buffer[
+        (Math.min(height - 1, Math.max(0, y)) * width +
+          Math.min(width - 1, Math.max(0, x))) *
+          4 +
+          c
+      ]
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const sx = Math.round(x + noise(x, y, frame) * 1.3)
+        const sy = Math.round(y + noise(y, x, frame + 5) * 1.3)
+        const alpha = read(color, sx, sy, 3) / 255
+        const [r, g, b] = [0, 1, 2].map(
+          (c) => read(color, sx, sy, c) / (alpha || 1),
+        )
+        let edge = 0
+        for (const c of [0, 1, 2, 3])
+          edge = Math.max(
+            edge,
+            Math.abs(
+              read(normal, sx + 1, sy, c) - read(normal, sx - 1, sy, c),
+            ) +
+              Math.abs(
+                read(normal, sx, sy + 1, c) - read(normal, sx, sy - 1, c),
+              ),
+          )
+        const lum = (r * 0.3 + g * 0.59 + b * 0.11) / 255
+        const stroke = (((x * 0.85 + y * 0.53) % 9) + 9) % 9 < 2.4 ? 1 : 0
+        const lift = Math.pow(Math.min(1, lum * 1.25), 0.72)
+        const steps = 4
+        const level = Math.floor(lift * steps * 0.999)
+        const tone = Math.max(
+          0,
+          (level +
+            smooth(0.86, 1, (lift * steps) % 1) -
+            stroke * (level < 3 ? 0.42 : 0)) /
+            (steps - 1),
+        )
+        let rgbOut = lo.map((value, c) => value + (hi[c] - value) * tone)
+        const vivid =
+          smooth(0.3, 0.55, (Math.max(r, g, b) - Math.min(r, g, b)) / 255) *
+          smooth(0.3, 0.55, Math.max(r, g, b) / 255)
+        rgbOut = rgbOut.map(
+          (value, c) => value + ([r, g, b][c] - value) * vivid,
+        )
+        const line = smooth(70, 170, edge) * 0.92
+        rgbOut = rgbOut.map(
+          (value, c) => value + ([49, 72, 96][c] - value) * line * 0.8,
+        )
+        const at = (y * width + x) * 4
+        const cover = Math.max(alpha, line)
+        if (sky) {
+          const glow = Math.max(
+            0,
+            1 - Math.hypot((x / width - 0.5) * 1.5, y / height - 0.42) * 1.35,
+          )
+          const wash = glow + noise(x * 0.4, y * 2.2, 9) * 0.05
+          const step = Math.floor(wash * 6) / 6 - stroke * 0.05
+          const [from, to] = sky.map(rgb)
+          rgbOut = rgbOut.map(
+            (value, c) =>
+              value * cover +
+              (from[c] + (to[c] - from[c]) * Math.max(0, step)) * (1 - cover),
+          )
+        }
+        image.data.set([...rgbOut, sky ? 255 : cover * 255], at)
+      }
+    return image
+  }
+
+  function snap(scene, camera, width, height, normals) {
+    scene.overrideMaterial = normals ? new THREE.MeshNormalMaterial() : null
+    renderer.render(scene, camera)
+    const flat = document.createElement('canvas')
+    Object.assign(flat, { width, height })
+    const context = flat.getContext('2d', { willReadFrequently: true })
+    context.drawImage(renderer.domElement, 0, 0)
+    return context.getImageData(0, 0, width, height).data
+  }
+
+  async function save(name, canvas) {
+    document.body.append(canvas)
+    const blob = await new Promise((resolve) =>
+      canvas.toBlob(resolve, 'image/webp', 0.72),
+    )
+    await fetch(`${out}${name}.webp`, { method: 'POST', body: blob })
+    console.log(
+      name,
+      canvas.width,
+      canvas.height,
+      Math.round(blob.size / 1024) + 'KB',
+    )
+  }
+
+  for (const [name, build] of Object.entries(shots)) {
+    if (only && !only.includes(name)) continue
+    seed =
+      ([...name].reduce((sum, c) => sum * 31 + c.charCodeAt(0), 7) %
+        2147483646) +
+      1
+    const shot = await build()
+    const [width, height] = shot.size
+    renderer.setSize(width, height, false)
+    renderer.setClearColor(0, 0)
+    renderer.toneMappingExposure = shot.bright ?? 1
+    const camera = new THREE.PerspectiveCamera(
+      shot.fov,
+      width / height,
+      0.05,
+      600,
+    )
+    camera.position.set(...shot.eye)
+    camera.lookAt(...shot.look)
+    const scene = new THREE.Scene()
+    scene.add(
+      ...(shot.shadow
+        ? [new THREE.AmbientLight(0x6a9aaa, 0.35)]
+        : night.map((light) => light.clone())),
+      ...(shot.lights ?? []),
+    )
+    if (shot.key) scene.add(sun(shot.key, 1.6, 3, 3, 4))
+    const back = new THREE.Group()
+    if (shot.back) back.add(...shot.back)
+    const cast = new THREE.Group()
+    if (shot.cast.length) cast.add(...shot.cast)
+    const palette = shot.ink ?? [0x080f1b, 0xa9c4da]
+    if (shot.back) {
+      scene.add(back)
+      const canvas = Object.assign(document.createElement('canvas'), {
+        width,
+        height,
+      })
+      canvas
+        .getContext('2d')
+        .putImageData(
+          ink(
+            snap(scene, camera, width, height),
+            snap(scene, camera, width, height, true),
+            width,
+            height,
+            0,
+            palette,
+            shot.sky,
+          ),
+          0,
+          0,
+        )
+      await save(`${name}-back`, canvas)
+      scene.remove(back)
+    }
+    scene.add(cast)
+    const frames = shot.back ? 3 : 1
+    const strip = Object.assign(document.createElement('canvas'), {
+      width,
+      height: height * frames,
+    })
+    const people = shot.people?.() ?? []
+    const near = people.filter(({ front }) => front)
+    const nearStrip = Object.assign(document.createElement('canvas'), {
+      width,
+      height: height * frames,
+    })
+    const drawLayer = (target, group, frame) => {
+      const layer = Object.assign(document.createElement('canvas'), {
+        width,
+        height,
+      })
+      drawPeople(layer.getContext('2d'), frame, group)
+      target.getContext('2d').drawImage(layer, 0, height * frame)
+    }
+    for (let frame = 0; frame < frames; frame++) {
+      for (const actor of shot.cast) actor.pose?.(frame)
+      strip
+        .getContext('2d')
+        .putImageData(
+          ink(
+            snap(scene, camera, width, height),
+            snap(scene, camera, width, height, true),
+            width,
+            height,
+            frame,
+            palette,
+          ),
+          0,
+          height * frame,
+        )
+      drawLayer(
+        strip,
+        people.filter(({ front }) => !front),
+        frame,
+      )
+      drawLayer(nearStrip, near, frame)
+    }
+    await save(shot.back ? `${name}-cast` : name, strip)
+    if (near.length) await save(`${name}-front`, nearStrip)
+  }
+  function smoke(width, height) {
+    const lattice = Array.from({ length: 4096 }, random)
+    const value = (x, y, period) => {
+      const [ix, iy] = [Math.floor(x), Math.floor(y)]
+      const [u, v] = [smooth(0, 1, x - ix), smooth(0, 1, y - iy)]
+      const at = (cx, cy) =>
+        lattice[
+          ((((cx % period) + period) % period) * 61 +
+            (((cy % 32) + 32) % 32) * 97 +
+            period) &
+            4095
+        ]
+      const top = at(ix, iy) * (1 - u) + at(ix + 1, iy) * u
+      return (
+        top * (1 - v) + (at(ix, iy + 1) * (1 - u) + at(ix + 1, iy + 1) * u) * v
+      )
+    }
+    const cloud = (x, y) => {
+      let [sum, weight] = [0, 0.5]
+      for (let period = 4; period <= 128; period *= 2, weight /= 2)
+        sum += value(x * period, y * period * 0.8, period) * weight
+      return sum
+    }
+    const image = new ImageData(width, height)
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const [u, v] = [x / width, y / height]
+        const warp = cloud(u, v + 3)
+        const density = cloud(u + warp * 0.22, v + warp * 0.35)
+        const fade = smooth(0, 0.4, v) * smooth(1, 0.7, v)
+        image.data.set(
+          [214, 226, 240, smooth(0.42, 0.78, density) * fade * 255],
+          (y * width + x) * 4,
+        )
+      }
+    const canvas = Object.assign(document.createElement('canvas'), {
+      width,
+      height,
+    })
+    canvas.getContext('2d').putImageData(image, 0, 0)
+    return canvas
+  }
+  seed = 7
+  if (!only || only.includes('smoke')) await save('smoke', smoke(1024, 512))
+  window.INFO = 'rendered'
+  window.DONE = true
+</script>

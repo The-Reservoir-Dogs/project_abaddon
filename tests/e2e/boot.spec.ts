@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { answerZolom, openMenu } from './story.ts'
+import { answerZolom, openMenu, skipCutscene, startGame } from './story.ts'
 
 test('Ground Floor fills the viewport and the desktop contact survives reload', async ({
   page,
@@ -7,7 +7,7 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', { value: () => [] })
   })
-  await page.goto('./')
+  await startGame(page)
   const canvas = page.getByRole('img', { name: 'Game world' })
   await expect(canvas).toBeVisible()
   const box = await canvas.boundingBox()
@@ -59,7 +59,7 @@ test('Reset Ground Floor is available after departure and returns to the opening
     'Seeds departure through the dev-only worker module',
   )
   test.setTimeout(60_000)
-  await page.goto('./')
+  await startGame(page)
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })
@@ -92,6 +92,7 @@ test('Reset Ground Floor is available after departure and returns to the opening
   await openMenu(page)
   await reset.click()
   await page.getByRole('button', { name: 'Reset floor', exact: true }).click()
+  await skipCutscene(page)
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible()
   await page.reload()
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
@@ -104,7 +105,7 @@ test('failed reset blocks writes until reload finishes recovery', async ({
 }) => {
   test.setTimeout(90_000)
   for (const afterCommit of [false, true]) {
-    await page.goto('./')
+    await startGame(page)
     const reset = page.getByRole('button', { name: 'Reset Ground Floor' })
     await expect(
       page.getByRole('button', { name: 'SQL editor (E)' }),
@@ -145,6 +146,7 @@ test('failed reset blocks writes until reload finishes recovery', async ({
     ).toBeDisabled()
   }
   await page.reload()
+  await skipCutscene(page)
   await answerZolom(page)
   await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()
   const sql = page.getByRole('textbox', { name: 'SQL' })
@@ -173,7 +175,7 @@ test('failed reset blocks writes until reload finishes recovery', async ({
 test('dialogue and inspection keep their owning table when IDs overlap', async ({
   page,
 }) => {
-  await page.goto('./')
+  await startGame(page)
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
   await expect(open).toBeEnabled({ timeout: 30_000 })
   await open.click()
@@ -215,7 +217,7 @@ test('standard gamepad opens the nearby inspector and navigates editor controls'
     page.evaluate((detail) => {
       document.dispatchEvent(new CustomEvent('pad-press', { detail }))
     }, index)
-  await page.goto('./')
+  await startGame(page)
   await answerZolom(page)
   await expect(
     page.getByRole('button', { name: 'Inspect Intake Desk' }),

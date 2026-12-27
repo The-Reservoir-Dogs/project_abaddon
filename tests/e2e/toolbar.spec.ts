@@ -1,10 +1,10 @@
 import { expect, test } from '@playwright/test'
-import { answerZolom } from './story.ts'
+import { answerZolom, startGame } from './story.ts'
 
 test('Zolom dialogue leaves the SQL toolbar clickable', async ({ page }) => {
   test.setTimeout(60_000)
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.goto('./')
+  await startGame(page)
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })
