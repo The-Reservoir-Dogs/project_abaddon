@@ -665,6 +665,7 @@ resetDialog.onclose = () => {
     })
     if (!reply.objects) throw new Error('Missing reset scene.')
     await saveProgress(emptyProgress())
+    tutorial.cancel()
     floorId = groundFloor
     engine.apply([])
     show(reply.objects, floorCatalog[groundFloor].plan)
