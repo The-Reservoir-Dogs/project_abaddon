@@ -1,16 +1,18 @@
 import { PGlite } from '@electric-sql/pglite'
 import saveMigration from './migrations/player/001_save.sql?raw'
+import tutorialMigration from './migrations/player/002_tutorials.sql?raw'
 
 export type PlayerSave = {
   version: 1
   currentFloor: string
   completed: string[]
   resetPending: boolean
+  tutorials: string[]
 }
 
 type LegacyProgress = Pick<PlayerSave, 'completed' | 'resetPending'>
 
-const migrations = [saveMigration]
+const migrations = [saveMigration, tutorialMigration]
 const legacyDatabase = 'abaddon-progress'
 const legacyStore = 'floors'
 const validId = /^[a-z0-9][a-z0-9-]{0,63}$/
@@ -46,13 +48,15 @@ export function parsePlayerSave(value: unknown): PlayerSave {
     'completed' in value &&
     isStringList(value.completed) &&
     'resetPending' in value &&
-    typeof value.resetPending === 'boolean'
+    typeof value.resetPending === 'boolean' &&
+    (!('tutorials' in value) || isStringList(value.tutorials))
   )
     return {
       version: 1,
       currentFloor: value.currentFloor,
       completed: value.completed,
       resetPending: value.resetPending,
+      tutorials: 'tutorials' in value ? (value.tutorials as string[]) : [],
     }
   throw new Error('Unsupported progress save.')
 }
@@ -129,8 +133,9 @@ async function read(db: PGlite) {
     current_floor: unknown
     completed: unknown
     reset_pending: unknown
+    tutorials: unknown
   }>(
-    'SELECT current_floor, completed, reset_pending FROM progress CROSS JOIN resume',
+    'SELECT current_floor, completed, reset_pending, tutorials FROM progress CROSS JOIN resume',
   )
   const row = rows[0]
   if (!row || rows.length !== 1) throw new Error('Unsupported progress save.')
@@ -139,16 +144,17 @@ async function read(db: PGlite) {
     currentFloor: row.current_floor,
     completed: row.completed,
     resetPending: row.reset_pending,
+    tutorials: row.tutorials,
   })
 }
 
 async function write(db: PGlite, value: PlayerSave) {
   const save = parsePlayerSave(value)
   await db.transaction(async (tx) => {
-    await tx.query('UPDATE progress SET current_floor = $1, completed = $2', [
-      save.currentFloor,
-      save.completed,
-    ])
+    await tx.query(
+      'UPDATE progress SET current_floor = $1, completed = $2, tutorials = $3',
+      [save.currentFloor, save.completed, save.tutorials],
+    )
     await tx.query('UPDATE resume SET reset_pending = $1', [save.resetPending])
   })
   await db.syncToFs()

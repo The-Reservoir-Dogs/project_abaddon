@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {
+  nextTutorial,
+  type TutorialState,
+} from '../../src/floors/ground-floor/tutorials.ts'
+
+const idle: TutorialState = {
+  missing: false,
+  editorOpen: false,
+  inspecting: false,
+  atServer: false,
+  hasResults: false,
+  atLift: false,
+  explored: false,
+}
+const next = (state: Partial<TutorialState>, seen: string[] = []) =>
+  nextTutorial(seen, { ...idle, ...state })?.id
+
+test('each story step offers its tutorial once, in order', () => {
+  const opening = { beat: 'desktop-message' }
+  assert.equal(next(opening), 'dialogue')
+  assert.equal(next(opening, ['dialogue']), 'action')
+  assert.equal(next(opening, ['dialogue', 'action']), undefined)
+
+  const search = { beat: 'find-server' }
+  assert.equal(next(search), 'minimap')
+  assert.equal(next(search, ['minimap']), 'move')
+  assert.equal(next(search, ['minimap', 'move']), undefined)
+})
+
+test('editor tutorials wait for the control they explain', () => {
+  assert.equal(next({ beat: 'inspect-database' }), undefined)
+  assert.equal(next({ beat: 'inspect-database', editorOpen: true }), 'editor')
+  assert.equal(next({ beat: 'list-desktops', editorOpen: true }), undefined)
+  assert.equal(
+    next({ beat: 'list-desktops', editorOpen: true, hasResults: true }),
+    'results',
+  )
+  assert.equal(
+    next({ beat: 'find-own-desktop', editorOpen: true }),
+    'parameter',
+  )
+  assert.equal(next({ beat: 'operate-lift' }), undefined)
+  assert.equal(next({ beat: 'operate-lift', atLift: true }), 'world-data')
+  assert.equal(
+    next({ beat: 'operate-lift', atLift: true, editorOpen: true }),
+    undefined,
+  )
+})
+
+test('a missing mission object explains recovery before anything else', () => {
+  assert.equal(next({ missing: true, atServer: true }), 'recovery')
+})
+
+test('the inspect tutorial waits for the server, even before the move hint is done', () => {
+  const search = { beat: 'find-server', atServer: true }
+  assert.equal(next(search, ['minimap', 'move']), 'inspect')
+  assert.equal(next(search, ['minimap']), 'inspect')
+})

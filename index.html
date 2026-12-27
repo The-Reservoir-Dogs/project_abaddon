@@ -46,19 +46,21 @@
             aria-label="SQL editor (E)"
             disabled
           >
-            <span>SQL</span><kbd>E</kbd>
+            <span>SQL</span><kbd data-prompt="open">E</kbd>
           </button>
           <button id="open-menu" type="button" aria-label="Menu (Escape)">
-            <span>Menu</span><kbd>Esc</kbd>
+            <span>Menu</span><kbd data-prompt="menu">Esc</kbd>
           </button>
         </div>
         <section id="dialogue" aria-labelledby="speaker" hidden>
           <div class="choices">
             <button id="next-line" type="button" hidden>
-              <kbd aria-hidden="true">F</kbd><span>Next</span>
+              <kbd aria-hidden="true" data-prompt="interact">F</kbd
+              ><span>Next</span>
             </button>
             <button id="story-action" type="button" hidden>
-              <kbd aria-hidden="true">F</kbd><span id="story-label"></span>
+              <kbd aria-hidden="true" data-prompt="interact">F</kbd
+              ><span id="story-label"></span>
             </button>
           </div>
           <div class="subtitle">
@@ -67,7 +69,8 @@
           </div>
         </section>
         <button id="world-action" type="button" hidden>
-          <span id="world-label"></span><kbd aria-hidden="true">F</kbd>
+          <span id="world-label"></span
+          ><kbd aria-hidden="true" data-prompt="interact">F</kbd>
         </button>
       </div>
       <form id="editor" aria-label="Database editor" hidden>
@@ -117,6 +120,9 @@
           <button autofocus type="button">Resume</button>
           <button id="export-save" type="button" disabled>Export Save</button>
           <button id="import-save" type="button" disabled>Import Save</button>
+          <button id="replay-tutorials" type="button" disabled>
+            Replay tutorials
+          </button>
           <button id="reset" type="button" disabled>Reset Ground Floor</button>
         </div>
         <dl id="movement-controls">
@@ -134,12 +140,34 @@
           <dd>Menu</dd>
         </dl>
       </dialog>
+      <dialog
+        id="tutorial"
+        aria-labelledby="tutorial-title"
+        aria-describedby="tutorial-text"
+      >
+        <div id="tutorial-ring"></div>
+        <section id="tutorial-card">
+          <p class="tutorial-source">
+            <span>System</span><span id="tutorial-count"></span>
+          </p>
+          <h2 id="tutorial-title"></h2>
+          <p id="tutorial-text" aria-live="polite"></p>
+          <div class="editor-toolbar">
+            <button id="tutorial-skip" type="button">Skip tutorials</button>
+            <button id="tutorial-next" type="button" autofocus>
+              <kbd aria-hidden="true" data-prompt="interact">F</kbd
+              ><span id="tutorial-next-label"></span>
+            </button>
+          </div>
+        </section>
+      </dialog>
       <dialog id="cutscene" aria-labelledby="cutscene-title"></dialog>
       <dialog id="reset-dialog">
         <form method="dialog">
           <p>
             Return to the start of the Ground Floor? This erases Ground Floor
-            SQL edits and story progress. Second Floor edits are kept.
+            SQL edits and story progress. Tutorials start again. Second Floor
+            edits are kept.
           </p>
           <button autofocus value="cancel">Cancel</button>
           <button value="reset">Reset floor</button>

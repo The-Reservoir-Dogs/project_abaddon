@@ -80,6 +80,7 @@ test('fresh save starts empty and persists progress across reopen', async ({
       currentFloor: 'second-floor',
       completed: ['contact'],
       resetPending: true,
+      tutorials: ['dialogue'],
     })
     await first.close()
     const second = await openProgress('fresh')
@@ -95,12 +96,14 @@ test('fresh save starts empty and persists progress across reopen', async ({
       currentFloor: 'ground-floor',
       completed: [],
       resetPending: false,
+      tutorials: [],
     },
     {
       version: 1,
       currentFloor: 'second-floor',
       completed: ['contact'],
       resetPending: true,
+      tutorials: ['dialogue'],
     },
   ])
 })
@@ -120,6 +123,7 @@ test('valid legacy progress migrates and the legacy key is removed', async ({
     currentFloor: 'ground-floor',
     completed: ['contact', 'query'],
     resetPending: true,
+    tutorials: [],
   })
   expect(await readLegacy(page)).toBeNull()
   expect(await openAndRead(page, 'default')).toMatchObject({
@@ -160,5 +164,36 @@ test('saved progress survives a reload without closing the store', async ({
   await page.reload()
   expect(await openAndRead(page, 'reload')).toMatchObject({
     completed: ['contact'],
+  })
+})
+
+test('a save from before tutorials upgrades without losing progress', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await openFixture(page)
+  await page.evaluate(async () => {
+    const paths = [
+      '/src/game/progress.ts',
+      '/node_modules/@electric-sql/pglite/dist/index.js',
+    ]
+    const [{ openProgress }, { PGlite }] = (await Promise.all(
+      paths.map((path) => import(path)),
+    )) as [
+      typeof import('../../src/game/progress.ts'),
+      typeof import('@electric-sql/pglite'),
+    ]
+    const store = await openProgress('older')
+    await store.save({ ...(await store.read()), completed: ['contact'] })
+    await store.close()
+    const db = await PGlite.create('idb://abaddon/older/player')
+    await db.exec(
+      'ALTER TABLE progress DROP COLUMN tutorials; DELETE FROM save_meta WHERE version = 2',
+    )
+    await db.close()
+  })
+  expect(await openAndRead(page, 'older')).toMatchObject({
+    completed: ['contact'],
+    tutorials: [],
   })
 })
