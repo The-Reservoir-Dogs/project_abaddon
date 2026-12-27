@@ -5,10 +5,15 @@ export async function startGame(page: Page) {
   await skipCutscene(page)
 }
 
-export async function skipCutscene(page: Page) {
+export async function closeCutscene(page: Page) {
   await page
     .getByRole('button', { name: 'Skip', exact: true })
     .click({ timeout: 30_000 })
+}
+
+export async function skipCutscene(page: Page) {
+  await closeCutscene(page)
+  await page.getByRole('button', { name: 'Skip tutorials' }).click()
   await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),

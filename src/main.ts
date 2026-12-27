@@ -7,7 +7,7 @@ import type { Guidance } from './db/gameplay.ts'
 import type { RunnerRequest } from './db/protocol.ts'
 import type { SceneObject } from './engine/world.ts'
 import { createCanvas } from './engine/canvas.ts'
-import type { GamepadInput } from './engine/gamepad.ts'
+import { promptLabels, type GamepadInput } from './engine/gamepad.ts'
 import {
   floorCatalog,
   groundFloor,
@@ -15,6 +15,7 @@ import {
   secondFloor,
 } from './floors/catalog.ts'
 import { openingCutscene } from './floors/ground-floor/cutscenes.ts'
+import { nextTutorial, tutorials } from './floors/ground-floor/tutorials.ts'
 import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
 import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
@@ -22,6 +23,7 @@ import { activeSlot, bindSaveButtons } from './game/save-transfer.ts'
 import { createCutscene } from './ui/cutscene.ts'
 import { createMinimap } from './ui/minimap.ts'
 import { element, showResult } from './ui/overlays.ts'
+import { createTutorial, showPrompts } from './ui/tutorial.ts'
 import './ui/game.css'
 
 const canvas = element<HTMLCanvasElement>('world')
@@ -66,6 +68,8 @@ element('clear-sql').onclick = () => {
 const openButton = element<HTMLButtonElement>('open-editor')
 const runButton = element<HTMLButtonElement>('run-query')
 const resetButton = element<HTMLButtonElement>('reset')
+const replayButton = element<HTMLButtonElement>('replay-tutorials')
+const skipTutorials = element<HTMLButtonElement>('tutorial-skip')
 const resetDialog = element<HTMLDialogElement>('reset-dialog')
 const queryStatus = element('query-status')
 const results = element('results')
@@ -89,6 +93,8 @@ let lastDialogue = ''
 let lastLine = ''
 let lineIndex = 0
 let disposed = false
+let prompts = promptLabels()
+let travel = { beat: '', x: 0, y: 0, yaw: 0, moved: false, turned: false }
 
 const beat = () =>
   floorId === groundFloor
@@ -135,7 +141,7 @@ const menuArrows: Partial<Record<string, readonly [number, number]>> = {
   ArrowRight: [1, 0],
 }
 const openDialog = () =>
-  document.querySelector<HTMLDialogElement>('dialog[open]') ?? undefined
+  document.querySelector<HTMLDialogElement>('dialog:modal') ?? undefined
 const gameplayActive = () =>
   ready && !disposed && !waitingForLift && editor.hidden && !openDialog()
 const engine = (() => {
@@ -155,6 +161,65 @@ const engine = (() => {
     throw error
   }
 })()
+
+const tutorial = createTutorial(
+  element<HTMLDialogElement>('tutorial'),
+  (state) => nextTutorial(progress.tutorials, state),
+  () => prompts,
+  (id) => {
+    const done = id ? [id] : tutorials.map((item) => item.id)
+    progress = {
+      ...progress,
+      tutorials: [...new Set([...progress.tutorials, ...done])],
+    }
+    if (editor.hidden) canvas.focus()
+    else sql.focus()
+    void perform(() => store.save(progress))
+  },
+)
+
+function usePrompts(pad?: GamepadInput) {
+  const next = promptLabels(pad)
+  if (next.interact === prompts.interact && next.menu === prompts.menu) return
+  prompts = next
+  showPrompts(prompts)
+}
+
+function updateTutorial(
+  missing: boolean,
+  beat: string | undefined,
+  view: ReturnType<typeof engine.view>,
+) {
+  if (view && travel.beat !== (beat ?? ''))
+    travel = {
+      beat: beat ?? '',
+      x: view.x,
+      y: view.y,
+      yaw: view.yaw,
+      moved: false,
+      turned: false,
+    }
+  if (view) {
+    travel.moved ||= Math.hypot(view.x - travel.x, view.y - travel.y) > 40
+    travel.turned ||= Math.abs(view.yaw - travel.yaw) > 0.3
+  }
+  const paused =
+    controlsLocked() || waitingForLift || canvas.hidden || openDialog()
+  tutorial.update(
+    paused
+      ? undefined
+      : {
+          beat,
+          missing,
+          editorOpen: !editor.hidden,
+          inspecting: !editor.hidden && !inspector.hidden,
+          atServer: action?.key === 'server' && !worldAction.hidden,
+          hasResults: results.childElementCount > 0,
+          atLift: action?.key === 'lift',
+          explored: travel.moved && travel.turned,
+        },
+  )
+}
 
 function dialogueChoice() {
   if (dialogue.hidden) return undefined
@@ -185,6 +250,8 @@ function updateGamepad(pad: GamepadInput | undefined) {
         Number(pressed(13)) - Number(pressed(12)),
       ]
   heldButtons = buttons
+  if (buttons.some(Boolean) || pad?.axes.some((axis) => Math.abs(axis) > 0.5))
+    usePrompts(pad)
   if (!ready || disposed) return
   if (cutscene.isOpen()) {
     if (back || pause) cutscene.close()
@@ -302,6 +369,7 @@ function updateOverlays() {
   inspectIcon.hidden = !point
   if (point)
     inspectIcon.style.transform = `translate(${point.x}px, ${Math.max(point.y, 48)}px)`
+  updateTutorial(Boolean(missing), current?.id, view)
 }
 
 function controlsLocked() {
@@ -317,6 +385,8 @@ function refreshControls() {
   connection.textContent = recoveryRequired ? 'Offline' : 'Connected'
   worldAction.disabled = locked
   resetButton.disabled = locked
+  replayButton.disabled = locked
+  skipTutorials.disabled = locked
   refreshSaveButtons()
 }
 
@@ -572,6 +642,11 @@ new ResizeObserver(() =>
   hud.style.setProperty('--editor-height', `${editor.offsetHeight}px`),
 ).observe(editor)
 closeButton.onclick = closeEditor
+replayButton.onclick = () =>
+  void perform(async () => {
+    await saveProgress({ ...progress, tutorials: [] })
+    status.textContent = 'Tutorials will show again as you reach each step.'
+  })
 resetButton.onclick = () => {
   resetDialog.returnValue = ''
   resetDialog.showModal()
@@ -604,9 +679,15 @@ resetDialog.onclose = () => {
 window.addEventListener(
   'keydown',
   (event) => {
+    usePrompts()
     if (cutscene.isOpen()) return
     const dialog = openDialog()
     if (dialog) {
+      if (tutorial.isOpen() && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        if (!event.repeat) tutorial.advance()
+        return
+      }
       const direction = menuArrows[event.key]
       if (!direction) return
       event.preventDefault()
@@ -654,6 +735,10 @@ window.addEventListener(
   },
   { signal: listeners.signal },
 )
+
+window.addEventListener('pointerdown', () => usePrompts(), {
+  signal: listeners.signal,
+})
 
 try {
   store = await openProgress(saveId)

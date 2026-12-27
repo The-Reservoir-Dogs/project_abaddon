@@ -9,6 +9,7 @@ export const emptyProgress = (): Progress => ({
   currentFloor: groundFloor,
   completed: [],
   resetPending: false,
+  tutorials: [],
 })
 
 export function openProgress(saveId = activeSlot()) {

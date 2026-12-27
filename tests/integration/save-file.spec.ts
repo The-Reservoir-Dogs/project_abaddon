@@ -41,6 +41,7 @@ test('a round trip keeps deletions and resumes the active mission', async ({
     const saved = {
       ...(await store.read()),
       completed: ['cutscene-the-revelation', 'contact', 'list-desktops'],
+      tutorials: ['dialogue'],
     }
     void store.save(saved)
     await store.flush()
@@ -48,6 +49,13 @@ test('a round trip keeps deletions and resumes the active mission', async ({
     await store.close()
     const text = await transfer.exportSave(saveId, progress)
     const slot = await transfer.importSave(text)
+    const olderSlot = await transfer.importSave(
+      text.replace(',"tutorials":["dialogue"]', ''),
+    )
+    const older = await progressModule.openProgress(olderSlot)
+    const olderTutorials = (await older.read()).tutorials
+    await older.close()
+    localStorage.setItem('abaddon-active-save', slot)
     const imported = await progressModule.openProgress(slot)
     const resumed = await imported.read()
     await imported.close()
@@ -63,6 +71,7 @@ test('a round trip keeps deletions and resumes the active mission', async ({
     return {
       text,
       slot,
+      olderTutorials,
       active: transfer.activeSlot(),
       resumed,
       desks: desks.query?.rows.map((row) => row[0]),
@@ -82,6 +91,8 @@ test('a round trip keeps deletions and resumes the active mission', async ({
     'contact',
     'list-desktops',
   ])
+  expect(outcome.resumed.tutorials).toEqual(['dialogue'])
+  expect(outcome.olderTutorials).toEqual([])
   expect(outcome.desks).not.toContain('desk-06')
   expect(outcome.desks).toContain('desk-01')
   expect(outcome.next).toBe(outcome.expectedNext)

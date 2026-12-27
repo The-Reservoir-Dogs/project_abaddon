@@ -1,7 +1,10 @@
 export type GamepadInput = {
+  id?: string
   axes: readonly number[]
   buttons: readonly { pressed: boolean }[]
 }
+
+const unmappedPad = /\b0079\b.*\b181c\b/i
 
 export function readGamepad(): GamepadInput | undefined {
   try {
@@ -12,7 +15,7 @@ export function readGamepad(): GamepadInput | undefined {
     const raw = devices.find(
       (device) =>
         device?.mapping === '' &&
-        /\b0079\b.*\b181c\b/i.test(device.id) &&
+        unmappedPad.test(device.id) &&
         device.axes.length === 8 &&
         device.buttons.length >= 15,
     )
@@ -28,10 +31,41 @@ export function readGamepad(): GamepadInput | undefined {
     buttons[13].pressed = dpadY > 0.5
     buttons[14].pressed = dpadX < -0.5
     buttons[15].pressed = dpadX > 0.5
-    return { axes: [leftX, leftY, rightX, rightY], buttons }
+    return { id: raw.id, axes: [leftX, leftY, rightX, rightY], buttons }
   } catch (error) {
     if (!(error instanceof DOMException && error.name === 'SecurityError'))
       throw error
+  }
+}
+
+export function promptLabels(pad?: Pick<GamepadInput, 'id'>) {
+  if (!pad)
+    return {
+      interact: 'F',
+      open: 'E',
+      menu: 'Esc',
+      close: 'Esc',
+      move: 'WASD',
+      look: 'Q / C or drag',
+      run: 'Shift',
+      submit: 'Ctrl + Enter',
+    }
+  const id = pad.id ?? ''
+  const [interact, close, open, menu] =
+    /054c|playstation|dualshock|dualsense/i.test(id)
+      ? ['✕', '○', '△', 'Options']
+      : /057e|nintendo/i.test(id)
+        ? ['B', 'A', 'X', '+']
+        : ['A', 'B', 'Y', unmappedPad.test(id) ? 'Esc' : 'Menu']
+  return {
+    interact,
+    open,
+    menu,
+    close,
+    move: 'Left stick',
+    look: 'Right stick',
+    run: 'Left stick press',
+    submit: `Right stick, then ${interact}`,
   }
 }
 

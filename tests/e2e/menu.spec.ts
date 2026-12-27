@@ -13,7 +13,12 @@ test('arrow keys move through the menu and Enter chooses an option', async ({
     page.getByRole('button', { name, exact: true })
   await page.keyboard.press('Escape')
   await expect(option('Resume')).toBeFocused()
-  for (const name of ['Export Save', 'Import Save', 'Reset Ground Floor']) {
+  for (const name of [
+    'Export Save',
+    'Import Save',
+    'Replay tutorials',
+    'Reset Ground Floor',
+  ]) {
     await page.keyboard.press('ArrowDown')
     await expect(option(name)).toBeFocused()
   }

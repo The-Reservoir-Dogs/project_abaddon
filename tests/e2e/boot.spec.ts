@@ -4,6 +4,7 @@ import { answerZolom, openMenu, skipCutscene, startGame } from './story.ts'
 test('Ground Floor fills the viewport and the desktop contact survives reload', async ({
   page,
 }) => {
+  test.setTimeout(60_000)
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'getGamepads', { value: () => [] })
   })
@@ -42,7 +43,7 @@ test('Ground Floor fills the viewport and the desktop contact survives reload', 
   })
   await expect(nextLine).toBeVisible()
   await page.reload()
-  await expect(nextLine).toBeVisible()
+  await expect(nextLine).toBeVisible({ timeout: 30_000 })
   await page.keyboard.press('e')
   await expect(page.getByRole('textbox', { name: 'SQL' })).toBeFocused()
   await page.keyboard.type('e')

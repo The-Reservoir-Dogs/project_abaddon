@@ -664,6 +664,87 @@ dialog p {
   color: var(--ink);
 }
 
+#tutorial {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  clip-path: none;
+  pointer-events: none;
+}
+
+#tutorial::backdrop {
+  background: none;
+}
+
+#tutorial-ring {
+  position: absolute;
+  outline: 2px solid var(--yellow);
+  outline-offset: 4px;
+}
+
+#tutorial:modal #tutorial-ring {
+  box-shadow: 0 0 0 100vmax #070b1299;
+}
+
+#tutorial-card {
+  position: absolute;
+  box-sizing: border-box;
+  width: min(23rem, calc(100% - 2rem));
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--cyan-dim);
+  border-top: 2px solid var(--red);
+  background: #070b12f7;
+  clip-path: var(--cut);
+  pointer-events: auto;
+}
+
+.tutorial-source {
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--red);
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+#tutorial-count {
+  color: var(--cyan);
+}
+
+#tutorial-title {
+  margin: 0.15rem 0 0.35rem;
+  color: var(--yellow);
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+
+#tutorial-text {
+  margin: 0 0 0.9rem;
+  line-height: 1.45;
+}
+
+#tutorial-text kbd {
+  color: var(--cyan);
+}
+
+#tutorial-next {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  border-color: var(--cyan);
+  background: #0b3a42;
+}
+
 #movement-controls {
   display: grid;
   grid-template-columns: auto 1fr;

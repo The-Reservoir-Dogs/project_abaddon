@@ -22,6 +22,7 @@ test('the opening cut scene plays once per run and replays after a floor reset',
   await cutscene.getByRole('button', { name: 'Begin' }).click()
   await expect(cutscene).toBeHidden()
   await expect(anonymous).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Skip tutorials' }).click()
   await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
   await expect(
     page.getByRole('button', { name: 'Run', exact: true }),
