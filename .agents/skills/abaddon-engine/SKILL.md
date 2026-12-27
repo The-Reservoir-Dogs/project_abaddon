@@ -1,22 +1,22 @@
 ---
 name: abaddon-engine
-description: Apply Project Abaddon's architecture, maintainability, and shipping rules when planning, implementing, reviewing, or shipping code in this repo, including third-person Three.js gameplay, floor databases, SQL editing, and mission content.
+description: Apply Project Abaddon's architecture, maintainability, and shipping rules when planning, implementing, reviewing, or shipping code in this repo, including first-person Three.js gameplay, floor databases, SQL editing, and mission content.
 ---
 
 # Project Abaddon engine
 
 For non-trivial coding work, pair this skill with [Karpathy Guidelines](../karpathy-guidelines/SKILL.md). Use **Zolom** in new copy.
 
-This skill defines the third-person target. Inspect the current implementation before describing behavior.
+Inspect the current implementation before describing behavior.
 
 ## Reuse boundaries
 
 - Reuse the worker runner and protocol from `../sql_engine`; adapt its in-memory execution, result limits, and destructive timeout reset before allowing player writes.
-- Use `../game_poc/episode-3d/art` for art only. Do not reference or port POC game code, tests, or seeds. Author models in Blockbench, keep editable `.bbmodel` sources, and export `.glb` for Three.js. Check that assets read clearly from the third-person chase camera. Keep mutable objects separate from the static shell; confirm redistribution rights before importing third-party art.
+- Use `../game_poc/episode-3d/art` for art only. Do not reference or port POC game code, tests, or seeds. Author models in Blockbench, keep editable `.bbmodel` sources, and export `.glb` for Three.js. Check that assets read clearly from the first-person camera. Keep mutable objects separate from the static shell; confirm redistribution rights before importing third-party art.
 
 ## World and SQL
 
-- Build the third-person chase camera view in Three.js, with 3D assets. Use floor `x/y` and `width/height` for placement and footprints. Movement, collision, and interaction range stay on that 2D plane; model elevation and occlusion stay in the renderer. Preserve saved coordinates and do not use `layer` as elevation.
+- Render the 3D world from the player’s eye level in Three.js. Use floor `x/y` and `width/height` for placement and footprints. Movement, collision, and interaction range stay on that 2D plane; model elevation and occlusion stay in the renderer. Preserve saved coordinates and do not use `layer` as elevation.
 - Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change once its asset and placement are committed. Updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys and render only committed data. No reload needed.
 - Use one common SQL runner. Treat player SQL and row values as untrusted. Restrict player execution to supported reads and DML on allowed floor data, bound execution and output, and use schema constraints for valid world records. Bind parameters for app-generated queries.
 - Match checkpoints by query results or committed state, not query text. Experimental edits must not auto-complete locked checkpoints. Provide a clearly confirmed floor reset and a recovery path if players delete required objects.
@@ -49,7 +49,7 @@ This is the target design. See the [README](../../../README.md#how-the-current-b
 
 ## Canvas and controls
 
-- Keep the third-person chase camera behind the player (`src/engine/canvas.ts`, `src/engine/gamepad.ts`). WASD and the left stick move relative to the camera, Shift runs, and Q/C or a drag turn it, without pointer lock. Keep paths, interaction targets, and gameplay state cues legible from that view.
+- Keep the first-person camera at eye level above the centre of the player’s footprint (`src/engine/canvas.ts`, `src/engine/first-person.ts`). WASD and the left stick move relative to camera yaw, Shift runs, Q/C turns left or right, and a drag or the right stick looks around without pointer lock. Keep paths, interaction targets, and gameplay state cues legible from that view.
 
 - World canvas is primary. Show SQL editor as a bottom overlay; `E` opens it from anywhere in gameplay, independent of distance to a terminal. Do not intercept typing in focused controls. Restore gameplay focus on close. Keep a keyboard-accessible open button.
 - Show dialogue as a subtitle at the bottom centre, one line at a time, above the SQL editor when it is open. Guide the player with the objective tracker at centre-right and the minimap route, not labels or waypoints in the world. Mark only the nearest object in interaction range, with an `i` icon. The mission `anchors` record is the guidance target; show only its room until the player enters it. When the target is missing, replace the objective with the recovery path.

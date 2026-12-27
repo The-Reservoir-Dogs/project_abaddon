@@ -1,10 +1,8 @@
 # Project Abaddon
 
-Project Abaddon is a story-driven semi-2D exploration game where SQL changes the world. The design takes inspiration from Among Us: players explore rooms on a 2D plane from an overhead view, with Three.js rendering 3D assets for visual depth. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
+Project Abaddon is a story-driven first-person exploration game where SQL changes the world. Players move on a 2D floor plane while Three.js renders the 3D world from eye level. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
 
 The loop: **explore → find a clue → query the floor database → see the room change**. Ground Floor is playable, with SQL lessons, wandering staff, and a working lift to the Second Floor arrival room. Later floors are planned. [Published build](https://the-reservoir-dogs.github.io/project_abaddon/).
-
-The playable build still uses the previous third-person 3D view. See the [engine skill](.agents/skills/abaddon-engine/SKILL.md) for the semi-2D target.
 
 ## How the current build works
 
@@ -33,8 +31,8 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`). These controls apply to the current build:
 
-- **Mouse and keyboard:** Drag the world view or use Q/C to turn the chase camera. WASD or the arrow keys move relative to the view, Shift runs, E opens SQL, Escape opens the menu, and F or Enter advances dialogue or uses the nearby interaction.
-- **Standard-mapped gamepad:** Left stick or D-pad moves relative to the view and right stick turns the camera. South inspects or confirms, west advances dialogue, north toggles SQL, east closes it, and Start opens the menu. In SQL, right stick or D-pad navigates controls.
+- **Mouse and keyboard:** Drag the world view to look around (no pointer lock), or use Q/C to turn left and right. WASD or the arrow keys move relative to the view, Shift runs, E opens SQL, Escape opens the menu, and F or Enter advances dialogue or uses the nearby interaction.
+- **Standard-mapped gamepad:** Left stick or D-pad moves relative to the view and right stick looks around. South inspects or confirms, west advances dialogue, north toggles SQL, east closes it, and Start opens the menu. In SQL, right stick or D-pad navigates controls.
 
 ### Tests and production build
 

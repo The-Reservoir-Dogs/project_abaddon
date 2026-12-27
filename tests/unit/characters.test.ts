@@ -8,13 +8,21 @@ import {
   chippedSpeed,
   clipTimeScale,
   createCharacters,
+  gaitFor,
   lookScale,
   playerModel,
+  runSpeed,
   staffModel,
   turnToward,
   walkClipSpeed,
 } from '../../src/engine/characters.ts'
 import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
+
+test('speed picks the Idle, Walk or Run clip', () => {
+  assert.equal(gaitFor(0), 'Idle')
+  assert.equal(gaitFor(60), 'Walk')
+  assert.equal(gaitFor(runSpeed + 1), 'Run')
+})
 
 test('clip time scale follows movement speed', () => {
   assert.equal(clipTimeScale('Idle', 0), 1)

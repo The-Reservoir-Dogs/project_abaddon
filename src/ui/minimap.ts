@@ -102,11 +102,9 @@ export function createMinimap(canvas: HTMLCanvasElement, compass: HTMLElement) {
         { x, y }: Point,
         color: string,
         filled: boolean,
-        angle = 0,
       ) => {
         context.save()
         context.translate(x, y)
-        context.rotate(angle)
         context.fillStyle = filled ? color : '#070b12'
         context.strokeStyle = color
         context.lineWidth = 1.5
@@ -183,13 +181,7 @@ export function createMinimap(canvas: HTMLCanvasElement, compass: HTMLElement) {
           true,
         )
       }
-      stamp(
-        arrow,
-        { x: 0, y: 0 },
-        cyan,
-        true,
-        Math.PI - view.heading + view.yaw,
-      )
+      stamp(arrow, { x: 0, y: 0 }, cyan, true)
       compass.style.rotate = `${view.yaw}rad`
     },
   }

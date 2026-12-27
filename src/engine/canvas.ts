@@ -12,7 +12,6 @@ import {
   PointLight,
   PCFShadowMap,
   Ray,
-  Raycaster,
   Scene,
   Vector3,
   WebGLRenderer,
@@ -43,20 +42,20 @@ import {
 } from './shell-grid.ts'
 import {
   cameraRelative,
-  chaseOffset,
-  defaultPitch,
+  lookAround,
+  setFirstPersonView,
+} from './first-person.ts'
+import {
   floorMovement,
   isCameraKey,
   isMovementKey,
-  orbitView,
+  lookInput,
   readGamepad,
-  turnInput,
   type GamepadInput,
 } from './gamepad.ts'
 import {
   chippedSpeed,
   createCharacters,
-  playerModel,
   staffModel,
   turnToward,
 } from './characters.ts'
@@ -70,9 +69,6 @@ import {
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 import { passageCorrection } from './passage.ts'
 import { routeField, traceRoute, type RouteField } from './route.ts'
-
-// Keep the chase eye under the roof with room for its underside in the frame.
-const cameraDistance = 142
 
 export function createCanvas(
   canvas: HTMLCanvasElement,
@@ -133,16 +129,10 @@ export function createCanvas(
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
   const characters = createCharacters(loader)
-  const hero = characters.spawn(playerModel, 'operator')
-  const avatar = hero.root
-  avatar.visible = false
-  scene.add(avatar)
   let destroyed = false
-  const avatarReady = hero.ready
   const staff = new Map<string, ReturnType<typeof characters.spawn>>()
   scene.add(props.root)
-  const ready = Promise.all([avatarReady, props.ready])
-  let viewAngle = { yaw: 0, pitch: defaultPitch }
+  let viewAngle = { yaw: 0, pitch: 0 }
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const keys = new Set<string>()
   const listeners = new AbortController()
@@ -191,7 +181,7 @@ export function createCanvas(
     'pointermove',
     (event) => {
       if (drag?.id !== event.pointerId || !gameplayActive()) return
-      viewAngle = orbitView(
+      viewAngle = lookAround(
         viewAngle,
         event.clientX - drag.x,
         event.clientY - drag.y,
@@ -509,83 +499,6 @@ export function createCanvas(
 
   const ray = new Ray()
   const hit = new Vector3()
-  const eye = new Vector3()
-  const target = new Vector3()
-  const shellRay = new Raycaster()
-  const shellLook = new Vector3(Infinity, Infinity, Infinity)
-  const shellDirection = new Vector3()
-  let shellView: Object3D | undefined
-  let shellReach = Infinity
-  let cameraReach = cameraDistance
-  function followCamera(x: number, z: number, dt: number) {
-    target.set(x, 48, z)
-    const reachOut = cameraDistance
-    const offset = chaseOffset(
-      viewAngle.yaw,
-      reachOut,
-      48 + reachOut * Math.tan(viewAngle.pitch),
-    )
-    eye.set(x + offset.x, offset.height, z + offset.z)
-    const distance = eye.distanceTo(target)
-    ray.set(target, hit.copy(eye).sub(target).normalize())
-    let reach = distance
-    if (grid) {
-      const steps = Math.ceil(distance / 4)
-      for (let step = 1; step <= steps; step++) {
-        const t = step / steps
-        const px = target.x + (eye.x - target.x) * t
-        const pz = target.z + (eye.z - target.z) * t
-        const py = target.y + (eye.y - target.y) * t
-        if (
-          py < 120 &&
-          shellBlocks(grid, { x: px, y: pz, width: 1, height: 1 })
-        ) {
-          reach = Math.max(0, distance * t - 6)
-          break
-        }
-      }
-    }
-    for (const wall of viewWalls)
-      if (ray.intersectBox(wall, hit))
-        reach = Math.min(reach, target.distanceTo(hit) - 6)
-    const view = shell?.authoredScene
-    if (
-      view !== shellView ||
-      shellLook.distanceToSquared(target) >= 4 ||
-      shellDirection.distanceToSquared(ray.direction) > 0.0001
-    ) {
-      shellView = view
-      shellLook.copy(target)
-      shellDirection.copy(ray.direction)
-      shellReach = Infinity
-      if (view) {
-        shellRay.set(target, ray.direction)
-        shellRay.near = 4
-        shellRay.far = distance + 4
-        const forward = shellRay.intersectObject(view)[0]?.distance ?? Infinity
-        shellRay.set(eye, hit.copy(ray.direction).negate())
-        shellRay.near = 0
-        shellRay.far = distance - 4
-        const reverse = shellRay.intersectObject(view).at(-1)
-        const obstacle = Math.min(
-          forward,
-          reverse ? distance - reverse.distance : Infinity,
-        )
-        shellReach = obstacle - 13
-      }
-    }
-    reach = Math.min(reach, shellReach)
-    reach = Math.max(camera.near + 1, reach)
-    cameraReach =
-      dt && reach > cameraReach
-        ? cameraReach + (reach - cameraReach) * Math.min(1, dt * 8)
-        : reach
-    camera.position.copy(target).addScaledVector(ray.direction, cameraReach)
-    camera.lookAt(target)
-    camera.updateMatrixWorld()
-    light.position.set(x, 110, z)
-  }
-
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     if (!width || !height) return
@@ -609,14 +522,15 @@ export function createCanvas(
     const pad = document.hasFocus() ? readGamepad() : undefined
     const active = gameplayActive()
     const movementKeys = active && hasWorldFocus() ? keys : []
+    if (active) {
+      const look = lookInput(movementKeys, pad)
+      if (look.x || look.y)
+        viewAngle = lookAround(viewAngle, look.x * dt * 300, look.y * dt * 300)
+    }
     const move = cameraRelative(
       floorMovement(movementKeys, active ? pad : undefined),
       viewAngle.yaw,
     )
-    if (active) {
-      const turn = turnInput(movementKeys, pad)
-      if (turn) viewAngle = orbitView(viewAngle, -turn * dt * 300, 0)
-    }
     if (player) {
       const sprint =
         active && (keys.has('shift') || Boolean(pad?.buttons[10]?.pressed))
@@ -630,23 +544,10 @@ export function createCanvas(
         stepPlayer(player, 'x', vx / steps)
         stepPlayer(player, 'y', vz / steps)
       }
-      const moved = Math.hypot(position.x - beforeX, position.y - beforeY)
-      running = sprint && moved > 0
-      if (moved > 0)
-        avatar.rotation.y = turnToward(
-          avatar.rotation.y,
-          Math.atan2(position.x - beforeX, position.y - beforeY),
-          reducedMotion.matches ? 1 : dt,
-          reducedMotion.matches ? 100 : 12,
-        )
-      const x = position.x + player.width / 2
-      const z = position.y + player.height / 2
-      avatar.position.set(x, plan.shell?.deckY ?? 0.6, z)
-      hero.update(
-        reducedMotion.matches ? 0 : dt,
-        reducedMotion.matches || !dt ? 0 : moved / dt,
-      )
-      followCamera(x, z, reducedMotion.matches ? 0 : dt)
+      running = sprint && (position.x !== beforeX || position.y !== beforeY)
+      const at = centre(player, position)
+      setFirstPersonView(camera, at, plan.shell?.deckY ?? 0.6, viewAngle)
+      light.position.set(at.x, 110, at.y)
     }
     const animationTime = reducedMotion.matches ? 0 : time
     props.pulse(animationTime)
@@ -721,7 +622,7 @@ export function createCanvas(
   })
 
   return {
-    ready,
+    ready: props.ready,
     currentRoom() {
       return player && roomAt(centre(player, position))
     },
@@ -795,12 +696,9 @@ export function createCanvas(
       if (
         next &&
         (next.id !== player?.id || next.x !== player.x || next.y !== player.y)
-      ) {
+      )
         position = { x: next.x, y: next.y }
-        avatar.rotation.y = Math.PI
-      }
       player = next
-      avatar.visible = Boolean(next)
     },
     nearest(action: string, target?: ObjectRef) {
       if (!player) return undefined
@@ -839,7 +737,6 @@ export function createCanvas(
       return {
         ...centre(player, position),
         yaw: viewAngle.yaw,
-        heading: avatar.rotation.y,
         running,
         plan,
         grid,
@@ -898,7 +795,12 @@ export function createCanvas(
       point.y += visual.top
       if (behindWall(camera.position, point)) return undefined
       point.project(camera)
-      if (point.z < -1 || point.z > 1) return undefined
+      if (
+        Math.abs(point.x) > 1 ||
+        Math.abs(point.y) > 1 ||
+        Math.abs(point.z) > 1
+      )
+        return undefined
       const box = canvas.getBoundingClientRect()
       return {
         x: box.left + ((point.x + 1) * box.width) / 2,
@@ -919,7 +821,6 @@ export function createCanvas(
       key.shadow.dispose()
       scene.environment?.dispose()
       props.dispose()
-      hero.dispose()
       for (const body of staff.values()) body.dispose()
       characters.dispose()
       scene.clear()
