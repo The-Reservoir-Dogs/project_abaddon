@@ -173,17 +173,31 @@ test('a controller drives the tutorials and changes the prompts', async ({
       axes: [0, 0, 0, 0],
       buttons: Array.from({ length: 16 }, () => ({ pressed: false })),
     }
-    Object.defineProperty(window, 'testPad', { value: pad })
-    Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
+    let polled = () => {}
+    Object.defineProperty(navigator, 'getGamepads', {
+      value: () => {
+        polled()
+        return [pad]
+      },
+    })
+    Object.assign(window, {
+      holdConfirm: (pressed: boolean) => {
+        pad.buttons[0].pressed = pressed
+        return new Promise<void>((resolve) => (polled = resolve))
+      },
+    })
     document.hasFocus = () => true
   })
   const hold = (pressed: boolean) =>
-    page.evaluate((pressed) => {
-      const { buttons } = (
-        window as unknown as { testPad: { buttons: { pressed: boolean }[] } }
-      ).testPad
-      buttons[0].pressed = pressed
-    }, pressed)
+    page.evaluate(
+      (pressed) =>
+        (
+          window as unknown as {
+            holdConfirm: (pressed: boolean) => Promise<void>
+          }
+        ).holdConfirm(pressed),
+      pressed,
+    )
   await page.goto('./')
   await closeCutscene(page)
   await expect(card(page, 'Conversations')).toBeVisible({ timeout: 30_000 })
@@ -195,7 +209,6 @@ test('a controller drives the tutorials and changes the prompts', async ({
   await expect(
     page.getByRole('button', { name: 'Run', exact: true }),
   ).toBeEnabled()
-  await page.waitForTimeout(100)
   await hold(true)
   await expect(page.getByRole('region', { name: 'Zolom' })).toBeVisible()
   await expect(page.locator('#tutorial')).toBeHidden()
