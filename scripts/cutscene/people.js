@@ -213,7 +213,7 @@ function hooded(c) {
 }
 
 const photo = new Image()
-photo.src = new URL('./crowd.png', import.meta.url).href
+photo.src = new URL('../../assets/cutscenes/crowd.png', import.meta.url).href
 await photo.decode()
 
 function pixels(canvas, edit) {
@@ -296,7 +296,10 @@ const brainOutline =
   '262,330 264,270 292,195 370,130 510,92 640,102 765,170 825,290 832,420 790,515 752,520 745,455 700,432 645,462 625,530 500,478 455,400 380,392 285,372'
 
 const portrait = new Image()
-portrait.src = new URL('./implant.png', import.meta.url).href
+portrait.src = new URL(
+  '../../assets/cutscenes/implant.png',
+  import.meta.url,
+).href
 await portrait.decode()
 
 function inkPortrait(failing) {
