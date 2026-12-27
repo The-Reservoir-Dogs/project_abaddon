@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { answerZolom } from './story.ts'
+import { answerZolom, skipCutscene, startGame } from './story.ts'
 
 async function runSql(page: Page, sql: string) {
   await page.getByRole('textbox', { name: 'SQL' }).fill(sql)
@@ -10,7 +10,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   page,
 }) => {
   test.setTimeout(120_000)
-  await page.goto('./')
+  await startGame(page)
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })
@@ -76,7 +76,7 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
   page,
 }) => {
   test.setTimeout(90_000)
-  await page.goto('./')
+  await startGame(page)
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })
@@ -94,6 +94,7 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
     .getByRole('dialog')
     .getByRole('button', { name: 'Reset floor', exact: true })
     .click()
+  await skipCutscene(page)
   await expect(page.getByRole('region', { name: 'Anonymous' })).toBeVisible({
     timeout: 30_000,
   })

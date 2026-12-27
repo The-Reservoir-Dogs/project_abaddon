@@ -716,7 +716,7 @@ export function createCanvas(
       )
     }
     if (!satin && shell && !software) satin = satinShell(shell.root)
-    renderer.render(scene, camera)
+    if (!canvas.hidden) renderer.render(scene, camera)
     onFrame(pad)
   })
 

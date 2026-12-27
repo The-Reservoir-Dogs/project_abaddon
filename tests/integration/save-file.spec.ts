@@ -40,7 +40,7 @@ test('a round trip keeps deletions and resumes the active mission', async ({
     const store = await progressModule.openProgress(saveId)
     const saved = {
       ...(await store.read()),
-      completed: ['contact', 'list-desktops'],
+      completed: ['cutscene-the-revelation', 'contact', 'list-desktops'],
     }
     void store.save(saved)
     await store.flush()
@@ -77,7 +77,11 @@ test('a round trip keeps deletions and resumes the active mission', async ({
   expect(outcome.text).not.toContain('checkpoints')
   expect(outcome.slot).not.toBe('round-trip')
   expect(outcome.active).toBe(outcome.slot)
-  expect(outcome.resumed.completed).toEqual(['contact', 'list-desktops'])
+  expect(outcome.resumed.completed).toEqual([
+    'cutscene-the-revelation',
+    'contact',
+    'list-desktops',
+  ])
   expect(outcome.desks).not.toContain('desk-06')
   expect(outcome.desks).toContain('desk-01')
   expect(outcome.next).toBe(outcome.expectedNext)
