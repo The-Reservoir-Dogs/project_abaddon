@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test'
+import { startGame } from './story.ts'
 
 test('arrow keys move through the menu and Enter chooses an option', async ({
   page,
 }) => {
   test.setTimeout(60_000)
-  await page.goto('./')
+  await startGame(page)
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),
   ).toBeEnabled({ timeout: 30_000 })
@@ -50,7 +51,7 @@ test('gamepad Start opens the menu and South chooses an option', async ({
     page.evaluate((detail) => {
       document.dispatchEvent(new CustomEvent('pad-press', { detail }))
     }, index)
-  await page.goto('./')
+  await startGame(page)
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),
   ).toBeEnabled({ timeout: 30_000 })

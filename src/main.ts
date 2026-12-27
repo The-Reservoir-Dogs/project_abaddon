@@ -14,10 +14,12 @@ import {
   playerName,
   secondFloor,
 } from './floors/catalog.ts'
+import { openingCutscene } from './floors/ground-floor/cutscenes.ts'
 import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
 import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
 import { activeSlot, bindSaveButtons } from './game/save-transfer.ts'
+import { createCutscene } from './ui/cutscene.ts'
 import { createMinimap } from './ui/minimap.ts'
 import { element, showResult } from './ui/overlays.ts'
 import './ui/game.css'
@@ -38,6 +40,10 @@ const worldLabel = element('world-label')
 const objective = element('objective')
 const missionTitle = element('mission-title')
 const objectiveText = element('objective-text')
+const cutscene = createCutscene(
+  element<HTMLDialogElement>('cutscene'),
+  openingCutscene,
+)
 const minimapFrame = element('minimap')
 const minimap = createMinimap(
   element<HTMLCanvasElement>('minimap-canvas'),
@@ -180,6 +186,15 @@ function updateGamepad(pad: GamepadInput | undefined) {
       ]
   heldButtons = buttons
   if (!ready || disposed) return
+  if (cutscene.isOpen()) {
+    if (back || pause) cutscene.close()
+    else if (confirm) cutscene.advance()
+    else {
+      const push = Math.abs(pad?.axes[1] ?? 0) > 0.25 ? pad!.axes[1] : 0
+      cutscene.scroll(push || Number(buttons[13]) - Number(buttons[12]))
+    }
+    return
+  }
   const dialog = openDialog()
   const panel = dialog ?? (editor.hidden ? undefined : editor)
   if (panel) {
@@ -206,11 +221,12 @@ function updateDialogue(
   missing: ReturnType<typeof missingAnchor>,
   current: Guidance | undefined,
 ) {
-  const key = waitingForLift
-    ? ''
-    : missing
-      ? `missing:${missing.id}`
-      : (current?.id ?? '')
+  const key =
+    waitingForLift || cutscene.isOpen()
+      ? ''
+      : missing
+        ? `missing:${missing.id}`
+        : (current?.id ?? '')
   if (key !== lastDialogue) {
     lastDialogue = key
     lineIndex = 0
@@ -356,6 +372,16 @@ async function saveProgress(next: typeof progress) {
 async function complete(id: string) {
   if (!progress.completed.includes(id))
     await saveProgress({ ...progress, completed: [...progress.completed, id] })
+}
+
+function playOpening() {
+  if (progress.completed.length || progress.resetPending) return
+  canvas.hidden = true
+  cutscene.play(() => {
+    canvas.hidden = false
+    canvas.focus()
+    void perform(() => complete(openingCutscene.id))
+  })
 }
 
 async function enterSecondFloor() {
@@ -572,12 +598,13 @@ resetDialog.onclose = () => {
     queryStatus.textContent = ''
     results.replaceChildren()
     closeEditor()
-  })
+  }).then(playOpening)
 }
 
 window.addEventListener(
   'keydown',
   (event) => {
+    if (cutscene.isOpen()) return
     const dialog = openDialog()
     if (dialog) {
       const direction = menuArrows[event.key]
@@ -646,6 +673,7 @@ try {
   ready = true
   refreshControls()
   canvas.focus()
+  playOpening()
 } catch (error) {
   engine.destroy()
   status.dataset.error = 'true'
