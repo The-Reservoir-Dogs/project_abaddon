@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   nextTutorial,
+  tutorials,
   type TutorialState,
 } from '../../src/floors/ground-floor/tutorials.ts'
 
@@ -57,4 +58,16 @@ test('the inspect tutorial waits for the server, even before the move hint is do
   const search = { beat: 'find-server', atServer: true }
   assert.equal(next(search, ['minimap', 'move']), 'inspect')
   assert.equal(next(search, ['minimap']), 'inspect')
+})
+
+test('the parameter tutorial waits until its field is shown', () => {
+  assert.equal(
+    next({ beat: 'find-own-desktop', editorOpen: true, inspecting: true }),
+    undefined,
+  )
+})
+
+test('losing a mission object does not finish the hint on screen', () => {
+  for (const { id, until } of tutorials)
+    assert.ok(!until?.({ ...idle, missing: true }), id)
 })

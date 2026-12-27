@@ -120,6 +120,34 @@ test('resetting the floor starts the tutorials again', async ({ page }) => {
   await expect(card(page, 'Conversations')).toBeVisible()
 })
 
+test('resetting the floor during a hint does not finish that hint', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  const reset = async () => {
+    await openMenu(page)
+    await page.getByRole('button', { name: 'Reset Ground Floor' }).click()
+    await page.getByRole('button', { name: 'Reset floor', exact: true }).click()
+    await closeCutscene(page)
+  }
+  await page.goto('./')
+  await closeCutscene(page)
+  for (const last of [false, true]) {
+    await expect(card(page, 'Conversations')).toBeVisible({ timeout: 30_000 })
+    await page.keyboard.press('f')
+    await expect(card(page, 'Take action')).toBeVisible()
+    await answerZolom(page)
+    await expect(card(page, 'Minimap')).toBeVisible()
+    await page.keyboard.press('f')
+    await expect(card(page, 'Find your target')).toBeVisible()
+    await page.keyboard.press('f')
+    await expect(card(page, 'Follow the route')).toBeVisible()
+    await placePlayer(page, 160, 616)
+    await expect(card(page, 'Inspect objects')).toBeVisible()
+    if (!last) await reset()
+  }
+})
+
 test('deleting a mission object explains how to recover', async ({ page }) => {
   test.setTimeout(90_000)
   await page.goto('./')

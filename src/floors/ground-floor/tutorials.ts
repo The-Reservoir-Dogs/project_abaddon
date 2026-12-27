@@ -42,7 +42,7 @@ export const tutorials: Tutorial[] = [
   {
     id: 'action',
     when: ({ beat, editorOpen }) => beat === 'desktop-message' && !editorOpen,
-    until: ({ beat }) => beat !== 'desktop-message',
+    until: ({ beat, missing }) => !missing && beat !== 'desktop-message',
     steps: [
       {
         title: 'Take action',
@@ -70,7 +70,7 @@ export const tutorials: Tutorial[] = [
   {
     id: 'inspect',
     when: ({ beat, atServer }) => beat === 'find-server' && atServer,
-    until: ({ beat }) => beat !== 'find-server',
+    until: ({ beat, missing }) => !missing && beat !== 'find-server',
     steps: [
       {
         title: 'Inspect objects',
@@ -137,7 +137,8 @@ export const tutorials: Tutorial[] = [
   },
   {
     id: 'parameter',
-    when: ({ beat, editorOpen }) => beat === 'find-own-desktop' && editorOpen,
+    when: ({ beat, editorOpen, inspecting }) =>
+      beat === 'find-own-desktop' && editorOpen && !inspecting,
     steps: [
       {
         title: 'What is $1?',

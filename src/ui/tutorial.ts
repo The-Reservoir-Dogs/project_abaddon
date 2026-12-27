@@ -112,6 +112,7 @@ export function createTutorial(
 
   return {
     advance,
+    cancel: hide,
     isOpen: () => Boolean(active && !active.until && dialog.open),
     update(state: TutorialState | undefined) {
       if (active && (!dialog.open || (state && active.until?.(state)))) {
