@@ -9,13 +9,16 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   await expect(open).toBeEnabled({ timeout: 30_000 })
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await open.click()
-  await sql.fill(
+  for (const statement of [
+    "DELETE FROM world.npcs WHERE id = 'ivo'",
     "UPDATE world.objects SET x = 1312, y = 816 WHERE id = 'player'",
-  )
-  await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
-    timeout: 15_000,
-  })
+  ]) {
+    await sql.fill(statement)
+    await page.getByRole('button', { name: 'Run SQL' }).click()
+    await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+      timeout: 15_000,
+    })
+  }
   await page.getByRole('button', { name: 'Close editor' }).click()
   await page.getByRole('button', { name: 'Inspect Other Lift' }).click()
   const tokens = page.getByRole('region', { name: 'SQL predictions' })
