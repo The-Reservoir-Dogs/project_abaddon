@@ -564,8 +564,6 @@ export function createFloorShell(source: FloorPlan) {
     owned.push(made)
     return made
   }
-  // Faces down only, so it closes the room from the chase camera but
-  // stays invisible from the overview camera above.
   const ceilingMaterial = new MeshBasicMaterial({ color: 0x1a1216 })
   owned.push(ceilingMaterial)
   const panelMaterial = new MeshBasicMaterial({ color: stripColor })
@@ -623,7 +621,6 @@ export function createFloorShell(source: FloorPlan) {
   } as const
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const authoredShell = source.shell
-  let authoredScene: Object3D | undefined
   if (authoredShell)
     shellBuffer(authoredShell.asset)
       .then((buffer) => loader.parseAsync(buffer, ''))
@@ -689,7 +686,6 @@ export function createFloorShell(source: FloorPlan) {
           return
         }
         owned.push(...resources)
-        authoredScene = gltf.scene
         root.add(gltf.scene)
       })
       .catch(() => undefined)
@@ -744,9 +740,6 @@ export function createFloorShell(source: FloorPlan) {
   }
   return {
     root,
-    get authoredScene() {
-      return authoredScene
-    },
     dispose() {
       disposed = true
       surfaces.dispose()

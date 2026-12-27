@@ -33,17 +33,24 @@ test('keys walk the player and dragging turns the view without pointer lock', as
   await expect(icon).toBeVisible()
   const compass = page.locator('#compass')
   const before = await compass.getAttribute('style')
-  await page.mouse.move(140, 300)
+  await page.mouse.move(445, 300)
   await page.mouse.down()
-  await page.mouse.move(245, 350, { steps: 8 })
-  await page.mouse.up()
+  await page.mouse.move(140, 350, { steps: 8 })
   await expect(compass).not.toHaveAttribute('style', before!)
+  await expect(icon).toBeHidden()
+  await expect(inspect).toBeVisible()
+  await page.mouse.move(445, 300, { steps: 8 })
+  await page.mouse.up()
+  await expect(icon).toBeVisible()
   expect(await page.evaluate(() => document.pointerLockElement)).toBeNull()
   await expect(canvas).toBeFocused()
   await page.keyboard.down('ArrowDown')
-  await expect(inspect).toBeHidden()
-  await expect(icon).toBeHidden()
-  await page.keyboard.up('ArrowDown')
+  try {
+    await expect(inspect).toBeHidden()
+    await expect(icon).toBeHidden()
+  } finally {
+    await page.keyboard.up('ArrowDown')
+  }
 })
 
 test('walking past the Operations jamb clears a small shoulder overlap', async ({
