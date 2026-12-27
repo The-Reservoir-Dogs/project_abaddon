@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openMenu } from './story.ts'
+import { openMenu, startGame } from './story.ts'
 
 test('a row converted to player clears its old object anchor', async ({
   page,
@@ -71,7 +71,7 @@ test('a row converted to player clears its old object anchor', async ({
 for (const failure of ['lost reply', 'failed refresh'] as const) {
   test(`locks writes after ${failure} until reload`, async ({ page }) => {
     test.setTimeout(60_000)
-    await page.goto('./')
+    await startGame(page)
     const open = page.getByRole('button', { name: 'SQL editor (E)' })
     await expect(open).toBeEnabled({ timeout: 30_000 })
     await page.evaluate((failure) => {

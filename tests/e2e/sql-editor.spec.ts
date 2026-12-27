@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test'
-import { answerZolom } from './story.ts'
+import { answerZolom, startGame } from './story.ts'
 
 test('nearby lift tokens build runnable SQL with click and drag', async ({
   page,
 }) => {
   test.setTimeout(60_000)
-  await page.goto('./')
+  await startGame(page)
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
   await expect(open).toBeEnabled({ timeout: 30_000 })
   const sql = page.getByRole('textbox', { name: 'SQL' })
@@ -88,7 +88,7 @@ test('right stick focuses a token and south inserts it without losing button foc
     Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] })
     document.hasFocus = () => true
   })
-  await page.goto('./')
+  await startGame(page)
   await expect(
     page.getByRole('button', { name: 'SQL editor (E)' }),
   ).toBeEnabled({ timeout: 30_000 })

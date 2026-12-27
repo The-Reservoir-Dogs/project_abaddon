@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test'
-import { answerZolom } from './story.ts'
+import { answerZolom, startGame } from './story.ts'
 
 test('the player walks straight from the opening scene through the Operations doorway', async ({
   page,
 }) => {
   test.setTimeout(60_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('./')
+  await startGame(page)
   await answerZolom(page)
   await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
   await expect(page.getByText(/Crew Quarters exit/)).toBeVisible()
@@ -24,7 +24,7 @@ test('keys walk the player and dragging turns the view without pointer lock', as
   page,
 }) => {
   test.setTimeout(60_000)
-  await page.goto('./')
+  await startGame(page)
   const canvas = page.getByRole('img', { name: 'Game world' })
   await answerZolom(page)
   const inspect = page.getByRole('button', { name: 'Inspect Intake Desk' })
@@ -51,7 +51,7 @@ test('walking past the Operations jamb clears a small shoulder overlap', async (
 }) => {
   test.setTimeout(90_000)
   await page.emulateMedia({ reducedMotion: 'reduce' })
-  await page.goto('./')
+  await startGame(page)
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await page
     .getByRole('textbox', { name: 'SQL' })
@@ -101,7 +101,7 @@ test('unmapped Kzly gamepad walks through a portal and controls SQL', async ({
         document.dispatchEvent(new CustomEvent('pad-input', { detail })),
       detail,
     )
-  await page.goto('./')
+  await startGame(page)
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
   await expect(open).toBeEnabled({ timeout: 30_000 })
   await open.click()
@@ -131,7 +131,7 @@ test('unmapped Kzly gamepad walks through a portal and controls SQL', async ({
 
 test('nearby NPC opens its own SQL row for inspection', async ({ page }) => {
   test.setTimeout(60_000)
-  await page.goto('./')
+  await startGame(page)
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
   await expect(open).toBeEnabled({ timeout: 30_000 })
   await open.click()

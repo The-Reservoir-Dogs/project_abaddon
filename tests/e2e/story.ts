@@ -1,4 +1,19 @@
-import type { Page } from '@playwright/test'
+import { expect, type Page } from '@playwright/test'
+
+export async function startGame(page: Page) {
+  await page.goto('./')
+  await skipCutscene(page)
+}
+
+export async function skipCutscene(page: Page) {
+  await page
+    .getByRole('button', { name: 'Skip', exact: true })
+    .click({ timeout: 30_000 })
+  await expect(page.getByRole('img', { name: 'Game world' })).toBeFocused()
+  await expect(
+    page.getByRole('button', { name: 'SQL editor (E)' }),
+  ).toBeEnabled({ timeout: 30_000 })
+}
 
 export async function answerZolom(page: Page) {
   await page
