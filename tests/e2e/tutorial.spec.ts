@@ -156,7 +156,7 @@ test('deleting a mission object explains how to recover', async ({ page }) => {
   await page.keyboard.press('f')
   await expect(card(page, 'Take action')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
-  await runSql(page, "DELETE FROM world.objects WHERE id = 'server-01'")
+  await runSql(page, "DELETE FROM world.objects WHERE id = 'server1'")
   await expect(card(page, 'Edits can break things')).toBeVisible({
     timeout: 15_000,
   })

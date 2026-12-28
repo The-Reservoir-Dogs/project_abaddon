@@ -1,7 +1,18 @@
+import type { SqlContext } from '../engine/sql-predictions.ts'
+
 const placement = 'x y width height layer label solid cta_key'
 const assetFields = 'label solid cta_key'
 const assets =
   'player server server-rack chair console-terminal cooling-unit storage-tank generator reactor-core power-distribution-unit supply-crate wall-light-panel command-table command-chair light-tube crew-locker med-bed med-fridge cryo-tube crew-bed floor-grate holo-door-arch'
+
+type FloorTable = {
+  name: string
+  key: string
+  columns: string
+  choices: Record<string, string>
+}
+
+const power = { power_state: "'on' 'off'" }
 
 export const objectTables = {
   objects: {
@@ -25,7 +36,7 @@ export const objectTables = {
   desktops: {
     name: 'ground_floor.desktops',
     key: 'desktop_id',
-    columns: `desktop_id operator_name ${assetFields}`,
+    columns: `desktop_id operator_name mission_id ${assetFields}`,
     choices: { solid: 'TRUE FALSE', cta_key: "NULL 'desktop-contact'" },
   },
   elevators: {
@@ -41,6 +52,57 @@ export const objectTables = {
   },
 }
 
+export const arrivalTables: FloorTable[] = [
+  { ...objectTables.objects, columns: `id kind ${placement} asset_key` },
+]
+
+export const groundTables: FloorTable[] = [
+  objectTables.elevators,
+  objectTables.desktops,
+  {
+    name: 'ground_floor.servers',
+    key: 'server_id',
+    columns: 'server_id aisle temperature_c workload',
+    choices: { aisle: "'hot' 'cold'" },
+  },
+  {
+    name: 'ground_floor.devices',
+    key: 'device_id',
+    columns: 'device_id label device_type sector_id power_state',
+    choices: { device_type: "'server' 'camera' 'desktop' 'cooling'", ...power },
+  },
+  {
+    name: 'ground_floor.sectors',
+    key: 'sector_id',
+    columns: 'sector_id pdu_id name power_state',
+    choices: power,
+  },
+  {
+    name: 'ground_floor.pdus',
+    key: 'pdu_id',
+    columns: 'pdu_id label power_state',
+    choices: power,
+  },
+  {
+    name: 'ground_floor.missions',
+    key: 'mission_id',
+    columns: 'mission_id title mission_type parent_mission_id',
+    choices: { mission_type: "'main' 'sub'" },
+  },
+  {
+    name: 'ground_floor.desktop_placements',
+    key: 'desktop_id',
+    columns: 'desktop_id x y width height layer',
+    choices: {},
+  },
+  {
+    name: 'ground_floor.elevator_placements',
+    key: 'elevator_id',
+    columns: 'elevator_id x y width height layer',
+    choices: {},
+  },
+]
+
 export function sqlLiteral(value: string) {
   return `'${value.replaceAll("'", "''")}'`
 }
@@ -49,4 +111,45 @@ export function objectTable(source?: string) {
   return source && Object.hasOwn(objectTables, source)
     ? objectTables[source as keyof typeof objectTables]
     : undefined
+}
+
+export function sqlContext(
+  floorTables: FloorTable[],
+  object?: { source: string; id: string },
+  inspected = false,
+): SqlContext {
+  const owner = objectTable(object?.source)
+  const suggested = floorTables.map(({ name }) => name)
+  const focus =
+    owner && (inspected || suggested.includes(owner.name))
+      ? owner.name
+      : undefined
+  const tables = new Map<string, FloorTable>(
+    [...Object.values(objectTables), ...floorTables].map((table) => [
+      table.name,
+      table,
+    ]),
+  )
+  return {
+    focus,
+    suggested: focus
+      ? [focus, ...suggested.filter((name) => name !== focus)]
+      : suggested,
+    tables: [...tables.values()].map(({ name, key, columns, choices }) => ({
+      name,
+      key,
+      columns: columns.split(' '),
+      values: {
+        ...Object.fromEntries(
+          Object.entries(choices).map(([column, values]) => [
+            column,
+            values.split(' '),
+          ]),
+        ),
+        ...(object && name === owner?.name
+          ? { [key]: [sqlLiteral(object.id)] }
+          : {}),
+      },
+    })),
+  }
 }

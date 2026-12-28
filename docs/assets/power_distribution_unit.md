@@ -74,4 +74,5 @@ JOIN pdus p ON p.pdu_id = s.pdu_id;
 ## Links
 
 - Server, camera, desktop and cooling use their ID as a foreign key to `devices`.
+- IDs are a short prefix plus a number, such as `pdu1`, `sector1` and `desk1`. PDUs, sectors and devices get the next number when the ID is left out. See [Object IDs](../plan.md#object-ids).
 - When a floor loses mains power, its power backup takes over. See [generator.md](generator.md).

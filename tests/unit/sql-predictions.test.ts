@@ -1,13 +1,49 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { predictSql } from '../../src/engine/sql-predictions.ts'
+import {
+  predictSql,
+  type SqlContext,
+} from '../../src/engine/sql-predictions.ts'
 
-const lift = {
-  table: 'ground_floor.elevators',
-  columns: ['elevator_id', 'door_state', 'current_floor'],
-  key: 'elevator_id',
-  values: { door_state: ["'open'", "'closed'"], elevator_id: ["'lift''s id'"] },
+const lift: SqlContext = {
+  focus: 'ground_floor.elevators',
+  suggested: ['ground_floor.elevators', 'ground_floor.desktops'],
+  tables: [
+    {
+      name: 'ground_floor.elevators',
+      columns: ['elevator_id', 'door_state', 'current_floor'],
+      key: 'elevator_id',
+      values: {
+        door_state: ["'open'", "'closed'"],
+        elevator_id: ["'lift''s id'"],
+      },
+    },
+    {
+      name: 'ground_floor.desktops',
+      columns: ['desktop_id', 'operator_name'],
+      key: 'desktop_id',
+      values: {},
+    },
+    { name: 'world.npcs', columns: ['id', 'name'], key: 'id', values: {} },
+  ],
 }
+
+test('SQL predictions offer suggested tables and the columns of the named one', () => {
+  assert.deepEqual(predictSql('SELECT * FROM ', lift).tokens, lift.suggested)
+  assert.deepEqual(
+    predictSql('SELECT * FROM ground_floor.desktops WHERE ', lift).tokens,
+    ['desktop_id', 'operator_name'],
+  )
+  assert.deepEqual(predictSql('UPDATE world.npcs SET ', lift).tokens, ['name'])
+  assert.deepEqual(
+    predictSql('SELECT * FROM ground_floor.unknown WHERE ', lift).tokens,
+    [],
+  )
+  assert.deepEqual(
+    predictSql('SELECT ', { ...lift, focus: undefined }).tokens,
+    ['*'],
+  )
+})
 
 test('SQL predictions follow the clause and complete partial tokens', () => {
   assert.deepEqual(predictSql('up', lift), { tokens: ['UPDATE'], replace: 2 })
@@ -16,7 +52,7 @@ test('SQL predictions follow the clause and complete partial tokens', () => {
     replace: 2,
   })
   assert.deepEqual(predictSql('SELECT * FROM ground_f', lift), {
-    tokens: ['ground_floor.elevators'],
+    tokens: lift.suggested,
     replace: 8,
   })
   assert.ok(

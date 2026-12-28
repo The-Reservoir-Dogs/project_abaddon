@@ -5,7 +5,7 @@ import parserWasm from '../../node_modules/libpg-query/wasm/libpg-query.wasm?url
 import { isSceneObject } from '../engine/world.ts'
 import { floorCatalog, playerName } from '../floors/catalog.ts'
 import { liftDeparted, matchesResult } from './expectations.ts'
-import { loadCriterion, loadGuidance } from './gameplay.ts'
+import { loadGameplay } from './gameplay.ts'
 import { openFloorStore, resetFloor } from './floor-store.ts'
 import type { QueryResult, RunnerReply, RunnerRequest } from './protocol.ts'
 import { playerStatement } from './sql-policy.ts'
@@ -97,7 +97,7 @@ worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
     if (data.type === 'guidance') {
       worker.postMessage({
         type: 'guidance',
-        guidance: await loadGuidance(data.floorId),
+        ...(await loadGameplay(data.floorId)),
       } satisfies RunnerReply)
       return
     }
@@ -108,10 +108,7 @@ worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
     }
     const statement =
       data.type === 'run' ? await playerStatement(data.sql) : undefined
-    const criterion =
-      data.type === 'run' && data.checkpoint
-        ? await loadCriterion(data.floorId, data.checkpoint)
-        : undefined
+    const criterion = data.type === 'run' ? data.criterion : undefined
     const db = await openFloorStore(data.saveId, data.floorId)
     let reply: RunnerReply
     try {

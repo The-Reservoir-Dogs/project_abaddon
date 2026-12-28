@@ -60,7 +60,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'Open Lift Command' }).click()
   await runSql(
     page,
-    "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift-02' AND door_state = 'open' AND current_floor = 0",
+    "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift1' AND door_state = 'open' AND current_floor = 0",
   )
   await expect(
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
@@ -82,7 +82,7 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
   })
   await answerZolom(page)
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
-  await runSql(page, "DELETE FROM world.objects WHERE id = 'server-01'")
+  await runSql(page, "DELETE FROM world.objects WHERE id = 'server1'")
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
   })

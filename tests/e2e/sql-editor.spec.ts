@@ -11,7 +11,7 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await open.click()
   for (const statement of [
-    "DELETE FROM world.npcs WHERE id = 'ivo'",
+    "DELETE FROM world.npcs WHERE id = 'npc2'",
     "UPDATE world.objects SET x = 1312, y = 816 WHERE id = 'player'",
   ]) {
     await sql.fill(statement)
@@ -27,7 +27,7 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   const token = (name: string) =>
     tokens.getByRole('button', { name, exact: true })
   await expect(token("'closed'")).toHaveCount(0)
-  await expect(page.getByRole('cell', { name: 'lift-02' })).toBeVisible({
+  await expect(page.getByRole('cell', { name: 'lift1' })).toBeVisible({
     timeout: 15_000,
   })
   const clear = page.getByRole('button', { name: 'Clear SQL' })
@@ -42,13 +42,13 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
     'WHERE',
     'elevator_id',
     '=',
-    "'lift-02'",
+    "'lift1'",
     ';',
   ]) {
     await token(name).click()
   }
   await expect(sql).toHaveValue(
-    "SELECT door_state FROM ground_floor.elevators WHERE elevator_id = 'lift-02';",
+    "SELECT door_state FROM ground_floor.elevators WHERE elevator_id = 'lift1';",
   )
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(
@@ -65,7 +65,7 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
     'WHERE',
     'elevator_id',
     '=',
-    "'lift-02'",
+    "'lift1'",
   ]) {
     await token(name).click()
   }
@@ -114,4 +114,35 @@ test('right stick focuses a token and south inserts it without losing button foc
   )
   await expect(sql).toHaveValue('SELECT')
   await expect(focusedToken).toHaveText('*')
+})
+
+test('opening the editor beside a world object suggests Ground Floor tables', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await startGame(page)
+  const sql = page.getByRole('textbox', { name: 'SQL' })
+  const run = page.getByRole('button', { name: 'Run SQL' })
+  await page.getByRole('button', { name: 'SQL editor (E)' }).click()
+  await sql.fill(
+    "UPDATE world.objects SET x = 100, y = 760 WHERE id = 'player'",
+  )
+  await run.click()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
+  await page.getByRole('button', { name: 'Close editor' }).click()
+  await answerZolom(page)
+  await expect(page.locator('#world-action')).toContainText(
+    /Database Server|DB Editor/,
+  )
+  await page.getByRole('button', { name: 'SQL editor (E)' }).click()
+  await sql.fill('SELECT * FROM ')
+  const tokens = page.getByRole('region', { name: 'SQL predictions' })
+  await expect(
+    tokens.getByRole('button', { name: 'ground_floor.elevators' }),
+  ).toBeVisible()
+  await expect(
+    tokens.getByRole('button', { name: 'world.objects' }),
+  ).toHaveCount(0)
 })

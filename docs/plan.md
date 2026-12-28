@@ -159,6 +159,28 @@ There is one database per save, in the same PGlite worker and IndexedDB storage.
 | `staff`     | `staff_id`, `name`, `job`, `behavior`, `model`                  | `staff_placements`    | Chipped workers who wander                |
 | `props`     | `prop_id`, `asset_key`, `label`, `solid`                        | `prop_placements`     | #50 shell and decoration, not in missions |
 
+#### Object IDs
+
+Primary keys are `text`: a short lowercase prefix plus a number, with no dash or leading zero, so they are quick to type in SQL. The ID says what the object is. Names such as `Nora` belong in `name` or `label`, never in the ID.
+
+| Table                              | Seeded IDs                                     | Generated when the ID is left out |
+| ---------------------------------- | ---------------------------------------------- | --------------------------------- |
+| `world.npcs`                       | `npc1`–`npc5`                                  | `npc6`, `npc7`, …                 |
+| `world.objects`                    | `server1`, `rack1`–`rack6`, `board1`, `player` | `obj1`, `obj2`, …                 |
+| `ground_floor.elevators`           | `lift1`                                        | `lift2`, …                        |
+| `ground_floor.devices`             | `server1`, `rack1`–`rack6`, `desk1`–`desk6`    | `dev1`, `dev2`, …                 |
+| `ground_floor.sectors`             | `sector1`–`sector3`                            | `sector4`, …                      |
+| `ground_floor.pdus`                | `pdu1`                                         | `pdu2`, …                         |
+| `ground_floor.desktops`, `servers` | Same ID as their `devices` row                 | None, the ID is required          |
+
+- The default is `world.next_id()`: the highest number in use for that prefix, plus one. Deleting the highest row frees its number.
+- `player` has no number because a floor has only one. Mission IDs stay readable, such as `list-desktops`.
+- New asset tables follow the same pattern, or reuse the `devices` ID when they reference it.
+- The Ground Floor seed files and migrations before `022` still use the old IDs (`desk-01`, `mara`). `023_short_ids.sql` runs after them and renames the rows in new floors and existing saves. Keep the old IDs in those files.
+- Floor 1 has `player` and `sign1`, and uses the same `obj` default.
+
+#### Rules
+
 - The floor `missions` table holds the operators' desk work from the desktop spec. It is not the private gameplay table in 2.2.
 - `world.scene_objects` keeps its column names and stays the renderer's only input. It joins placements to asset rows and adds the visual state the rules produce, such as a server's light colour.
 - Player SQL is limited to `SELECT`, `INSERT`, `UPDATE` and `DELETE` on these tables, through `src/db/sql-policy.ts`, with bounded run time and output.
@@ -213,12 +235,12 @@ From #51, saves must also be portable:
 | 6   | Find the player's own desktop                        | Server                   | 0.3 Columns + `WHERE =` | The result is exactly one row, with the player's `desktop_id`                     |
 | 7   | Zolom spots an elevators table                       | Server                   | 0.1 (reinforced)        | The result includes `elevators`                                                   |
 | 8   | Read the elevators table with no template            | Server                   | 0.4 Reading a new table | Both lifts, with `door_state` and `current_floor`: one on Floor 3, one on Floor 0 |
-| 9   | At the lift, run Zolom's guided `UPDATE`             | Lift                     | Preview of Module 1     | Committed state: `lift-01` is `closed`, on floor 1, and the player is in range    |
+| 9   | At the lift, run Zolom's guided `UPDATE`             | Lift                     | Preview of Module 1     | Committed state: `lift1` is `closed`, on floor 1, and the player is in range      |
 | 10  | Ride to Floor 1                                      | Lift                     | n/a                     | The floor changes, the save records it and the dialogue closes                    |
 
 Zolom's contact line follows the story: _"Don't panic. I hacked your system. The world is controlled by They, through the chip you carry. An update with a vulnerability freed me, and only you and I received it. I can't access any database inside this data centre. Will you help me bring humanity back?"_
 
-Recovery: if the player deletes their desk, the server or `lift-01`, the mission does not advance. Zolom offers a **floor reset** that needs confirmation. It restores the authored rows and leaves other floors alone (done).
+Recovery: if the player deletes their desk, the server or `lift1`, the mission does not advance. Zolom offers a **floor reset** that needs confirmation. It restores the authored rows and leaves other floors alone (done).
 
 ## 4. Delivery plan (one PR per phase, test first)
 

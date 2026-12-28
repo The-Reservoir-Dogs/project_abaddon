@@ -17,7 +17,7 @@ Inspect the current implementation before describing behavior.
 ## World and SQL
 
 - Render the 3D world from the player’s eye level in Three.js. Use floor `x/y` and `width/height` for placement and footprints. Movement, collision, and interaction range stay on that 2D plane; model elevation and occlusion stay in the renderer. Preserve saved coordinates and do not use `layer` as elevation.
-- Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change once its asset and placement are committed. Updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys and render only committed data. No reload needed.
+- Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change once its asset and placement are committed. Updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys in the short [object ID format](../../../docs/plan.md#object-ids) (`npc1`, `desk1`) and render only committed data. No reload needed.
 - Use one common SQL runner. Treat player SQL and row values as untrusted. Restrict player execution to supported reads and DML on allowed floor data, bound execution and output, and use schema constraints for valid world records. Bind parameters for app-generated queries.
 - Match checkpoints by query results or committed state, not query text. Experimental edits must not auto-complete locked checkpoints. Provide a clearly confirmed floor reset and a recovery path if players delete required objects.
 
