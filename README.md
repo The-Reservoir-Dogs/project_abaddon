@@ -59,6 +59,6 @@ On Linux, use `npx playwright install --with-deps chromium` if system libraries 
 
 In the repository, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. No deployment secrets are needed.
 
-Pull requests into `main` run tests and build checks without deploying. Pushes to `main` (including PR merges) publish `dist/` to GitHub Pages only after checks pass. The workflow builds and tests under `/project_abaddon/`; local development still defaults to `/`.
+Pull requests into `main` run tests and build checks without deploying. Pushes to `main` (including PR merges) build and publish `dist/` to GitHub Pages without rerunning the tests, so the `main` ruleset must require the `verify` check and up-to-date branches. The workflow builds and tests under `/project_abaddon/`; local development still defaults to `/`.
 
 Saves are tied to the browser origin. Saves from the previous hosting domain do not carry over to GitHub Pages.
