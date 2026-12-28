@@ -74,7 +74,7 @@ export const tutorials: Tutorial[] = [
     steps: [
       {
         title: 'Inspect objects',
-        text: 'A yellow i marks your current mission target; a blue i is optional. Press {interact} here to open the server’s database. On other objects, it shows their row.',
+        text: 'A yellow i guides you to your current mission target, even from a distance. A blue i marks optional nearby objects. Move close and press {interact} to use a target. Here, it opens the server’s database; on other objects, it shows their row.',
         target: 'world-action',
       },
     ],
