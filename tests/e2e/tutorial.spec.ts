@@ -12,7 +12,7 @@ async function placePlayer(page: Page, x: number, y: number) {
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    `UPDATE world.objects SET x = ${x}, y = ${y} WHERE id = 'player'`,
+    `UPDATE ground_floor.prop_placements SET x = ${x}, y = ${y} WHERE prop_id = 'player'`,
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
@@ -156,7 +156,7 @@ test('deleting a mission object explains how to recover', async ({ page }) => {
   await page.keyboard.press('f')
   await expect(card(page, 'Take action')).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
-  await runSql(page, "DELETE FROM world.objects WHERE id = 'server1'")
+  await runSql(page, "DELETE FROM ground_floor.props WHERE prop_id = 'server1'")
   await expect(card(page, 'Edits can break things')).toBeVisible({
     timeout: 15_000,
   })

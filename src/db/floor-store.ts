@@ -37,6 +37,7 @@ import serverRoom from '../floors/ground-floor/020_server_room.sql?raw'
 import singleLiftAndRackAisles from '../floors/ground-floor/021_single_lift_and_rack_aisles.sql?raw'
 import idDefaults from '../floors/ground-floor/022_id_defaults.sql?raw'
 import shortIds from '../floors/ground-floor/023_short_ids.sql?raw'
+import staffAndProps from '../floors/ground-floor/024_staff_and_props.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -64,6 +65,7 @@ const groundUpgrades: Migration[] = [
   { sql: serverRoom },
   { sql: singleLiftAndRackAisles },
   { sql: `${objectIds}\n${idDefaults}`, upgradeSeed: shortIds },
+  { sql: staffAndProps },
 ]
 
 const arrivalId =
@@ -102,35 +104,27 @@ async function seedLegacyGroundDesks(tx: Transaction) {
 }
 
 async function seedAuthoredGround(tx: Transaction) {
-  await tx.exec(devicesSeed)
+  await tx.exec(authoredGround)
   await tx.query(
     `INSERT INTO ground_floor.desktops
-    (desktop_id, label, solid, cta_key, operator_name)
-    VALUES ('desk-01', 'Intake Desk', true, 'desktop-contact', $1),
-           ('desk-02', 'Dispatch Desk', true, NULL, 'Nora'),
-           ('desk-03', 'Operations Desk', true, NULL, 'Mina'),
-           ('desk-04', 'Service Desk', true, NULL, 'Jules'),
-           ('desk-05', 'Records Desk', true, NULL, 'Rowan'),
-           ('desk-06', 'Facilities Desk', true, NULL, 'Ivo')`,
+    (desktop_id, label, solid, cta_key, operator_name, mission_id)
+    VALUES ('desk1', 'Intake Desk', true, 'desktop-contact', $1, 'intake-queue'),
+           ('desk2', 'Dispatch Desk', true, NULL, 'Nora', 'dispatch-routes'),
+           ('desk3', 'Operations Desk', true, NULL, 'Mina', 'uptime-report'),
+           ('desk4', 'Service Desk', true, NULL, 'Jules', 'service-tickets'),
+           ('desk5', 'Records Desk', true, NULL, 'Rowan', 'records-audit'),
+           ('desk6', 'Facilities Desk', true, NULL, 'Ivo', 'facility-checks')`,
     [playerName],
   )
-  await tx.exec(authoredGround)
-  await tx.exec(replicaProps)
-  await tx.exec(shellAlignment)
-  await tx.exec(exitSpawn)
-  await tx.exec(generatorLiftClearance)
-  await tx.exec(operationsSpawnClearance)
-  await tx.exec(operationsRackAisle)
-  await tx.exec(generatorLiftBay)
-  await tx.exec(serverRoom)
-  await tx.exec(singleLiftAndRackAisles)
-  await tx.exec(`UPDATE ground_floor.desktops AS desktop SET mission_id = assignment.mission_id
-    FROM (VALUES ('desk-01', 'intake-queue'), ('desk-02', 'dispatch-routes'),
-      ('desk-03', 'uptime-report'), ('desk-04', 'service-tickets'),
-      ('desk-05', 'records-audit'), ('desk-06', 'facility-checks'))
-      AS assignment (desktop_id, mission_id)
-    WHERE desktop.desktop_id = assignment.desktop_id`)
-  await tx.exec(shortIds)
+  await tx.exec(
+    `INSERT INTO ground_floor.desktop_placements (desktop_id, x, y, width, height, layer) VALUES
+    ('desk1', 190, 440, 104, 83, 10),
+    ('desk2', 280, 660, 104, 83, 10),
+    ('desk3', 296, 600, 80, 56, 10),
+    ('desk4', 150, 150, 104, 83, 10),
+    ('desk5', 560, 150, 104, 83, 10),
+    ('desk6', 900, 320, 104, 83, 10)`,
+  )
 }
 
 async function seedNewFloor(tx: Transaction, floorId: string) {
@@ -140,11 +134,11 @@ async function seedNewFloor(tx: Transaction, floorId: string) {
 }
 
 export async function resetFloor(tx: Transaction, floorId: string) {
-  await tx.exec('TRUNCATE world.objects, abaddon_internal.departure')
-  if (floorId === groundFloor)
-    await tx.exec(
-      'TRUNCATE ground_floor.desktops, ground_floor.elevators, world.npcs, ground_floor.servers, ground_floor.devices, ground_floor.sectors, ground_floor.pdus, ground_floor.missions CASCADE',
-    )
+  const tables =
+    floorId === groundFloor
+      ? 'ground_floor.desktops, ground_floor.elevators, ground_floor.staff, ground_floor.props, ground_floor.servers, ground_floor.devices, ground_floor.sectors, ground_floor.pdus, ground_floor.missions'
+      : 'world.objects'
+  await tx.exec(`TRUNCATE ${tables}, abaddon_internal.departure CASCADE`)
   await seedNewFloor(tx, floorId)
 }
 
@@ -181,7 +175,7 @@ export async function openFloorStore(
           [step.version],
         )
       }
-      if (fresh) await seedNewFloor(tx, floorId)
+      if (fresh) await resetFloor(tx, floorId)
     })
     return db
   } catch (error) {

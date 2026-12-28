@@ -25,14 +25,14 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
       'find-own-desktop',
     )
     const edit = await run(
-      "UPDATE world.objects SET label = 'Open Meeting' WHERE id = 'board1'",
+      "UPDATE ground_floor.props SET label = 'Open Meeting' WHERE prop_id = 'board1'",
     )
     const blocked = await run('DELETE FROM abaddon_internal.departure').then(
       () => false,
       () => true,
     )
     const npcUpdate = await run(
-      "UPDATE world.npcs SET behavior = 'idle', job = 'Operator' WHERE id = 'npc3'",
+      "UPDATE ground_floor.staff SET behavior = 'idle', job = 'Operator' WHERE staff_id = 'npc3'",
     )
     const distant = await run(update, 'operate-lift')
     const reset = await call('reset')

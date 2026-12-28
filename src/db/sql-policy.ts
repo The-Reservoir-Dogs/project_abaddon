@@ -2,8 +2,11 @@ import { parse } from 'libpg-query'
 
 const relations = new Set([
   'world.objects',
-  'world.npcs',
   'world.scene_objects',
+  'ground_floor.staff',
+  'ground_floor.staff_placements',
+  'ground_floor.props',
+  'ground_floor.prop_placements',
   'ground_floor.desktops',
   'ground_floor.elevators',
   'ground_floor.desktop_placements',

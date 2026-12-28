@@ -21,8 +21,8 @@ test('server room collects racks without moving the database server or losing ed
       planPath
     )) as typeof import('../../src/floors/ground-floor/plan.ts')
     const db = await openFloorStore('server-room', 'ground-floor')
-    const select = `SELECT id, x, y, width, height FROM world.objects
-      WHERE asset_key = 'server-rack' OR id = 'server1' ORDER BY id`
+    const select = `SELECT id, x, y, width, height FROM world.scene_objects
+      WHERE "assetKey" = 'server-rack' OR id = 'server1' ORDER BY id`
     const { rows: fresh } = await db.query<{
       id: string
       x: number
@@ -66,14 +66,20 @@ test('server room collects racks without moving the database server or losing ed
     const { restoreOldIds } = (await import(
       oldIds
     )) as typeof import('./old-ids.ts')
-    await restoreOldIds(db)
-    await db.exec(`UPDATE world.objects SET x = 360, y = 420 WHERE id = 'rack-01';
+    await db.close()
+    const fixture = '/tests/integration/ground-floor-v24.ts'
+    const { openVersionTwentyFour } = (await import(
+      fixture
+    )) as typeof import('./ground-floor-v24.ts')
+    const previous = await openVersionTwentyFour('server-room-old')
+    await restoreOldIds(previous)
+    await previous.exec(`UPDATE world.objects SET x = 360, y = 420 WHERE id = 'rack-01';
       UPDATE world.objects SET x = 370, y = 500 WHERE id = 'rack-02';
       DELETE FROM world.objects WHERE id = 'rack-03';
       DELETE FROM abaddon_internal.schema_migrations
         WHERE version >= (SELECT max(version) - 2 FROM abaddon_internal.schema_migrations)`)
-    await db.close()
-    const upgraded = await openFloorStore('server-room', 'ground-floor')
+    await previous.close()
+    const upgraded = await openFloorStore('server-room-old', 'ground-floor')
     try {
       const { rows: afterUpgrade } = await upgraded.query(select)
       await upgraded.transaction((tx) => resetFloor(tx, 'ground-floor'))

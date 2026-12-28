@@ -26,7 +26,7 @@ test('a row converted to player clears its old object anchor', async ({
       () => false,
     )
     const row = {
-      source: 'objects',
+      source: 'props',
       id: 'converted',
       kind: 'prop' as const,
       x: 230,

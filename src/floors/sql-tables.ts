@@ -14,23 +14,30 @@ type FloorTable = {
 
 const power = { power_state: "'on' 'off'" }
 
+const propChoices = {
+  kind: "'player' 'terminal' 'prop' 'sign'",
+  solid: 'TRUE FALSE',
+  cta_key: "NULL 'open-db-editor' 'inspect-prop'",
+  asset_key: `NULL ${assets.split(' ').map(sqlLiteral).join(' ')}`,
+}
+
 export const objectTables = {
   objects: {
     name: 'world.objects',
     key: 'id',
-    columns: `id kind ${placement} asset_key rotation`,
-    choices: {
-      kind: "'player' 'terminal' 'prop' 'sign'",
-      solid: 'TRUE FALSE',
-      cta_key: "NULL 'open-db-editor' 'inspect-prop'",
-      rotation: '0 45 90 135 180 225 270 315',
-      asset_key: `NULL ${assets.split(' ').map(sqlLiteral).join(' ')}`,
-    },
+    columns: `id kind ${placement} asset_key`,
+    choices: propChoices,
   },
-  npcs: {
-    name: 'world.npcs',
-    key: 'id',
-    columns: 'id name job x y avatar behavior wander_radius speed',
+  props: {
+    name: 'ground_floor.props',
+    key: 'prop_id',
+    columns: `prop_id kind ${assetFields} asset_key`,
+    choices: propChoices,
+  },
+  staff: {
+    name: 'ground_floor.staff',
+    key: 'staff_id',
+    columns: 'staff_id name job avatar behavior wander_radius speed',
     choices: { avatar: "'teal' 'amber' 'violet'", behavior: "'idle' 'wander'" },
   },
   desktops: {
@@ -52,13 +59,13 @@ export const objectTables = {
   },
 }
 
-export const arrivalTables: FloorTable[] = [
-  { ...objectTables.objects, columns: `id kind ${placement} asset_key` },
-]
+export const arrivalTables: FloorTable[] = [objectTables.objects]
 
 export const groundTables: FloorTable[] = [
   objectTables.elevators,
   objectTables.desktops,
+  objectTables.staff,
+  objectTables.props,
   {
     name: 'ground_floor.servers',
     key: 'server_id',
@@ -101,6 +108,18 @@ export const groundTables: FloorTable[] = [
     columns: 'elevator_id x y width height layer',
     choices: {},
   },
+  {
+    name: 'ground_floor.staff_placements',
+    key: 'staff_id',
+    columns: 'staff_id x y',
+    choices: {},
+  },
+  {
+    name: 'ground_floor.prop_placements',
+    key: 'prop_id',
+    columns: 'prop_id x y width height layer rotation',
+    choices: { rotation: '0 45 90 135 180 225 270 315' },
+  },
 ]
 
 export function sqlLiteral(value: string) {
@@ -116,26 +135,15 @@ export function objectTable(source?: string) {
 export function sqlContext(
   floorTables: FloorTable[],
   object?: { source: string; id: string },
-  inspected = false,
 ): SqlContext {
   const owner = objectTable(object?.source)
   const suggested = floorTables.map(({ name }) => name)
-  const focus =
-    owner && (inspected || suggested.includes(owner.name))
-      ? owner.name
-      : undefined
-  const tables = new Map<string, FloorTable>(
-    [...Object.values(objectTables), ...floorTables].map((table) => [
-      table.name,
-      table,
-    ]),
-  )
   return {
-    focus,
-    suggested: focus
-      ? [focus, ...suggested.filter((name) => name !== focus)]
+    focus: owner?.name,
+    suggested: owner
+      ? [owner.name, ...suggested.filter((name) => name !== owner.name)]
       : suggested,
-    tables: [...tables.values()].map(({ name, key, columns, choices }) => ({
+    tables: floorTables.map(({ name, key, columns, choices }) => ({
       name,
       key,
       columns: columns.split(' '),

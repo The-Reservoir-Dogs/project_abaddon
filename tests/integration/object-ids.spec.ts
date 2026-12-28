@@ -29,17 +29,17 @@ test('players get short sequential IDs when they insert without one', async ({
       ).query?.rows.flat()
     const seeded = await run(`SELECT id FROM world.scene_objects ORDER BY id`)
     await run(
-      "INSERT INTO world.npcs (name, job, x, y) VALUES ('Ada', 'Clerk', 60, 560), ('Bo', 'Clerk', 60, 600)",
+      "INSERT INTO ground_floor.staff (name, job) VALUES ('Ada', 'Clerk'), ('Bo', 'Clerk')",
     )
-    await run(
-      'INSERT INTO world.objects (x, y, width, height) VALUES (1700, 1050, 24, 24)',
-    )
+    await run("INSERT INTO ground_floor.props (label) VALUES ('Box')")
     return {
       seeded,
       npcs: await run(
-        "SELECT id, name FROM world.npcs WHERE job = 'Clerk' ORDER BY id",
+        "SELECT staff_id, name FROM ground_floor.staff WHERE job = 'Clerk' ORDER BY staff_id",
       ),
-      objects: await run("SELECT id FROM world.objects WHERE id LIKE 'obj%'"),
+      objects: await run(
+        "SELECT prop_id FROM ground_floor.props WHERE prop_id LIKE 'obj%'",
+      ),
     }
   })
   expect(outcome.seeded).toHaveLength(21)
@@ -53,14 +53,18 @@ test('saves with old IDs are renamed without losing edits, links or player rows'
 }) => {
   test.setTimeout(90_000)
   const outcome = await page.evaluate(async () => {
-    const paths = ['/src/db/floor-store.ts', '/tests/integration/old-ids.ts']
-    const [{ openFloorStore }, { restoreOldIds }] = (await Promise.all(
-      paths.map((path) => import(path)),
-    )) as [
-      typeof import('../../src/db/floor-store.ts'),
-      typeof import('./old-ids.ts'),
+    const paths = [
+      '/src/db/floor-store.ts',
+      '/tests/integration/old-ids.ts',
+      '/tests/integration/ground-floor-v24.ts',
     ]
-    const previous = await openFloorStore('old-ids', 'ground-floor')
+    const [{ openFloorStore }, { restoreOldIds }, { openVersionTwentyFour }] =
+      (await Promise.all(paths.map((path) => import(path)))) as [
+        typeof import('../../src/db/floor-store.ts'),
+        typeof import('./old-ids.ts'),
+        typeof import('./ground-floor-v24.ts'),
+      ]
+    const previous = await openVersionTwentyFour('old-ids')
     await restoreOldIds(previous)
     await previous.exec(`UPDATE world.npcs SET name = 'Edited' WHERE id = 'mara';
       DELETE FROM world.npcs WHERE id = 'ivo';
@@ -72,7 +76,9 @@ test('saves with old IDs are renamed without losing edits, links or player rows'
     const db = await openFloorStore('old-ids', 'ground-floor')
     const read = async (sql: string) => (await db.query(sql)).rows
     const ground = {
-      npcs: await read('SELECT id, name FROM world.npcs ORDER BY id'),
+      npcs: await read(
+        "SELECT id, label AS name FROM world.scene_objects WHERE source = 'staff' ORDER BY id",
+      ),
       rack: await read(
         "SELECT attrs->'workload' AS workload FROM world.scene_objects WHERE id = 'rack1'",
       ),
