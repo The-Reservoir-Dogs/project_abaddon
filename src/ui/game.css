@@ -385,6 +385,11 @@ kbd {
   line-height: 1;
 }
 
+#inspect-icon[data-required='true'] {
+  border-color: var(--yellow);
+  color: var(--yellow);
+}
+
 #hud[data-editor='open'] :is(#minimap, #controls, #location) {
   display: none;
 }

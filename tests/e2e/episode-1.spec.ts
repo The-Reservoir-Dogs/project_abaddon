@@ -17,8 +17,17 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await answerZolom(page)
   const zolom = page.getByRole('region', { name: 'Zolom' })
   await expect(zolom).toContainText('find any server in your place')
+  const icon = page.locator('#inspect-icon')
+  await expect(
+    page.getByRole('button', { name: 'Inspect Intake Desk' }),
+  ).toBeVisible()
+  await expect(icon).toHaveAttribute('data-required', 'false')
 
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
+  await runSql(page, "UPDATE world.npcs SET behavior = 'idle', x = 60, y = 560")
+  await expect(page.getByText(/^\d+ row\(s\) affected\.$/)).toBeVisible({
+    timeout: 15_000,
+  })
   await runSql(
     page,
     "UPDATE ground_floor.prop_placements SET x = 160, y = 616 WHERE prop_id = 'player'",
@@ -27,9 +36,19 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
     timeout: 15_000,
   })
   await page.getByRole('button', { name: 'Close editor' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Open DB Editor' }),
+  ).toBeVisible()
+  await expect(icon).toHaveAttribute('data-required', 'true')
   await page.getByRole('button', { name: 'Open DB Editor' }).click()
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await expect(sql).toHaveValue(/information_schema\.columns/)
+  await page.getByRole('button', { name: 'Close editor' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Inspect Database Server' }),
+  ).toBeVisible()
+  await expect(icon).toHaveAttribute('data-required', 'true')
+  await page.getByRole('button', { name: 'SQL editor (E)' }).click()
 
   const advance = async (text: string) => {
     await page.getByRole('button', { name: 'Run SQL' }).click()
@@ -48,6 +67,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
     timeout: 15_000,
   })
 
+  await expect(icon).toHaveAttribute('data-required', 'false')
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
@@ -57,6 +77,10 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
     timeout: 15_000,
   })
   await page.getByRole('button', { name: 'Close editor' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Open Lift Command' }),
+  ).toBeVisible()
+  await expect(icon).toHaveAttribute('data-required', 'true')
   await page.getByRole('button', { name: 'Open Lift Command' }).click()
   await runSql(
     page,
@@ -66,6 +90,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
   ).toBeVisible({ timeout: 30_000 })
   await expect(zolom).toBeHidden()
+  await expect(icon).toHaveAttribute('data-required', 'false')
   await page.reload()
   await expect(
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
@@ -89,6 +114,10 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
   await page.getByRole('button', { name: 'Close editor' }).click()
   const zolom = page.getByRole('region', { name: 'Zolom' })
   await expect(zolom).toContainText('The Database Server is gone')
+  await expect(page.locator('#inspect-icon')).toHaveAttribute(
+    'data-required',
+    'false',
+  )
   await zolom.getByRole('button', { name: 'Reset floor' }).click()
   await page
     .getByRole('dialog')
