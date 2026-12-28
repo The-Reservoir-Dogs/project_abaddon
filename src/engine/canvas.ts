@@ -43,6 +43,7 @@ import {
 import {
   cameraRelative,
   lookAround,
+  setFirstPersonBody,
   setFirstPersonView,
 } from './first-person.ts'
 import {
@@ -129,6 +130,10 @@ export function createCanvas(
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
   const characters = createCharacters(loader)
+  const hero = characters.spawnPlayer()
+  hero.root.visible = false
+  scene.add(hero.root)
+  const ready = Promise.all([hero.ready, props.ready])
   let destroyed = false
   const staff = new Map<string, ReturnType<typeof characters.spawn>>()
   scene.add(props.root)
@@ -544,9 +549,25 @@ export function createCanvas(
         stepPlayer(player, 'x', vx / steps)
         stepPlayer(player, 'y', vz / steps)
       }
-      running = sprint && (position.x !== beforeX || position.y !== beforeY)
+      const dx = position.x - beforeX
+      const dy = position.y - beforeY
+      const moved = Math.hypot(dx, dy)
+      running = sprint && moved > 0
       const at = centre(player, position)
-      setFirstPersonView(camera, at, plan.shell?.deckY ?? 0.6, viewAngle)
+      const deckY = plan.shell?.deckY ?? 0.6
+      setFirstPersonView(camera, at, deckY, viewAngle)
+      setFirstPersonBody(hero.root, at, deckY, viewAngle.yaw)
+      const forward = cameraRelative({ x: 0, y: -1 }, viewAngle.yaw)
+      const backward = dx * forward.x + dy * forward.y < -0.001
+      hero.update(
+        reducedMotion.matches ? 0 : dt,
+        reducedMotion.matches ? 0 : (moved / dt) * (backward ? -1 : 1),
+        moved > 0 && !reducedMotion.matches
+          ? running
+            ? 'Run'
+            : 'Walk'
+          : 'Idle',
+      )
       light.position.set(at.x, 110, at.y)
     }
     const animationTime = reducedMotion.matches ? 0 : time
@@ -622,7 +643,7 @@ export function createCanvas(
   })
 
   return {
-    ready: props.ready,
+    ready,
     currentRoom() {
       return player && roomAt(centre(player, position))
     },
@@ -699,6 +720,7 @@ export function createCanvas(
       )
         position = { x: next.x, y: next.y }
       player = next
+      hero.root.visible = Boolean(next)
     },
     nearest(action: string, target?: ObjectRef) {
       if (!player) return undefined
@@ -821,6 +843,7 @@ export function createCanvas(
       key.shadow.dispose()
       scene.environment?.dispose()
       props.dispose()
+      hero.dispose()
       for (const body of staff.values()) body.dispose()
       characters.dispose()
       scene.clear()
