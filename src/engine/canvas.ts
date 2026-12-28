@@ -42,6 +42,8 @@ import {
 } from './shell-grid.ts'
 import {
   cameraRelative,
+  createCameraMotion,
+  updateCameraMotion,
   lookAround,
   setFirstPersonBody,
   setFirstPersonView,
@@ -138,6 +140,7 @@ export function createCanvas(
   const staff = new Map<string, ReturnType<typeof characters.spawn>>()
   scene.add(props.root)
   let viewAngle = { yaw: 0, pitch: 0 }
+  const cameraMotion = createCameraMotion()
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   const keys = new Set<string>()
   const listeners = new AbortController()
@@ -236,6 +239,7 @@ export function createCanvas(
     | undefined
 
   function usePlan(next: FloorPlan) {
+    Object.assign(cameraMotion, createCameraMotion())
     const isGround = next.shell?.asset === 'ground-floor-shell'
     const shaded = isGround && !software
     skylight.intensity = isGround
@@ -555,7 +559,13 @@ export function createCanvas(
       running = sprint && moved > 0
       const at = centre(player, position)
       const deckY = plan.shell?.deckY ?? 0.6
-      setFirstPersonView(camera, at, deckY, viewAngle)
+      const localTravel = cameraRelative({ x: dx, y: dy }, -viewAngle.yaw)
+      updateCameraMotion(cameraMotion, {
+        ...localTravel,
+        dt,
+        enabled: active && !reducedMotion.matches,
+      })
+      setFirstPersonView(camera, at, deckY, viewAngle, cameraMotion)
       setFirstPersonBody(hero.root, at, deckY, viewAngle.yaw)
       const forward = cameraRelative({ x: 0, y: -1 }, viewAngle.yaw)
       const backward = dx * forward.x + dy * forward.y < -0.001
@@ -717,8 +727,10 @@ export function createCanvas(
       if (
         next &&
         (next.id !== player?.id || next.x !== player.x || next.y !== player.y)
-      )
+      ) {
         position = { x: next.x, y: next.y }
+        Object.assign(cameraMotion, createCameraMotion())
+      }
       player = next
       hero.root.visible = Boolean(next)
     },
