@@ -95,6 +95,55 @@ test('tutorials follow Episode 1 from the first message to the lift', async ({
   )
 })
 
+test('yellow mission icon tutorial highlights the distant server during the search', async ({
+  page,
+}) => {
+  test.setTimeout(120_000)
+  await page.goto('./')
+  await closeCutscene(page)
+  await expect(card(page, 'Conversations')).toBeVisible({ timeout: 30_000 })
+  await page.keyboard.press('f')
+  await answerZolom(page)
+  await expect(card(page, 'Minimap')).toBeVisible()
+  await page.keyboard.press('f')
+  await expect(card(page, 'Find your target')).toBeVisible()
+  await page.keyboard.press('f')
+  await expect(card(page, 'Follow the route')).toBeVisible()
+  await page.getByRole('button', { name: 'SQL editor (E)' }).click()
+  for (const statement of [
+    "UPDATE world.objects SET x = 160, y = 616 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 160, y = 500 WHERE id = 'server-01'",
+  ]) {
+    await runSql(page, statement)
+    await expect(page.getByRole('button', { name: 'Run SQL' })).toBeEnabled({
+      timeout: 15_000,
+    })
+    await expect(page.getByText('1 row(s) affected.')).toBeVisible()
+  }
+  await expect(card(page, 'Yellow mission icon')).toBeHidden()
+  await page.getByRole('button', { name: 'Close editor' }).click()
+  const hint = card(page, 'Yellow mission icon')
+  await expect(hint).toBeVisible()
+  await expect(hint).toContainText('Move closer to use it')
+  const icon = page.locator('#inspect-icon')
+  await expect(icon).toBeVisible()
+  await expect(icon).toHaveAttribute('data-required', 'true')
+  const box = await icon.boundingBox()
+  const ring = await page.locator('#tutorial-ring').boundingBox()
+  expect(box).not.toBeNull()
+  expect(ring).not.toBeNull()
+  expect(ring!.x).toBeCloseTo(box!.x, 1)
+  expect(ring!.y).toBeCloseTo(box!.y, 1)
+  await expect(
+    page.getByRole('button', { name: 'Open DB Editor' }),
+  ).toBeHidden()
+  await page.keyboard.press('f')
+  await expect(hint).toBeHidden()
+  await page.getByRole('button', { name: 'SQL editor (E)' }).click()
+  await page.getByRole('button', { name: 'Close editor' }).click()
+  await expect(hint).toBeHidden()
+})
+
 test('skipped tutorials stay skipped until replayed', async ({ page }) => {
   test.setTimeout(90_000)
   await page.goto('./')
