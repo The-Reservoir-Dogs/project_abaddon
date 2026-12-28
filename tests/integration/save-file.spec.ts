@@ -33,7 +33,7 @@ test('a round trip keeps deletions and resumes the active mission', async ({
       type: 'run',
       saveId,
       floorId: 'ground-floor',
-      sql: "DELETE FROM ground_floor.desktops WHERE desktop_id = 'desk-06'",
+      sql: "DELETE FROM ground_floor.desktops WHERE desktop_id = 'desk6'",
       checkpoint: '',
       nearLift: false,
     })
@@ -93,8 +93,8 @@ test('a round trip keeps deletions and resumes the active mission', async ({
   ])
   expect(outcome.resumed.tutorials).toEqual(['dialogue'])
   expect(outcome.olderTutorials).toEqual([])
-  expect(outcome.desks).not.toContain('desk-06')
-  expect(outcome.desks).toContain('desk-01')
+  expect(outcome.desks).not.toContain('desk6')
+  expect(outcome.desks).toContain('desk1')
   expect(outcome.next).toBe(outcome.expectedNext)
 })
 
@@ -120,7 +120,7 @@ test('a corrupt file leaves the save unchanged', async ({ page }) => {
       text.replace('"floors":[', '"floors":[{"floorId":"nowhere"},'),
       text.slice(0, text.length / 2),
       'DROP TABLE everything;',
-      text.replace(/"desktop_id":"desk-01"/g, '"desktop_id":null'),
+      text.replace(/"desktop_id":"desk1"/g, '"desktop_id":null'),
     ]
     const errors: string[] = []
     for (const file of broken)

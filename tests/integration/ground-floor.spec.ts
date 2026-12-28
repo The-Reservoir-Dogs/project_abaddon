@@ -18,21 +18,21 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
     const call = (type: 'snapshot' | 'reset') =>
       requestFloor({ ...floor, type })
     const update =
-      "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift-02'"
+      "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift1'"
     const seed = await call('snapshot')
     const lookup = await run(
       'SELECT label, desktop_id FROM ground_floor.desktops WHERE operator_name = $1',
       'find-own-desktop',
     )
     const edit = await run(
-      "UPDATE world.objects SET label = 'Open Meeting' WHERE id = 'board-01'",
+      "UPDATE world.objects SET label = 'Open Meeting' WHERE id = 'board1'",
     )
     const blocked = await run('DELETE FROM abaddon_internal.departure').then(
       () => false,
       () => true,
     )
     const npcUpdate = await run(
-      "UPDATE world.npcs SET behavior = 'idle', job = 'Operator' WHERE id = 'mara'",
+      "UPDATE world.npcs SET behavior = 'idle', job = 'Operator' WHERE id = 'npc3'",
     )
     const distant = await run(update, 'operate-lift')
     const reset = await call('reset')
@@ -51,15 +51,14 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
         .map((object) => object.id)
         .sort(),
       matched: lookup.matched,
-      label: edit.objects?.find((object) => object.id === 'board-01')?.label,
+      label: edit.objects?.find((object) => object.id === 'board1')?.label,
       blocked,
       distant: distant.departed,
-      reset: reset.objects?.find((object) => object.id === 'board-01')?.label,
+      reset: reset.objects?.find((object) => object.id === 'board1')?.label,
       nearby: nearby.departed,
-      npc: npcUpdate.objects?.find((object) => object.id === 'mara')?.attrs,
-      npcReset: reset.objects?.find((object) => object.id === 'mara')?.attrs,
-      otherLift: nearby.objects?.find((object) => object.id === 'lift-02')
-        ?.attrs,
+      npc: npcUpdate.objects?.find((object) => object.id === 'npc3')?.attrs,
+      npcReset: reset.objects?.find((object) => object.id === 'npc3')?.attrs,
+      otherLift: nearby.objects?.find((object) => object.id === 'lift1')?.attrs,
       reopened: reopened.departed,
     }
   })

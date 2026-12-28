@@ -1,8 +1,13 @@
-type SqlContext = {
-  table: string
+type SqlTable = {
+  name: string
   columns: string[]
   key: string
   values: Record<string, string[]>
+}
+export type SqlContext = {
+  tables: SqlTable[]
+  suggested: string[]
+  focus?: string
 }
 
 const starts = ['SELECT', 'UPDATE', 'INSERT', 'DELETE']
@@ -11,9 +16,15 @@ const comparisons = ['=', '<', '>', '<=', '>=', '<>', '!=']
 
 // shortcut: common statement shapes only; use a SQL parser if complex expressions need completion.
 export function predictSql(before: string, context?: SqlContext) {
-  const columns = context?.columns ?? []
-  const tables = context ? [context.table] : []
   const tokens = before.match(lex) ?? []
+  const target = tokens.findIndex((token) =>
+    /^(FROM|UPDATE|INTO)$/i.test(token),
+  )
+  const named = target < 0 ? undefined : tokens[target + 1]
+  const name = named?.toLowerCase() ?? context?.focus
+  const table = context?.tables.find((item) => item.name === name)
+  const columns = table?.columns ?? []
+  const tables = context?.suggested ?? []
   function next(parts: string[]): string[] {
     const words = parts.map((part) => part.toUpperCase())
     const last = words.at(-1)
@@ -21,8 +32,8 @@ export function predictSql(before: string, context?: SqlContext) {
     const command = words[0]
     const values = (column: string | undefined) => {
       const key = column?.toLowerCase() ?? ''
-      return context && Object.hasOwn(context.values, key)
-        ? context.values[key]
+      return table && Object.hasOwn(table.values, key)
+        ? table.values[key]
         : ['NULL']
     }
     if (!last) return starts
@@ -59,7 +70,7 @@ export function predictSql(before: string, context?: SqlContext) {
       ['SELECT', 'SET', 'WHERE', 'RETURNING', 'BY'].includes(word),
     )
     if (last === 'SET' || (last === ',' && clause === 'SET'))
-      return columns.filter((column) => column !== context?.key)
+      return columns.filter((column) => column !== table?.key)
     if (['WHERE', 'AND', 'OR', 'BY'].includes(last)) return columns
     if (last === 'RETURNING') return ['*', ...columns]
     if (last === 'ORDER') return ['BY']

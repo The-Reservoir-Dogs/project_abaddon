@@ -1,7 +1,13 @@
 import { PGlite, type Transaction } from '@electric-sql/pglite'
-import { floorCatalog, groundFloor, playerName } from '../floors/catalog.ts'
+import {
+  floorCatalog,
+  groundFloor,
+  playerName,
+  secondFloor,
+} from '../floors/catalog.ts'
 import worldMigration from './migrations/001_world.sql?raw'
 import kindsMigration from './migrations/002_kinds.sql?raw'
+import objectIds from './migrations/003_object_ids.sql?raw'
 import expansion from '../floors/ground-floor/002_expansion.sql?raw'
 import expansionSeed from '../floors/ground-floor/seed-expansion.sql?raw'
 import annex from '../floors/ground-floor/003_annex.sql?raw'
@@ -29,6 +35,8 @@ import operationsRackAisle from '../floors/ground-floor/018_operations_rack_aisl
 import generatorLiftBay from '../floors/ground-floor/019_generator_lift_bay.sql?raw'
 import serverRoom from '../floors/ground-floor/020_server_room.sql?raw'
 import singleLiftAndRackAisles from '../floors/ground-floor/021_single_lift_and_rack_aisles.sql?raw'
+import idDefaults from '../floors/ground-floor/022_id_defaults.sql?raw'
+import shortIds from '../floors/ground-floor/023_short_ids.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -55,7 +63,12 @@ const groundUpgrades: Migration[] = [
   { sql: generatorLiftBay },
   { sql: serverRoom },
   { sql: singleLiftAndRackAisles },
+  { sql: `${objectIds}\n${idDefaults}`, upgradeSeed: shortIds },
 ]
+
+const arrivalId =
+  "CALL world.rename_id('world.objects', 'id', 'arrival', 'sign1');"
+const secondUpgrades: Migration[] = [{ sql: objectIds, upgradeSeed: arrivalId }]
 
 function floorOf(floorId: string): Floor | undefined {
   return Object.hasOwn(floorCatalog, floorId)
@@ -69,6 +82,7 @@ function migrationsFor(floorId: string, floor: Floor | undefined) {
     { sql: kindsMigration },
     ...(floor ? [{ sql: floor.migration, floorSeed: true }] : []),
     ...(floorId === groundFloor ? groundUpgrades : []),
+    ...(floorId === secondFloor ? secondUpgrades : []),
   ]
   return steps.map((step, index) => ({ ...step, version: index + 1 }))
 }
@@ -116,6 +130,7 @@ async function seedAuthoredGround(tx: Transaction) {
       ('desk-05', 'records-audit'), ('desk-06', 'facility-checks'))
       AS assignment (desktop_id, mission_id)
     WHERE desktop.desktop_id = assignment.desktop_id`)
+  await tx.exec(shortIds)
 }
 
 async function seedNewFloor(tx: Transaction, floorId: string) {

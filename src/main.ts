@@ -2,9 +2,9 @@ import {
   FloorDisconnectedError,
   loadMissionGuidance,
   requestFloor,
+  type FloorCall,
 } from './db/floor-client.ts'
 import type { Guidance } from './db/gameplay.ts'
-import type { RunnerRequest } from './db/protocol.ts'
 import type { SceneObject } from './engine/world.ts'
 import { createCanvas } from './engine/canvas.ts'
 import { promptLabels, type GamepadInput } from './engine/gamepad.ts'
@@ -16,7 +16,7 @@ import {
 } from './floors/catalog.ts'
 import { openingCutscene } from './floors/ground-floor/cutscenes.ts'
 import { nextTutorial, tutorials } from './floors/ground-floor/tutorials.ts'
-import { objectTable, sqlLiteral } from './floors/sql-tables.ts'
+import { objectTable, sqlContext, sqlLiteral } from './floors/sql-tables.ts'
 import { moveEditorFocus, sqlTokens } from './ui/sql-tokens.ts'
 import { emptyProgress, openProgress } from './game/progress.ts'
 import { activeSlot, bindSaveButtons } from './game/save-transfer.ts'
@@ -128,7 +128,7 @@ const liftAnchor = () => guidanceAnchor('operate-lift')
 const serverAnchor = () => guidanceAnchor('inspect-database')
 const request = (
   data:
-    | Omit<Extract<RunnerRequest, { type: 'run' }>, 'saveId' | 'floorId'>
+    | Omit<Extract<FloorCall, { type: 'run' }>, 'saveId' | 'floorId'>
     | { type: 'snapshot' | 'reset' },
 ) => requestFloor({ ...data, floorId, saveId })
 const closeButton = element<HTMLButtonElement>('close-editor')
@@ -390,28 +390,12 @@ function refreshControls() {
   refreshSaveButtons()
 }
 
-function showEditor(prefill = false) {
+function showEditor(prefill = false, inspected = false) {
   if (controlsLocked()) return
   if (prefill) sql.value = beat()?.sql ?? ''
   else if (!sql.value && !beat()?.liftRange) sql.value = beat()?.sql ?? ''
-  const table = objectTable(action?.source)
   predictions.setContext(
-    table && action
-      ? {
-          table: table.name,
-          columns: table.columns.split(' '),
-          key: table.key,
-          values: {
-            ...Object.fromEntries(
-              Object.entries(table.choices).map(([column, choices]) => [
-                column,
-                choices.split(' '),
-              ]),
-            ),
-            [table.key]: [sqlLiteral(action.id)],
-          },
-        }
-      : undefined,
+    sqlContext(floorCatalog[floorId].tables, action, inspected),
   )
   editor.hidden = false
   hud.dataset.editor = 'open'
@@ -535,7 +519,7 @@ worldAction.onclick = () => {
     const table = objectTable(selected.source)
     if (!table) return
     const { name, key } = table
-    showEditor()
+    showEditor(false, true)
     objectSource.textContent = `${selected.label || selected.id} · ${name}`
     inspector.hidden = false
     parameter.hidden = true

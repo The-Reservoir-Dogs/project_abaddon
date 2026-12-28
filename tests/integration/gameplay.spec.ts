@@ -29,7 +29,7 @@ test('Episode 1 follows the story order and checks results, not query text', asy
       'list-desktops',
     )
     const partial = await run(
-      "SELECT desktop_id, label, operator_name FROM ground_floor.desktops WHERE desktop_id = 'desk-01'",
+      "SELECT desktop_id, label, operator_name FROM ground_floor.desktops WHERE desktop_id = 'desk1'",
       'list-desktops',
     )
     const ownDesk = await run(
@@ -63,7 +63,7 @@ test('Episode 1 follows the story order and checks results, not query text', asy
     }
   })
   expect(outcome).toEqual({
-    objective: ['The Revelation', 'Find the database server', 'server-01'],
+    objective: ['The Revelation', 'Find the database server', 'server1'],
     order: [
       'desktop-message',
       'zolom-contact',
