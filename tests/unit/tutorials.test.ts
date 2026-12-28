@@ -14,6 +14,7 @@ const idle: TutorialState = {
   hasResults: false,
   atLift: false,
   explored: false,
+  missionIconVisible: false,
 }
 const next = (state: Partial<TutorialState>, seen: string[] = []) =>
   nextTutorial(seen, { ...idle, ...state })?.id
@@ -58,6 +59,32 @@ test('the inspect tutorial waits for the server, even before the move hint is do
   const search = { beat: 'find-server', atServer: true }
   assert.equal(next(search, ['minimap', 'move']), 'inspect')
   assert.equal(next(search, ['minimap']), 'inspect')
+})
+
+test('yellow mission icon tutorial waits for a visible server-search marker', () => {
+  const seen = ['minimap', 'move']
+  const search = { beat: 'find-server', missionIconVisible: true }
+  assert.equal(next({ beat: 'find-server' }, seen), undefined)
+  assert.equal(next(search, seen), 'mission-icon')
+  assert.equal(next({ ...search, editorOpen: true }, seen), undefined)
+  assert.equal(next({ ...search, beat: 'inspect-database' }, seen), undefined)
+  assert.equal(next(search, [...seen, 'mission-icon']), undefined)
+  assert.equal(next({ ...search, atServer: true }, seen), 'mission-icon')
+  assert.equal(
+    next({ ...search, atServer: true }, [...seen, 'mission-icon']),
+    'inspect',
+  )
+  assert.equal(next({ ...search, missing: true }, seen), 'recovery')
+})
+
+test('legacy skipped tutorials stay skipped until replay clears their IDs', () => {
+  const legacySkipped = tutorials
+    .filter(({ id }) => id !== 'mission-icon')
+    .map(({ id }) => id)
+  const search = { beat: 'find-server', missionIconVisible: true }
+  assert.equal(next(search, legacySkipped), undefined)
+  assert.equal(next(search), 'minimap')
+  assert.equal(next(search, ['minimap', 'move']), 'mission-icon')
 })
 
 test('the parameter tutorial waits until its field is shown', () => {

@@ -217,6 +217,8 @@ function updateTutorial(
           hasResults: results.childElementCount > 0,
           atLift: action?.key === 'lift',
           explored: travel.moved && travel.turned,
+          missionIconVisible:
+            !inspectIcon.hidden && inspectIcon.dataset.required === 'true',
         },
   )
 }

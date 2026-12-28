@@ -7,6 +7,7 @@ export type TutorialState = {
   hasResults: boolean
   atLift: boolean
   explored: boolean
+  missionIconVisible: boolean
 }
 
 export type Tutorial = {
@@ -64,6 +65,18 @@ export const tutorials: Tutorial[] = [
         title: 'Find your target',
         text: 'The yellow diamond is where you need to go. Follow the dotted line to reach it.',
         target: 'minimap',
+      },
+    ],
+  },
+  {
+    id: 'mission-icon',
+    when: ({ beat, editorOpen, missionIconVisible }) =>
+      beat === 'find-server' && !editorOpen && missionIconVisible,
+    steps: [
+      {
+        title: 'Yellow mission icon',
+        text: 'The yellow i marks the database server you need to reach. It appears even from a distance when the target is in view. Move closer to use it. Blue i icons mark optional nearby objects.',
+        target: 'inspect-icon',
       },
     ],
   },
@@ -167,5 +180,7 @@ export const tutorials: Tutorial[] = [
 ]
 
 export function nextTutorial(seen: readonly string[], state: TutorialState) {
+  if (tutorials.every(({ id }) => id === 'mission-icon' || seen.includes(id)))
+    return undefined
   return tutorials.find(({ id, when }) => !seen.includes(id) && when(state))
 }
