@@ -46,7 +46,7 @@ export function promptLabels(pad?: Pick<GamepadInput, 'id'>) {
       menu: 'Esc',
       close: 'Esc',
       move: 'WASD',
-      look: 'Q / C or drag',
+      look: 'Q / C or click + mouse',
       run: 'Shift',
       submit: 'Ctrl + Enter',
     }

@@ -20,10 +20,14 @@ test('the player walks straight from the opening scene through the Operations do
   await expect(page.getByText(/Crew Quarters exit/)).toBeHidden()
 })
 
-test('keys walk the player and dragging turns the view without pointer lock', async ({
+test('keys walk the player and dragging turns the view when pointer lock is refused', async ({
   page,
 }) => {
   test.setTimeout(60_000)
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.requestPointerLock = () =>
+      Promise.reject(new DOMException('Refused', 'NotAllowedError'))
+  })
   await startGame(page)
   const canvas = page.getByRole('img', { name: 'Game world' })
   await answerZolom(page)

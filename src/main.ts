@@ -719,6 +719,14 @@ window.addEventListener(
   { signal: listeners.signal },
 )
 
+document.addEventListener(
+  'pointerlockchange',
+  () => {
+    if (!document.pointerLockElement && gameplayActive()) menu.showModal()
+  },
+  { signal: listeners.signal },
+)
+
 window.addEventListener('pointerdown', () => usePrompts(), {
   signal: listeners.signal,
 })

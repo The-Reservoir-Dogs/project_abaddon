@@ -126,7 +126,7 @@ Move the models the game loads into `public/assets/` so Vite serves them, and ke
 | 1        | Placement tables and migration `006_placements.sql` for desks and lifts. Edited saves upgrade without reseeding.                                       | `tests/integration/placements.spec.ts`                               |
 | 2        | Gameplay database (`missions`, `dialogue`, `checkpoints`, `anchors`, `unlocks`). Checkpoints compare results, not SQL text. The player cannot read it. | `tests/integration/gameplay.spec.ts`                                 |
 | 3        | Player save database at `idb://abaddon/<saveId>/player`. Old `abaddon-progress` JSON is migrated, and a corrupt save is rejected without changes.      | `tests/integration/player-save.spec.ts`                              |
-| 5        | Third-person chase camera (replaces the overhead view). WASD moves relative to the camera, Shift runs, Q/C or a drag turns. No pointer lock.           | `tests/unit/floor-movement.test.ts`, `tests/e2e/exploration.spec.ts` |
+| 5        | Third-person chase camera (replaces the overhead view). WASD moves relative to the camera, Shift runs, Q/C or the mouse turns. Click locks the pointer.           | `tests/unit/floor-movement.test.ts`, `tests/e2e/exploration.spec.ts` |
 | 6 (part) | Migration `008` adds `pdus`, `sectors`, `devices`, `servers`, floor missions and `device_power`. Server attributes reach `world.scene_objects`.        | Integration tests for 008                                            |
 | 8 (part) | #53 rigs with their own textures. Chipped Ground Floor staff are dimmed with a red neck chip. The player has its own look.                             | `tests/e2e/exploration.spec.ts`                                      |
 | 4 (part) | Staff renamed to desk operators (`007_staff.sql`). Zolom offers a floor reset when a mission anchor is deleted. One full run from the desk to Floor 1. | `tests/integration/staff.spec.ts`, `tests/e2e/episode-1.spec.ts`     |
@@ -219,7 +219,7 @@ From #51, saves must also be portable:
 
 ### 2.5 Movement and object behaviour
 
-- A third-person chase camera follows the player (`src/engine/canvas.ts`, `src/engine/gamepad.ts`). WASD, the arrow keys, the left stick and the D-pad move relative to the camera. Shift runs. Q/C or a mouse drag turn the camera. There is no pointer lock.
+- A third-person chase camera follows the player (`src/engine/canvas.ts`, `src/engine/gamepad.ts`). WASD, the arrow keys, the left stick and the D-pad move relative to the camera. Shift runs. Q/C or the mouse turn the camera. Clicking the world locks the pointer; dragging works when the lock is refused.
 - Collision and interaction range are checked on the 2D floor plane against `solid` placements.
 - Characters play `Idle`, `Walk` or `Run` based on their speed. Staff wander inside `wander_radius`.
 - Object behaviour comes from database rows, not engine code. The renderer reads attributes from `world.scene_objects` and maps them to visuals, for example `temperature_c` to the light colour and `power_state` to lights on or off. The engine has no special cases for one floor.

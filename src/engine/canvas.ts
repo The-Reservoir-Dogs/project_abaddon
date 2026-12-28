@@ -73,6 +73,8 @@ import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 import { passageCorrection } from './passage.ts'
 import { routeField, traceRoute, type RouteField } from './route.ts'
 
+const lockedLookScale = 0.5
+
 export function createCanvas(
   canvas: HTMLCanvasElement,
   initialPlan: FloorPlan,
@@ -145,6 +147,7 @@ export function createCanvas(
   const keys = new Set<string>()
   const listeners = new AbortController()
   const { signal } = listeners
+  const mouseLocked = () => document.pointerLockElement === canvas
   let drag: { id: number; x: number; y: number } | undefined
   const hasWorldFocus = () =>
     document.activeElement === canvas ||
@@ -180,15 +183,38 @@ export function createCanvas(
     (event) => {
       if (!gameplayActive() || event.button !== 0 || drag) return
       canvas.focus()
+      if (mouseLocked()) return
       canvas.setPointerCapture(event.pointerId)
       drag = { id: event.pointerId, x: event.clientX, y: event.clientY }
     },
     { signal },
   )
   canvas.addEventListener(
+    'click',
+    (event) => {
+      if (
+        !gameplayActive() ||
+        mouseLocked() ||
+        (event as PointerEvent).pointerType === 'touch'
+      )
+        return
+      void canvas.requestPointerLock?.()?.catch(() => {})
+    },
+    { signal },
+  )
+  canvas.addEventListener(
     'pointermove',
     (event) => {
-      if (drag?.id !== event.pointerId || !gameplayActive()) return
+      if (!gameplayActive()) return
+      if (mouseLocked()) {
+        viewAngle = lookAround(
+          viewAngle,
+          event.movementX * lockedLookScale,
+          event.movementY * lockedLookScale,
+        )
+        return
+      }
+      if (drag?.id !== event.pointerId) return
       viewAngle = lookAround(
         viewAngle,
         event.clientX - drag.x,
@@ -530,6 +556,7 @@ export function createCanvas(
     time += dt
     const pad = document.hasFocus() ? readGamepad() : undefined
     const active = gameplayActive()
+    if (!active && mouseLocked()) document.exitPointerLock()
     const movementKeys = active && hasWorldFocus() ? keys : []
     if (active) {
       const look = lookInput(movementKeys, pad)
@@ -848,6 +875,7 @@ export function createCanvas(
       if (destroyed) return
       destroyed = true
       renderer.setAnimationLoop(null)
+      if (mouseLocked()) document.exitPointerLock()
       observer.disconnect()
       listeners.abort()
       shell?.dispose()
