@@ -364,15 +364,21 @@ function updateOverlays() {
       view,
       current && !waitingForLift ? engine.guide(current.anchor) : undefined,
     )
+  const missionPoint =
+    current && editor.hidden && !waitingForLift && !waiting
+      ? engine.anchor(current.anchor)
+      : undefined
   const point =
-    action && !worldAction.hidden ? engine.anchor(action) : undefined
+    missionPoint ??
+    (action && !worldAction.hidden ? engine.anchor(action) : undefined)
   inspectIcon.hidden = !point
   inspectIcon.dataset.required = String(
     Boolean(
-      current &&
-      !waitingForLift &&
-      action?.source === current.anchor.source &&
-      action.id === current.anchor.id,
+      missionPoint ||
+      (current &&
+        !waitingForLift &&
+        action?.source === current.anchor.source &&
+        action.id === current.anchor.id),
     ),
   )
   if (point)

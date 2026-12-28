@@ -97,6 +97,43 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   ).toBeVisible({ timeout: 30_000 })
 })
 
+test('mission icon guides from beyond interaction range without enabling remote use', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await startGame(page)
+  await answerZolom(page)
+  await page.getByRole('button', { name: 'SQL editor (E)' }).click()
+  for (const statement of [
+    "UPDATE world.npcs SET behavior = 'idle', x = 60, y = 560 WHERE id = 'mara'",
+    "UPDATE world.objects SET x = 160, y = 616 WHERE id = 'player'",
+    "UPDATE world.objects SET x = 160, y = 500 WHERE id = 'server-01'",
+  ]) {
+    await runSql(page, statement)
+    await expect(page.getByRole('button', { name: 'Run SQL' })).toBeEnabled({
+      timeout: 15_000,
+    })
+    await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+      timeout: 15_000,
+    })
+  }
+  await page.getByRole('button', { name: 'Close editor' }).click()
+  const icon = page.locator('#inspect-icon')
+  await expect(icon).toBeVisible()
+  await expect(icon).toHaveAttribute('data-required', 'true')
+  await expect(icon).toHaveCSS('color', 'rgb(252, 238, 10)')
+  await expect(
+    page.getByRole('button', { name: 'Open DB Editor' }),
+  ).toBeHidden()
+  await page.keyboard.press('f')
+  await expect(page.getByRole('textbox', { name: 'SQL' })).toBeHidden()
+  await expect(page.locator('#objective-text')).toHaveText(
+    'Find the database server',
+  )
+  await page.getByRole('button', { name: 'SQL editor (E)' }).click()
+  await expect(icon).toBeHidden()
+})
+
 test('deleting the server stalls the mission and Zolom offers a floor reset', async ({
   page,
 }) => {
