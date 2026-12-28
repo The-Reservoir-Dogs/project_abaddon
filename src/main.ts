@@ -367,6 +367,14 @@ function updateOverlays() {
   const point =
     action && !worldAction.hidden ? engine.anchor(action) : undefined
   inspectIcon.hidden = !point
+  inspectIcon.dataset.required = String(
+    Boolean(
+      current &&
+      !waitingForLift &&
+      action?.source === current.anchor.source &&
+      action.id === current.anchor.id,
+    ),
+  )
   if (point)
     inspectIcon.style.transform = `translate(${point.x}px, ${Math.max(point.y, 48)}px)`
   updateTutorial(Boolean(missing), current?.id, view)
