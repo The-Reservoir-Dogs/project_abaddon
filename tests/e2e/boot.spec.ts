@@ -106,7 +106,7 @@ test('failed reset blocks writes until reload finishes recovery', async ({
     page.getByRole('cell', { name: 'Riley', exact: true }),
   ).toBeVisible({ timeout: 15_000 })
   await sql.fill(
-    "UPDATE world.objects SET label = 'After recovery' WHERE id = 'board1'",
+    "UPDATE ground_floor.props SET label = 'After recovery' WHERE prop_id = 'board1'",
   )
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
@@ -117,7 +117,9 @@ test('failed reset blocks writes until reload finishes recovery', async ({
     page.getByRole('button', { name: 'SQL editor (E)' }),
   ).toBeEnabled({ timeout: 30_000 })
   await page.keyboard.press('e')
-  await sql.fill("SELECT label FROM world.objects WHERE id = 'board1'")
+  await sql.fill(
+    "SELECT label FROM ground_floor.props WHERE prop_id = 'board1'",
+  )
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(page.getByRole('cell', { name: 'After recovery' })).toBeVisible({
     timeout: 15_000,
@@ -131,15 +133,16 @@ test('dialogue and inspection keep their owning table when IDs overlap', async (
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
   await expect(open).toBeEnabled({ timeout: 30_000 })
   await open.click()
-  await page
-    .getByRole('textbox', { name: 'SQL' })
-    .fill(
-      "INSERT INTO world.objects (id, x, y, width, height) VALUES ('desk1', 1700, 1050, 24, 24)",
-    )
-  await page.getByRole('button', { name: 'Run SQL' }).click()
-  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
-    timeout: 15_000,
-  })
+  for (const statement of [
+    "INSERT INTO ground_floor.props (prop_id) VALUES ('desk1')",
+    "INSERT INTO ground_floor.prop_placements (prop_id, x, y, width, height) VALUES ('desk1', 1700, 1050, 24, 24)",
+  ]) {
+    await page.getByRole('textbox', { name: 'SQL' }).fill(statement)
+    await page.getByRole('button', { name: 'Run SQL' }).click()
+    await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+      timeout: 15_000,
+    })
+  }
   await page.getByRole('button', { name: 'Close editor' }).click()
   await answerZolom(page)
   await page.getByRole('button', { name: 'Inspect Intake Desk' }).click()

@@ -136,7 +136,7 @@ Move the models the game loads into `public/assets/` so Vite serves them, and ke
 1. The floor uses the old `public/assets/ground-floor/` models and room plan, not the #50 assets or `ground-floor-replica.png`.
 2. The Ground Floor is being redressed as a 2045 data centre. Server visuals do not yet react to every attribute from 008.
 3. `desktops` does not reference `devices` and has no `mission_id`, unlike `docs/assets/desktop_workstation.md`.
-4. Props and staff still live in `world.objects` and `world.npcs` without placement tables.
+4. Floor 1 still keeps its rows in `world.objects`. Ground Floor props and staff moved to floor tables in `024_staff_and_props.sql`.
 5. Check that every #53 character plays `Idle`, `Walk` and `Run` on the redressed floor.
 6. The mission dialogue was written from the old plan. It must be rewritten to follow the script in 0.1.1 (for example, the "external database" line and the server in the left corner).
 7. Save export and import from #51 are not built yet.
@@ -156,8 +156,8 @@ There is one database per save, in the same PGlite worker and IndexedDB storage.
 | `desktops`  | `desktop_id → devices`, `operator_name UNIQUE`, `mission_id`    | via `devices`         | Player's desk, the `WHERE` lesson         |
 | `missions`  | `mission_id`, `title`, `mission_type`, `parent_mission_id`      | none                  | Desk work shown in the desktop table      |
 | `elevators` | `elevator_id`, `label`, `door_state`, `current_floor`           | `elevator_placements` | Lift found by query, the guided `UPDATE`  |
-| `staff`     | `staff_id`, `name`, `job`, `behavior`, `model`                  | `staff_placements`    | Chipped workers who wander                |
-| `props`     | `prop_id`, `asset_key`, `label`, `solid`                        | `prop_placements`     | #50 shell and decoration, not in missions |
+| `staff`     | `staff_id`, `name`, `job`, `avatar`, `behavior`                 | `staff_placements`    | Chipped workers who wander                |
+| `props`     | `prop_id`, `kind`, `asset_key`, `label`, `solid`, `cta_key`     | `prop_placements`     | Player, server, racks and wall board      |
 
 #### Object IDs
 
@@ -165,8 +165,8 @@ Primary keys are `text`: a short lowercase prefix plus a number, with no dash or
 
 | Table                              | Seeded IDs                                     | Generated when the ID is left out |
 | ---------------------------------- | ---------------------------------------------- | --------------------------------- |
-| `world.npcs`                       | `npc1`–`npc5`                                  | `npc6`, `npc7`, …                 |
-| `world.objects`                    | `server1`, `rack1`–`rack6`, `board1`, `player` | `obj1`, `obj2`, …                 |
+| `ground_floor.staff`               | `npc1`–`npc5`                                  | `npc6`, `npc7`, …                 |
+| `ground_floor.props`               | `server1`, `rack1`–`rack6`, `board1`, `player` | `obj1`, `obj2`, …                 |
 | `ground_floor.elevators`           | `lift1`                                        | `lift2`, …                        |
 | `ground_floor.devices`             | `server1`, `rack1`–`rack6`, `desk1`–`desk6`    | `dev1`, `dev2`, …                 |
 | `ground_floor.sectors`             | `sector1`–`sector3`                            | `sector4`, …                      |
@@ -176,8 +176,9 @@ Primary keys are `text`: a short lowercase prefix plus a number, with no dash or
 - The default is `world.next_id()`: the highest number in use for that prefix, plus one. Deleting the highest row frees its number.
 - `player` has no number because a floor has only one. Mission IDs stay readable, such as `list-desktops`.
 - New asset tables follow the same pattern, or reuse the `devices` ID when they reference it.
-- The Ground Floor seed files and migrations before `022` still use the old IDs (`desk-01`, `mara`). `023_short_ids.sql` runs after them and renames the rows in new floors and existing saves. Keep the old IDs in those files.
-- Floor 1 has `player` and `sign1`, and uses the same `obj` default.
+- Migrations before `022`, and the seeds they load, still use the old IDs (`desk-01`, `mara`). `023_short_ids.sql` renames them in existing saves, so keep the old IDs in those files. New floors start from `authored.sql`, which uses the new IDs.
+- Placement tables reuse the asset's ID. To add a staff member or prop, insert the asset row, then its placement; it appears once it has one.
+- Floor 1 has `player` and `sign1` in `world.objects`, and uses the same `obj` default.
 
 #### Rules
 
@@ -213,7 +214,7 @@ From #51, saves must also be portable:
 - `006_placements.sql` (done): desk and lift geometry moved into placement tables.
 - `007_staff.sql` (done): staff renamed to match desk operators, only where the player has not edited them.
 - `008_devices.sql` (done): create `pdus`, `sectors`, `devices` and `servers`. Link every existing desktop and the server to a device row. Keep the player's edits.
-- `009_world_assets.sql` (to do): move `world.objects` and `world.npcs` into `props`, `staff` and their placements, then map old asset keys to #50 asset keys.
+- `024_staff_and_props.sql` (done): Ground Floor `world.objects` and `world.npcs` became `props`, `staff` and their placement tables. IDs, positions and player edits are kept.
 - Never reseed silently, and never bring back rows the player deleted. Each migration has an upgrade test from an edited save.
 
 ### 2.5 Movement and object behaviour

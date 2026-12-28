@@ -29,12 +29,12 @@ test('every wandering staff member operates a ground floor desk', async ({
       const db = await openFloorStore(saveId, 'ground-floor')
       try {
         const { rows } = await db.query<{ name: string }>(
-          `SELECT npc.name FROM world.npcs AS npc
+          `SELECT npc.name FROM ground_floor.staff AS npc
            WHERE NOT EXISTS (SELECT 1 FROM ground_floor.desktops WHERE operator_name = npc.name)
            ORDER BY npc.name`,
         )
         const count = await db.query<{ total: number }>(
-          'SELECT count(*)::int AS total FROM world.npcs',
+          'SELECT count(*)::int AS total FROM ground_floor.staff',
         )
         return {
           names: rows.map((row) => row.name),
