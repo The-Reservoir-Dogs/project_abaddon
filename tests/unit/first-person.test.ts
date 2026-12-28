@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { PerspectiveCamera, Vector3 } from 'three'
+import { Group, PerspectiveCamera, Vector3 } from 'three'
 import {
   cameraRelative,
   lookAround,
+  setFirstPersonBody,
   setFirstPersonView,
 } from '../../src/engine/first-person.ts'
 import { lookInput } from '../../src/engine/gamepad.ts'
@@ -17,6 +18,25 @@ test('turning keeps the camera at the player’s eyes above the floor deck', () 
     assert.equal(camera.position.x, 160)
     assert.equal(camera.position.z, 556)
     assert.equal(camera.position.y, 68.34)
+  }
+})
+
+test('body stays upright behind the eyes and faces view yaw, not movement', () => {
+  const camera = new PerspectiveCamera()
+  const body = new Group()
+  for (const yaw of [0, Math.PI / 2, Math.PI, -1]) {
+    setFirstPersonView(camera, { x: 160, y: 556 }, 6.34, { yaw, pitch: -1 })
+    setFirstPersonBody(body, { x: 160, y: 556 }, 6.34, yaw)
+    body.updateMatrixWorld(true)
+    const direction = body.getWorldDirection(new Vector3())
+    const forward = cameraRelative({ x: 0, y: -1 }, yaw)
+    close(direction.x, forward.x)
+    close(direction.z, forward.y)
+    close(direction.y, 0)
+    close(body.position.y, 6.34)
+    const behind = body.position.clone().sub(camera.position).setY(0)
+    assert.ok(behind.dot(direction) < 0)
+    assert.ok(behind.length() < 10)
   }
 })
 

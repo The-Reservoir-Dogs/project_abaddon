@@ -6,6 +6,7 @@ import {
   MeshStandardMaterial,
   PlaneGeometry,
   ShaderMaterial,
+  SkinnedMesh,
   SphereGeometry,
   Vector3,
   type AnimationAction,
@@ -149,6 +150,17 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
     Promise<{ scene: Object3D; animations: AnimationClip[] }>
   >()
   const loaded: Object3D[] = []
+  let factoryDisposed = false
+  function disposeModel(scene: Object3D) {
+    scene.traverse((node) => {
+      if (!(node instanceof Mesh)) return
+      node.geometry.dispose()
+      for (const material of [node.material].flat()) {
+        material.map?.dispose()
+        material.dispose()
+      }
+    })
+  }
   const contactGeometry = new PlaneGeometry(28, 22)
   contactGeometry.rotateX(-Math.PI / 2)
   const contactMaterial = new ShaderMaterial({
@@ -176,7 +188,8 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
           `${import.meta.env?.BASE_URL ?? '/'}assets/characters/${name}/${name}.glb`,
         )
         .then(({ scene, animations }) => {
-          loaded.push(scene)
+          if (factoryDisposed) disposeModel(scene)
+          else loaded.push(scene)
           return { scene, animations }
         })
       models.set(name, model)
@@ -184,7 +197,12 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
     return model
   }
 
-  function spawn(name: CharacterModel, look?: Look, id = `${spawned++}`) {
+  function spawn(
+    name: CharacterModel,
+    look?: Look,
+    id = `${spawned++}`,
+    firstPerson = false,
+  ) {
     const root = new Group()
     let mixer: AnimationMixer | undefined
     let actions = new Map<Gait, AnimationAction>()
@@ -192,9 +210,11 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
     let gait: Gait = 'Idle'
     let owned: { dispose(): void }[] = []
     let head: Object3D | undefined
+    let disposed = false
     const size = lookScale(look, id)
     root.scale.setScalar(size)
     const ready = load(name).then(({ scene, animations }) => {
+      if (disposed || factoryDisposed) return
       const model = clone(scene)
       const bounds = new Box3().setFromObject(model)
       const scale = height / (bounds.max.y - bounds.min.y)
@@ -207,6 +227,37 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
         -center.z * scale,
       )
       if (look) owned = dress(model, look, scale)
+      if (firstPerson)
+        model.traverse((node) => {
+          if (!(node instanceof SkinnedMesh)) return
+          const headJoints = new Set<number>()
+          node.skeleton.bones.forEach((bone, index) => {
+            for (let joint: Object3D | null = bone; joint; joint = joint.parent)
+              if (/^head$/i.test(joint.name)) headJoints.add(index)
+          })
+          const geometry = node.geometry.clone()
+          const skin = geometry.getAttribute('skinIndex')
+          const weights = geometry.getAttribute('skinWeight')
+          const headVertex = (vertex: number) => {
+            let weight = 0
+            for (let joint = 0; joint < 4; joint++)
+              if (headJoints.has(skin.getComponent(vertex, joint)))
+                weight += weights.getComponent(vertex, joint)
+            return weight >= 0.5
+          }
+          const kept: number[] = []
+          const count = geometry.index?.count ?? skin.count
+          for (let triangle = 0; triangle < count; triangle += 3) {
+            const vertices = [0, 1, 2].map(
+              (corner) =>
+                geometry.index?.getX(triangle + corner) ?? triangle + corner,
+            )
+            if (!vertices.some(headVertex)) kept.push(...vertices)
+          }
+          geometry.setIndex(kept)
+          node.geometry = geometry
+          owned.push(geometry)
+        })
       if (look === 'chipped')
         model.traverse((node) => {
           if (!head && /^head$/i.test(node.name)) head = node
@@ -228,8 +279,7 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
       ready,
       top: height * size,
       gait: () => gait,
-      update(dt: number, speed: number) {
-        const next = gaitFor(speed)
+      update(dt: number, speed: number, next = gaitFor(Math.abs(speed))) {
         if (next !== gait) {
           gait = next
           const action = actions.get(next)
@@ -239,11 +289,14 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
             current = action
           }
         }
-        if (current) current.timeScale = clipTimeScale(gait, speed)
+        if (current)
+          current.timeScale =
+            clipTimeScale(gait, Math.abs(speed)) * (speed < 0 ? -1 : 1)
         mixer?.update(dt)
         if (head) head.rotation.x += chippedHeadDrop
       },
       dispose() {
+        disposed = true
         mixer?.stopAllAction()
         actions = new Map()
         for (const item of owned) item.dispose()
@@ -256,18 +309,13 @@ export function createCharacters(loader: GLTFLoader, height = 66) {
   return {
     load,
     spawn,
+    spawnPlayer() {
+      return spawn(playerModel, 'operator', 'player', true)
+    },
     dispose() {
-      for (const scene of loaded)
-        scene.traverse((node) => {
-          if (!(node instanceof Mesh)) return
-          node.geometry.dispose()
-          for (const material of Array.isArray(node.material)
-            ? node.material
-            : [node.material]) {
-            material.map?.dispose()
-            material.dispose()
-          }
-        })
+      factoryDisposed = true
+      for (const scene of loaded) disposeModel(scene)
+      loaded.length = 0
       contactGeometry.dispose()
       contactMaterial.dispose()
       models.clear()

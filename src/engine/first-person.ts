@@ -1,7 +1,8 @@
-import type { PerspectiveCamera } from 'three'
+import type { Object3D, PerspectiveCamera } from 'three'
 
 type ViewAngle = { yaw: number; pitch: number }
 const eyeHeight = 62
+const bodyBehindEyes = 9
 const pitchLimit = (85 * Math.PI) / 180
 
 export function lookAround(view: ViewAngle, dx: number, dy: number): ViewAngle {
@@ -20,6 +21,20 @@ export function setFirstPersonView(
   camera.position.set(centre.x, deckY + eyeHeight, centre.y)
   camera.rotation.set(pitch, yaw, 0, 'YXZ')
   camera.updateMatrixWorld()
+}
+
+export function setFirstPersonBody(
+  body: Object3D,
+  centre: { x: number; y: number },
+  deckY: number,
+  yaw: number,
+) {
+  body.position.set(
+    centre.x + Math.sin(yaw) * bodyBehindEyes,
+    deckY,
+    centre.y + Math.cos(yaw) * bodyBehindEyes,
+  )
+  body.rotation.set(0, yaw + Math.PI, 0)
 }
 
 export function cameraRelative(move: { x: number; y: number }, yaw: number) {
