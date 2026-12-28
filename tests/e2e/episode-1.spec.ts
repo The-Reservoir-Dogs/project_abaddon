@@ -24,10 +24,16 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await expect(icon).toHaveAttribute('data-required', 'false')
 
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
-  await runSql(page, "UPDATE world.npcs SET behavior = 'idle', x = 60, y = 560")
-  await expect(page.getByText(/^\d+ row\(s\) affected\.$/)).toBeVisible({
-    timeout: 15_000,
-  })
+  for (const statement of [
+    "UPDATE ground_floor.staff SET behavior = 'idle'",
+    'UPDATE ground_floor.staff_placements SET x = 60, y = 560',
+  ]) {
+    await runSql(page, statement)
+    await expect(page.getByRole('button', { name: 'Run SQL' })).toBeEnabled({
+      timeout: 15_000,
+    })
+    await expect(page.getByText(/^\d+ row\(s\) affected\.$/)).toBeVisible()
+  }
   await runSql(
     page,
     "UPDATE ground_floor.prop_placements SET x = 160, y = 616 WHERE prop_id = 'player'",
@@ -105,9 +111,10 @@ test('mission icon guides from beyond interaction range without enabling remote 
   await answerZolom(page)
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   for (const statement of [
-    "UPDATE world.npcs SET behavior = 'idle', x = 60, y = 560 WHERE id = 'mara'",
-    "UPDATE world.objects SET x = 160, y = 616 WHERE id = 'player'",
-    "UPDATE world.objects SET x = 160, y = 500 WHERE id = 'server-01'",
+    "UPDATE ground_floor.staff SET behavior = 'idle' WHERE staff_id = 'npc3'",
+    "UPDATE ground_floor.staff_placements SET x = 60, y = 560 WHERE staff_id = 'npc3'",
+    "UPDATE ground_floor.prop_placements SET x = 160, y = 616 WHERE prop_id = 'player'",
+    "UPDATE ground_floor.prop_placements SET x = 160, y = 500 WHERE prop_id = 'server1'",
   ]) {
     await runSql(page, statement)
     await expect(page.getByRole('button', { name: 'Run SQL' })).toBeEnabled({

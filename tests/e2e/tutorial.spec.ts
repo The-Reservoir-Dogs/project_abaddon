@@ -111,8 +111,8 @@ test('yellow mission icon tutorial highlights the distant server during the sear
   await expect(card(page, 'Follow the route')).toBeVisible()
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   for (const statement of [
-    "UPDATE world.objects SET x = 160, y = 616 WHERE id = 'player'",
-    "UPDATE world.objects SET x = 160, y = 500 WHERE id = 'server-01'",
+    "UPDATE ground_floor.prop_placements SET x = 160, y = 616 WHERE prop_id = 'player'",
+    "UPDATE ground_floor.prop_placements SET x = 160, y = 500 WHERE prop_id = 'server1'",
   ]) {
     await runSql(page, statement)
     await expect(page.getByRole('button', { name: 'Run SQL' })).toBeEnabled({
