@@ -26,14 +26,21 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+        if: github.event_name == 'pull_request'
       - run: npm run test:unit
+        if: github.event_name == 'pull_request'
       - run: npm run test:integration
-      - name: Build and test Pages site
+        if: github.event_name == 'pull_request'
+      - name: Build Pages site
         env:
           PAGES_BASE: /${{ github.event.repository.name }}/
-        run: |
-          npm run build
-          PREVIEW=1 npm run test:e2e
+        run: npm run build
+      - name: Test Pages site
+        if: github.event_name == 'pull_request'
+        env:
+          PAGES_BASE: /${{ github.event.repository.name }}/
+          PREVIEW: 1
+        run: npm run test:e2e
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         if: github.event_name == 'push'
         with:
