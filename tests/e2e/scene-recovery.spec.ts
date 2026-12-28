@@ -35,7 +35,7 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
     const sql = page.getByRole('textbox', { name: 'SQL' })
     const run = page.getByRole('button', { name: 'Run SQL' })
     await sql.fill(
-      "UPDATE world.objects SET label = 'Committed edit' WHERE id = 'board1'",
+      "UPDATE ground_floor.props SET label = 'Committed edit' WHERE prop_id = 'board1'",
     )
     await run.click()
     const warning =
@@ -54,7 +54,9 @@ for (const failure of ['lost reply', 'failed refresh'] as const) {
     await page.reload()
     await expect(open).toBeEnabled({ timeout: 30_000 })
     await open.click()
-    await sql.fill("SELECT label FROM world.objects WHERE id = 'board1'")
+    await sql.fill(
+      "SELECT label FROM ground_floor.props WHERE prop_id = 'board1'",
+    )
     await run.click()
     await expect(
       page.getByRole('cell', { name: 'Committed edit' }),

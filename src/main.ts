@@ -390,13 +390,11 @@ function refreshControls() {
   refreshSaveButtons()
 }
 
-function showEditor(prefill = false, inspected = false) {
+function showEditor(prefill = false) {
   if (controlsLocked()) return
   if (prefill) sql.value = beat()?.sql ?? ''
   else if (!sql.value && !beat()?.liftRange) sql.value = beat()?.sql ?? ''
-  predictions.setContext(
-    sqlContext(floorCatalog[floorId].tables, action, inspected),
-  )
+  predictions.setContext(sqlContext(floorCatalog[floorId].tables, action))
   editor.hidden = false
   hud.dataset.editor = 'open'
   floorTitle.textContent = floorCatalog[floorId].title
@@ -519,7 +517,7 @@ worldAction.onclick = () => {
     const table = objectTable(selected.source)
     if (!table) return
     const { name, key } = table
-    showEditor(false, true)
+    showEditor()
     objectSource.textContent = `${selected.label || selected.id} · ${name}`
     inspector.hidden = false
     parameter.hidden = true

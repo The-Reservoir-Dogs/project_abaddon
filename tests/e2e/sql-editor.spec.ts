@@ -11,8 +11,8 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   const sql = page.getByRole('textbox', { name: 'SQL' })
   await open.click()
   for (const statement of [
-    "DELETE FROM world.npcs WHERE id = 'npc2'",
-    "UPDATE world.objects SET x = 1312, y = 816 WHERE id = 'player'",
+    "DELETE FROM ground_floor.staff WHERE staff_id = 'npc2'",
+    "UPDATE ground_floor.prop_placements SET x = 1312, y = 816 WHERE prop_id = 'player'",
   ]) {
     await sql.fill(statement)
     await page.getByRole('button', { name: 'Run SQL' }).click()
@@ -125,7 +125,7 @@ test('opening the editor beside a world object suggests Ground Floor tables', as
   const run = page.getByRole('button', { name: 'Run SQL' })
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await sql.fill(
-    "UPDATE world.objects SET x = 100, y = 760 WHERE id = 'player'",
+    "UPDATE ground_floor.prop_placements SET x = 100, y = 760 WHERE prop_id = 'player'",
   )
   await run.click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
