@@ -1,10 +1,10 @@
-import { predictSql } from '../engine/sql-predictions.ts'
+import { predictSql, type SqlContext } from '../engine/sql-predictions.ts'
 
 const dragType = 'application/x-abaddon-sql-token'
 
 export function sqlTokens(panel: HTMLElement, sql: HTMLTextAreaElement) {
   const list = panel.querySelector('.sql-predictions')!
-  let context: Parameters<typeof predictSql>[1]
+  let context: SqlContext | undefined
   let rendered = ''
   const prediction = () =>
     predictSql(sql.value.slice(0, sql.selectionStart), context)
@@ -67,8 +67,8 @@ export function sqlTokens(panel: HTMLElement, sql: HTMLTextAreaElement) {
   }
   return {
     refresh,
-    setContext(object?: typeof context) {
-      context = object
+    setContext(next: SqlContext) {
+      context = next
       refresh()
     },
   }

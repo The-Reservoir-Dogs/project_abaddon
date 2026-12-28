@@ -20,10 +20,14 @@ test('the player walks straight from the opening scene through the Operations do
   await expect(page.getByText(/Crew Quarters exit/)).toBeHidden()
 })
 
-test('keys walk the player and dragging turns the view without pointer lock', async ({
+test('keys walk the player and dragging turns the view when pointer lock is refused', async ({
   page,
 }) => {
   test.setTimeout(60_000)
+  await page.addInitScript(() => {
+    HTMLCanvasElement.prototype.requestPointerLock = () =>
+      Promise.reject(new DOMException('Refused', 'NotAllowedError'))
+  })
   await startGame(page)
   const canvas = page.getByRole('img', { name: 'Game world' })
   await answerZolom(page)
@@ -61,9 +65,9 @@ test('walking past the Operations jamb clears a small shoulder overlap', async (
   await startGame(page)
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   for (const [statement, result] of [
-    ['DELETE FROM world.npcs', /^([2-9]|\d{2,}) row\(s\) affected\.$/],
+    ['DELETE FROM ground_floor.staff', /^([2-9]|\d{2,}) row\(s\) affected\.$/],
     [
-      "UPDATE world.objects SET x = 178, y = 264 WHERE id = 'player'",
+      "UPDATE ground_floor.prop_placements SET x = 178, y = 264 WHERE prop_id = 'player'",
       '1 row(s) affected.',
     ],
   ] as const) {
@@ -118,7 +122,9 @@ test('unmapped Kzly gamepad walks through a portal and controls SQL', async ({
   await open.click()
   await page
     .getByRole('textbox', { name: 'SQL' })
-    .fill("UPDATE world.objects SET x = 144, y = 370 WHERE id = 'player'")
+    .fill(
+      "UPDATE ground_floor.prop_placements SET x = 144, y = 370 WHERE prop_id = 'player'",
+    )
   await page.getByRole('button', { name: 'Run SQL' }).click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
@@ -149,14 +155,21 @@ test('nearby NPC opens its own SQL row for inspection', async ({ page }) => {
   const sql = page.getByRole('textbox', { name: 'SQL' })
   const run = page.getByRole('button', { name: 'Run SQL' })
   await sql.fill(
-    "UPDATE world.npcs SET behavior = 'idle', x = 60, y = 560 WHERE id = 'mara'",
+    "UPDATE ground_floor.staff SET behavior = 'idle' WHERE staff_id = 'npc3'",
   )
   await run.click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
   })
   await sql.fill(
-    "UPDATE world.objects SET x = 110, y = 560 WHERE id = 'player'",
+    "UPDATE ground_floor.staff_placements SET x = 60, y = 560 WHERE staff_id = 'npc3'",
+  )
+  await run.click()
+  await expect(page.getByText('1 row(s) affected.')).toBeVisible({
+    timeout: 15_000,
+  })
+  await sql.fill(
+    "UPDATE ground_floor.prop_placements SET x = 110, y = 560 WHERE prop_id = 'player'",
   )
   await run.click()
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
@@ -165,7 +178,7 @@ test('nearby NPC opens its own SQL row for inspection', async ({ page }) => {
   await page.getByRole('button', { name: 'Close editor' }).click()
   await answerZolom(page)
   await page.getByRole('button', { name: 'Inspect Nora' }).click()
-  await expect(page.getByText('Nora · world.npcs')).toBeVisible()
+  await expect(page.getByText('Nora · ground_floor.staff')).toBeVisible()
   await expect(
     page.getByRole('cell', { name: 'Dispatch Operator' }),
   ).toBeVisible({ timeout: 15_000 })

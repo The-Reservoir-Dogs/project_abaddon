@@ -29,25 +29,25 @@ test('ground floor devices follow the #45 rules and drive server visuals', async
          WHERE device.device_id IS NULL OR desktop.mission_id IS NULL`,
       )
       const hot = await rejects(
-        "UPDATE ground_floor.servers SET temperature_c = 60, workload = 90 WHERE server_id = 'server-01'",
+        "UPDATE ground_floor.servers SET temperature_c = 60, workload = 90 WHERE server_id = 'server1'",
       )
       const range = await rejects(
-        "UPDATE ground_floor.servers SET temperature_c = 95 WHERE server_id = 'server-01'",
+        "UPDATE ground_floor.servers SET temperature_c = 95 WHERE server_id = 'server1'",
       )
       await db.query(
-        "UPDATE ground_floor.servers SET temperature_c = 70, workload = 10 WHERE server_id = 'server-01'",
+        "UPDATE ground_floor.servers SET temperature_c = 70, workload = 10 WHERE server_id = 'server1'",
       )
       await db.query(
-        "UPDATE ground_floor.sectors SET power_state = 'off' WHERE sector_id = 'sector-ops'",
+        "UPDATE ground_floor.sectors SET power_state = 'off' WHERE sector_id = 'sector1'",
       )
       const { rows } = await db.query<{ id: string; attrs: unknown }>(
-        `SELECT id, attrs FROM world.scene_objects WHERE id IN ('server-01', 'desk-02') ORDER BY id`,
+        `SELECT id, attrs FROM world.scene_objects WHERE id IN ('server1', 'desk2') ORDER BY id`,
       )
       await db.query(
-        "DELETE FROM ground_floor.devices WHERE device_id = 'rack-01'",
+        "DELETE FROM ground_floor.devices WHERE device_id = 'rack1'",
       )
       const cascaded = await db.query<{ total: number }>(
-        "SELECT count(*)::int AS total FROM ground_floor.servers WHERE server_id = 'rack-01'",
+        "SELECT count(*)::int AS total FROM ground_floor.servers WHERE server_id = 'rack1'",
       )
       return {
         unlinked: unlinked.rows[0].total,
@@ -64,9 +64,9 @@ test('ground floor devices follow the #45 rules and drive server visuals', async
   expect(outcome.hot).toBe(true)
   expect(outcome.range).toBe(true)
   expect(outcome.rows).toEqual([
-    { id: 'desk-02', attrs: { powerState: 'off' } },
+    { id: 'desk2', attrs: { powerState: 'off' } },
     {
-      id: 'server-01',
+      id: 'server1',
       attrs: {
         temperatureC: 70,
         workload: 10,

@@ -31,7 +31,7 @@ npm run dev
 
 Open the URL Vite prints (usually `http://localhost:5173`). These controls apply to the current build:
 
-- **Mouse and keyboard:** Drag the world view to look around (no pointer lock), or use Q/C to turn left and right. WASD or the arrow keys move relative to the view, Shift runs, E opens SQL, Escape opens the menu, and F or Enter advances dialogue or uses the nearby interaction.
+- **Mouse and keyboard:** Click the world view to lock the mouse, then move it to look around. Escape releases the mouse and opens the menu. If the browser refuses the lock, drag to look instead. Q/C also turn left and right. WASD or the arrow keys move relative to the view, Shift runs, E opens SQL, and F or Enter advances dialogue or uses the nearby interaction.
 - **Standard-mapped gamepad:** Left stick or D-pad moves relative to the view and right stick looks around. South inspects or confirms, west advances dialogue, north toggles SQL, east closes it, and Start opens the menu. In SQL, right stick or D-pad navigates controls.
 
 ### Tests and production build

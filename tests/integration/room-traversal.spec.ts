@@ -56,26 +56,35 @@ test('Ground Floor clearance upgrades preserve edited lift, rack and staff place
     const { openFloorStore } = (await import(
       storePath
     )) as typeof import('../../src/db/floor-store.ts')
+    const oldIds = '/tests/integration/old-ids.ts'
+    const { restoreOldIds } = (await import(
+      oldIds
+    )) as typeof import('./old-ids.ts')
+    const fixture = '/tests/integration/ground-floor-v24.ts'
+    const { openVersionTwentyFour } = (await import(
+      fixture
+    )) as typeof import('./ground-floor-v24.ts')
     const results = []
     for (const { id, width } of [
       { id: 'unedited', width: 100 },
       { id: 'edited', width: 96 },
     ]) {
-      const previous = await openFloorStore(id, 'ground-floor')
+      const previous = await openVersionTwentyFour(id)
       try {
         await previous.query(
-          "UPDATE ground_floor.elevator_placements SET x = 1090, y = 708, width = $1 WHERE elevator_id = 'lift-02'",
+          "UPDATE ground_floor.elevator_placements SET x = 1090, y = 708, width = $1 WHERE elevator_id = 'lift1'",
           [width],
         )
-        await previous.query("UPDATE world.npcs SET y = $1 WHERE id = 'mara'", [
+        await previous.query("UPDATE world.npcs SET y = $1 WHERE id = 'npc3'", [
           width === 100 ? 560 : 597,
         ])
         await previous.query(
-          "UPDATE world.objects SET x = $1, y = 420 WHERE id = 'rack-01'",
+          "UPDATE world.objects SET x = $1, y = 420 WHERE id = 'rack1'",
           [width === 100 ? 380 : 370],
         )
+        await restoreOldIds(previous)
         await previous.exec(
-          'DELETE FROM abaddon_internal.schema_migrations WHERE version >= (SELECT max(version) - 5 FROM abaddon_internal.schema_migrations)',
+          'DELETE FROM abaddon_internal.schema_migrations WHERE version >= (SELECT max(version) - 6 FROM abaddon_internal.schema_migrations)',
         )
       } finally {
         await previous.close()
@@ -83,7 +92,7 @@ test('Ground Floor clearance upgrades preserve edited lift, rack and staff place
       const upgraded = await openFloorStore(id, 'ground-floor')
       try {
         const { rows } = await upgraded.query(
-          "SELECT x, y, width, (SELECT y FROM world.npcs WHERE id = 'mara') AS staff_y, (SELECT x FROM world.objects WHERE id = 'rack-01') AS rack_x FROM ground_floor.elevator_placements WHERE elevator_id = 'lift-02'",
+          "SELECT x, y, width, (SELECT y FROM ground_floor.staff_placements WHERE staff_id = 'npc3') AS staff_y, (SELECT x FROM ground_floor.prop_placements WHERE prop_id = 'rack1') AS rack_x FROM ground_floor.elevator_placements WHERE elevator_id = 'lift1'",
         )
         results.push(rows[0])
       } finally {

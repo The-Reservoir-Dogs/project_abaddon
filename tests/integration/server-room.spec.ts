@@ -21,8 +21,8 @@ test('server room collects racks without moving the database server or losing ed
       planPath
     )) as typeof import('../../src/floors/ground-floor/plan.ts')
     const db = await openFloorStore('server-room', 'ground-floor')
-    const select = `SELECT id, x, y, width, height FROM world.objects
-      WHERE asset_key = 'server-rack' OR id = 'server-01' ORDER BY id`
+    const select = `SELECT id, x, y, width, height FROM world.scene_objects
+      WHERE "assetKey" = 'server-rack' OR id = 'server1' ORDER BY id`
     const { rows: fresh } = await db.query<{
       id: string
       x: number
@@ -34,7 +34,7 @@ test('server room collects racks without moving the database server or losing ed
       (response) => response.arrayBuffer(),
     )
     const grid = planShellGrid(buffer, groundPlan.shell!)
-    const racks = fresh.filter(({ id }) => id.startsWith('rack-'))
+    const racks = fresh.filter(({ id }) => id.startsWith('rack'))
     const room = groundPlan.rooms.find(
       ({ label }) => label === '09 / Server Room',
     )!
@@ -62,13 +62,24 @@ test('server room collects racks without moving the database server or losing ed
             area.y >= rack.y + rack.height,
         ),
     )
-    await db.exec(`UPDATE world.objects SET x = 360, y = 420 WHERE id = 'rack-01';
+    const oldIds = '/tests/integration/old-ids.ts'
+    const { restoreOldIds } = (await import(
+      oldIds
+    )) as typeof import('./old-ids.ts')
+    await db.close()
+    const fixture = '/tests/integration/ground-floor-v24.ts'
+    const { openVersionTwentyFour } = (await import(
+      fixture
+    )) as typeof import('./ground-floor-v24.ts')
+    const previous = await openVersionTwentyFour('server-room-old')
+    await restoreOldIds(previous)
+    await previous.exec(`UPDATE world.objects SET x = 360, y = 420 WHERE id = 'rack-01';
       UPDATE world.objects SET x = 370, y = 500 WHERE id = 'rack-02';
       DELETE FROM world.objects WHERE id = 'rack-03';
       DELETE FROM abaddon_internal.schema_migrations
-        WHERE version >= (SELECT max(version) - 1 FROM abaddon_internal.schema_migrations)`)
-    await db.close()
-    const upgraded = await openFloorStore('server-room', 'ground-floor')
+        WHERE version >= (SELECT max(version) - 2 FROM abaddon_internal.schema_migrations)`)
+    await previous.close()
+    const upgraded = await openFloorStore('server-room-old', 'ground-floor')
     try {
       const { rows: afterUpgrade } = await upgraded.query(select)
       await upgraded.transaction((tx) => resetFloor(tx, 'ground-floor'))
@@ -84,23 +95,23 @@ test('server room collects racks without moving the database server or losing ed
   expect(report.racksInside).toBe(true)
   expect(report.aisleClear).toBe(true)
   expect(report.fresh).toEqual([
-    { id: 'rack-01', x: 540, y: 880, width: 50, height: 66 },
-    { id: 'rack-02', x: 540, y: 956, width: 50, height: 66 },
-    { id: 'rack-03', x: 540, y: 1032, width: 50, height: 66 },
-    { id: 'rack-04', x: 840, y: 880, width: 50, height: 66 },
-    { id: 'rack-05', x: 840, y: 956, width: 50, height: 66 },
-    { id: 'rack-06', x: 840, y: 1032, width: 50, height: 66 },
-    { id: 'server-01', x: 48, y: 700, width: 86, height: 56 },
+    { id: 'rack1', x: 540, y: 880, width: 50, height: 66 },
+    { id: 'rack2', x: 540, y: 956, width: 50, height: 66 },
+    { id: 'rack3', x: 540, y: 1032, width: 50, height: 66 },
+    { id: 'rack4', x: 840, y: 880, width: 50, height: 66 },
+    { id: 'rack5', x: 840, y: 956, width: 50, height: 66 },
+    { id: 'rack6', x: 840, y: 1032, width: 50, height: 66 },
+    { id: 'server1', x: 48, y: 700, width: 86, height: 56 },
   ])
   expect(report.afterUpgrade).toEqual(
     report.fresh
-      .filter(({ id }) => id !== 'rack-03')
-      .map((row) => (row.id === 'rack-02' ? { ...row, x: 370, y: 500 } : row)),
+      .filter(({ id }) => id !== 'rack3')
+      .map((row) => (row.id === 'rack2' ? { ...row, x: 370, y: 500 } : row)),
   )
   expect(report.afterReset).toEqual(report.fresh)
   expect(report.lifts).toEqual([
     {
-      elevator_id: 'lift-02',
+      elevator_id: 'lift1',
       cta_key: 'operate-lift',
       door_state: 'open',
       current_floor: 0,

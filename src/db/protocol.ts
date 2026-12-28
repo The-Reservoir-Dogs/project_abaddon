@@ -1,5 +1,5 @@
 import type { SceneObject } from '../engine/world.ts'
-import type { Guidance } from './gameplay.ts'
+import type { Criterion, Guidance } from './gameplay.ts'
 import type { FloorState } from './save-file.ts'
 
 type FloorRequest = { saveId: string; floorId: string }
@@ -10,7 +10,7 @@ export type RunnerRequest =
   | (FloorRequest &
       (
         | { type: 'snapshot' | 'reset' }
-        | { type: 'run'; sql: string; checkpoint: string; nearLift: boolean }
+        | { type: 'run'; sql: string; criterion?: Criterion; nearLift: boolean }
       ))
 
 export type QueryResult = {
@@ -28,7 +28,7 @@ export type RunnerReply =
       matched?: boolean
       refreshFailed?: boolean
     }
-  | { type: 'guidance'; guidance: Guidance[] }
+  | { type: 'guidance'; guidance: Guidance[]; criteria: Criterion[] }
   | { type: 'export'; floors: FloorState[] }
   | { type: 'imported' }
   | { type: 'error'; message: string }

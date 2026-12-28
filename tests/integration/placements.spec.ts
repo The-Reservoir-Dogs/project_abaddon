@@ -38,16 +38,16 @@ test('edited ground floor saves move geometry into placements without reseeding'
         "SELECT column_name FROM information_schema.columns WHERE table_schema = 'ground_floor' AND table_name IN ('desktops', 'elevators') AND column_name IN ('x', 'y', 'width', 'height', 'layer')",
       )
       await db.exec(
-        "DELETE FROM ground_floor.desktops WHERE desktop_id = 'desk-02'",
+        "DELETE FROM ground_floor.desktops WHERE desktop_id = 'desk2'",
       )
       const cascaded = await read(
-        "SELECT desktop_id FROM ground_floor.desktop_placements WHERE desktop_id = 'desk-02'",
+        "SELECT desktop_id FROM ground_floor.desktop_placements WHERE desktop_id = 'desk2'",
       )
       await db.exec(
-        "DELETE FROM ground_floor.desktop_placements WHERE desktop_id = 'desk-01'",
+        "DELETE FROM ground_floor.desktop_placements WHERE desktop_id = 'desk1'",
       )
       const unplaced = await read(
-        "SELECT (SELECT count(*)::int FROM ground_floor.desktops WHERE desktop_id = 'desk-01') AS asset, (SELECT count(*)::int FROM world.scene_objects WHERE id = 'desk-01') AS scene",
+        "SELECT (SELECT count(*)::int FROM ground_floor.desktops WHERE desktop_id = 'desk1') AS asset, (SELECT count(*)::int FROM world.scene_objects WHERE id = 'desk1') AS scene",
       )
       return { desks, lift, geometry, cascaded, unplaced }
     } finally {
@@ -56,8 +56,8 @@ test('edited ground floor saves move geometry into placements without reseeding'
   })
   expect(outcome).toEqual({
     desks: [
-      { desktop_id: 'desk-01', x: 190, y: 440 },
-      { desktop_id: 'desk-02', x: 520, y: 1200 },
+      { desktop_id: 'desk1', x: 190, y: 440 },
+      { desktop_id: 'desk2', x: 520, y: 1200 },
     ],
     lift: [],
     geometry: [],

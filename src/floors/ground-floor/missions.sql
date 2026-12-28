@@ -51,25 +51,25 @@ WHERE table_schema = ''ground_floor'' AND table_type = ''BASE TABLE''',
 ('inspect-elevators', 'result', NULL, NULL,
  'SELECT elevator_id, label, door_state, current_floor FROM ground_floor.elevators',
  'SELECT 1 FROM ground_floor.elevators
-WHERE elevator_id = ''lift-02'' AND current_floor = 0
+WHERE elevator_id = ''lift1'' AND current_floor = 0
 HAVING count(*) = 1',
  false, false),
 ('operate-lift', 'state', NULL,
  'UPDATE ground_floor.elevators
 SET door_state = ''closed'', current_floor = 1
-WHERE elevator_id = ''lift-02'' AND door_state = ''open'' AND current_floor = 0',
+WHERE elevator_id = ''lift1'' AND door_state = ''open'' AND current_floor = 0',
  NULL, NULL, false, true);
 
 INSERT INTO anchors (mission_id, source, asset_id) VALUES
-('desktop-message', 'desktops', 'desk-01'),
-('zolom-contact', 'desktops', 'desk-01'),
-('find-server', 'objects', 'server-01'),
-('inspect-database', 'objects', 'server-01'),
-('list-desktops', 'objects', 'server-01'),
-('find-own-desktop', 'objects', 'server-01'),
-('list-tables', 'objects', 'server-01'),
-('inspect-elevators', 'objects', 'server-01'),
-('operate-lift', 'elevators', 'lift-02');
+('desktop-message', 'desktops', 'desk1'),
+('zolom-contact', 'desktops', 'desk1'),
+('find-server', 'props', 'server1'),
+('inspect-database', 'props', 'server1'),
+('list-desktops', 'props', 'server1'),
+('find-own-desktop', 'props', 'server1'),
+('list-tables', 'props', 'server1'),
+('inspect-elevators', 'props', 'server1'),
+('operate-lift', 'elevators', 'lift1');
 
 INSERT INTO unlocks (mission_id, unlocks_mission_id) VALUES
 ('desktop-message', 'zolom-contact'),

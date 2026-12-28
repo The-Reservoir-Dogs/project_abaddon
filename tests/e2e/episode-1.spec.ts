@@ -30,7 +30,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   })
   await runSql(
     page,
-    "UPDATE world.objects SET x = 160, y = 616 WHERE id = 'player'",
+    "UPDATE ground_floor.prop_placements SET x = 160, y = 616 WHERE prop_id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
@@ -71,7 +71,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    "UPDATE world.objects SET x = 1312, y = 816 WHERE id = 'player'",
+    "UPDATE ground_floor.prop_placements SET x = 1312, y = 816 WHERE prop_id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
@@ -84,7 +84,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'Open Lift Command' }).click()
   await runSql(
     page,
-    "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift-02' AND door_state = 'open' AND current_floor = 0",
+    "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift1' AND door_state = 'open' AND current_floor = 0",
   )
   await expect(
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
@@ -144,7 +144,7 @@ test('deleting the server stalls the mission and Zolom offers a floor reset', as
   })
   await answerZolom(page)
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
-  await runSql(page, "DELETE FROM world.objects WHERE id = 'server-01'")
+  await runSql(page, "DELETE FROM ground_floor.props WHERE prop_id = 'server1'")
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
   })

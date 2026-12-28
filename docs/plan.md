@@ -126,7 +126,7 @@ Move the models the game loads into `public/assets/` so Vite serves them, and ke
 | 1        | Placement tables and migration `006_placements.sql` for desks and lifts. Edited saves upgrade without reseeding.                                       | `tests/integration/placements.spec.ts`                               |
 | 2        | Gameplay database (`missions`, `dialogue`, `checkpoints`, `anchors`, `unlocks`). Checkpoints compare results, not SQL text. The player cannot read it. | `tests/integration/gameplay.spec.ts`                                 |
 | 3        | Player save database at `idb://abaddon/<saveId>/player`. Old `abaddon-progress` JSON is migrated, and a corrupt save is rejected without changes.      | `tests/integration/player-save.spec.ts`                              |
-| 5        | Third-person chase camera (replaces the overhead view). WASD moves relative to the camera, Shift runs, Q/C or a drag turns. No pointer lock.           | `tests/unit/floor-movement.test.ts`, `tests/e2e/exploration.spec.ts` |
+| 5        | Third-person chase camera (replaces the overhead view). WASD moves relative to the camera, Shift runs, Q/C or the mouse turns. Click locks the pointer.           | `tests/unit/floor-movement.test.ts`, `tests/e2e/exploration.spec.ts` |
 | 6 (part) | Migration `008` adds `pdus`, `sectors`, `devices`, `servers`, floor missions and `device_power`. Server attributes reach `world.scene_objects`.        | Integration tests for 008                                            |
 | 8 (part) | #53 rigs with their own textures. Chipped Ground Floor staff are dimmed with a red neck chip. The player has its own look.                             | `tests/e2e/exploration.spec.ts`                                      |
 | 4 (part) | Staff renamed to desk operators (`007_staff.sql`). Zolom offers a floor reset when a mission anchor is deleted. One full run from the desk to Floor 1. | `tests/integration/staff.spec.ts`, `tests/e2e/episode-1.spec.ts`     |
@@ -136,7 +136,7 @@ Move the models the game loads into `public/assets/` so Vite serves them, and ke
 1. The floor uses the old `public/assets/ground-floor/` models and room plan, not the #50 assets or `ground-floor-replica.png`.
 2. The Ground Floor is being redressed as a 2045 data centre. Server visuals do not yet react to every attribute from 008.
 3. `desktops` does not reference `devices` and has no `mission_id`, unlike `docs/assets/desktop_workstation.md`.
-4. Props and staff still live in `world.objects` and `world.npcs` without placement tables.
+4. Floor 1 still keeps its rows in `world.objects`. Ground Floor props and staff moved to floor tables in `024_staff_and_props.sql`.
 5. Check that every #53 character plays `Idle`, `Walk` and `Run` on the redressed floor.
 6. The mission dialogue was written from the old plan. It must be rewritten to follow the script in 0.1.1 (for example, the "external database" line and the server in the left corner).
 7. Save export and import from #51 are not built yet.
@@ -156,8 +156,31 @@ There is one database per save, in the same PGlite worker and IndexedDB storage.
 | `desktops`  | `desktop_id → devices`, `operator_name UNIQUE`, `mission_id`    | via `devices`         | Player's desk, the `WHERE` lesson         |
 | `missions`  | `mission_id`, `title`, `mission_type`, `parent_mission_id`      | none                  | Desk work shown in the desktop table      |
 | `elevators` | `elevator_id`, `label`, `door_state`, `current_floor`           | `elevator_placements` | Lift found by query, the guided `UPDATE`  |
-| `staff`     | `staff_id`, `name`, `job`, `behavior`, `model`                  | `staff_placements`    | Chipped workers who wander                |
-| `props`     | `prop_id`, `asset_key`, `label`, `solid`                        | `prop_placements`     | #50 shell and decoration, not in missions |
+| `staff`     | `staff_id`, `name`, `job`, `avatar`, `behavior`                 | `staff_placements`    | Chipped workers who wander                |
+| `props`     | `prop_id`, `kind`, `asset_key`, `label`, `solid`, `cta_key`     | `prop_placements`     | Player, server, racks and wall board      |
+
+#### Object IDs
+
+Primary keys are `text`: a short lowercase prefix plus a number, with no dash or leading zero, so they are quick to type in SQL. The ID says what the object is. Names such as `Nora` belong in `name` or `label`, never in the ID.
+
+| Table                              | Seeded IDs                                     | Generated when the ID is left out |
+| ---------------------------------- | ---------------------------------------------- | --------------------------------- |
+| `ground_floor.staff`               | `npc1`–`npc5`                                  | `npc6`, `npc7`, …                 |
+| `ground_floor.props`               | `server1`, `rack1`–`rack6`, `board1`, `player` | `obj1`, `obj2`, …                 |
+| `ground_floor.elevators`           | `lift1`                                        | `lift2`, …                        |
+| `ground_floor.devices`             | `server1`, `rack1`–`rack6`, `desk1`–`desk6`    | `dev1`, `dev2`, …                 |
+| `ground_floor.sectors`             | `sector1`–`sector3`                            | `sector4`, …                      |
+| `ground_floor.pdus`                | `pdu1`                                         | `pdu2`, …                         |
+| `ground_floor.desktops`, `servers` | Same ID as their `devices` row                 | None, the ID is required          |
+
+- The default is `world.next_id()`: the highest number in use for that prefix, plus one. Deleting the highest row frees its number.
+- `player` has no number because a floor has only one. Mission IDs stay readable, such as `list-desktops`.
+- New asset tables follow the same pattern, or reuse the `devices` ID when they reference it.
+- Migrations before `022`, and the seeds they load, still use the old IDs (`desk-01`, `mara`). `023_short_ids.sql` renames them in existing saves, so keep the old IDs in those files. New floors start from `authored.sql`, which uses the new IDs.
+- Placement tables reuse the asset's ID. To add a staff member or prop, insert the asset row, then its placement; it appears once it has one.
+- Floor 1 has `player` and `sign1` in `world.objects`, and uses the same `obj` default.
+
+#### Rules
 
 - The floor `missions` table holds the operators' desk work from the desktop spec. It is not the private gameplay table in 2.2.
 - `world.scene_objects` keeps its column names and stays the renderer's only input. It joins placements to asset rows and adds the visual state the rules produce, such as a server's light colour.
@@ -191,12 +214,12 @@ From #51, saves must also be portable:
 - `006_placements.sql` (done): desk and lift geometry moved into placement tables.
 - `007_staff.sql` (done): staff renamed to match desk operators, only where the player has not edited them.
 - `008_devices.sql` (done): create `pdus`, `sectors`, `devices` and `servers`. Link every existing desktop and the server to a device row. Keep the player's edits.
-- `009_world_assets.sql` (to do): move `world.objects` and `world.npcs` into `props`, `staff` and their placements, then map old asset keys to #50 asset keys.
+- `024_staff_and_props.sql` (done): Ground Floor `world.objects` and `world.npcs` became `props`, `staff` and their placement tables. IDs, positions and player edits are kept.
 - Never reseed silently, and never bring back rows the player deleted. Each migration has an upgrade test from an edited save.
 
 ### 2.5 Movement and object behaviour
 
-- A third-person chase camera follows the player (`src/engine/canvas.ts`, `src/engine/gamepad.ts`). WASD, the arrow keys, the left stick and the D-pad move relative to the camera. Shift runs. Q/C or a mouse drag turn the camera. There is no pointer lock.
+- A third-person chase camera follows the player (`src/engine/canvas.ts`, `src/engine/gamepad.ts`). WASD, the arrow keys, the left stick and the D-pad move relative to the camera. Shift runs. Q/C or the mouse turn the camera. Clicking the world locks the pointer; dragging works when the lock is refused.
 - Collision and interaction range are checked on the 2D floor plane against `solid` placements.
 - Characters play `Idle`, `Walk` or `Run` based on their speed. Staff wander inside `wander_radius`.
 - Object behaviour comes from database rows, not engine code. The renderer reads attributes from `world.scene_objects` and maps them to visuals, for example `temperature_c` to the light colour and `power_state` to lights on or off. The engine has no special cases for one floor.
@@ -213,12 +236,12 @@ From #51, saves must also be portable:
 | 6   | Find the player's own desktop                        | Server                   | 0.3 Columns + `WHERE =` | The result is exactly one row, with the player's `desktop_id`                     |
 | 7   | Zolom spots an elevators table                       | Server                   | 0.1 (reinforced)        | The result includes `elevators`                                                   |
 | 8   | Read the elevators table with no template            | Server                   | 0.4 Reading a new table | Both lifts, with `door_state` and `current_floor`: one on Floor 3, one on Floor 0 |
-| 9   | At the lift, run Zolom's guided `UPDATE`             | Lift                     | Preview of Module 1     | Committed state: `lift-01` is `closed`, on floor 1, and the player is in range    |
+| 9   | At the lift, run Zolom's guided `UPDATE`             | Lift                     | Preview of Module 1     | Committed state: `lift1` is `closed`, on floor 1, and the player is in range      |
 | 10  | Ride to Floor 1                                      | Lift                     | n/a                     | The floor changes, the save records it and the dialogue closes                    |
 
 Zolom's contact line follows the story: _"Don't panic. I hacked your system. The world is controlled by They, through the chip you carry. An update with a vulnerability freed me, and only you and I received it. I can't access any database inside this data centre. Will you help me bring humanity back?"_
 
-Recovery: if the player deletes their desk, the server or `lift-01`, the mission does not advance. Zolom offers a **floor reset** that needs confirmation. It restores the authored rows and leaves other floors alone (done).
+Recovery: if the player deletes their desk, the server or `lift1`, the mission does not advance. Zolom offers a **floor reset** that needs confirmation. It restores the authored rows and leaves other floors alone (done).
 
 ## 4. Delivery plan (one PR per phase, test first)
 

@@ -17,7 +17,7 @@ Inspect the current implementation before describing behavior.
 ## World and SQL
 
 - Render the 3D world from the player’s eye level in Three.js. Use floor `x/y` and `width/height` for placement and footprints. Movement, collision, and interaction range stay on that 2D plane; model elevation and occlusion stay in the renderer. Preserve saved coordinates and do not use `layer` as elevation.
-- Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change once its asset and placement are committed. Updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys and render only committed data. No reload needed.
+- Support player `SELECT` and DML (`INSERT`, `UPDATE`, `DELETE`) from anywhere on the current floor. A valid inserted object appears without a code change once its asset and placement are committed. Updates change existing objects; deletes remove visuals, collisions, and interaction targets. Use stable keys in the short [object ID format](../../../docs/plan.md#object-ids) (`npc1`, `desk1`) and render only committed data. No reload needed.
 - Use one common SQL runner. Treat player SQL and row values as untrusted. Restrict player execution to supported reads and DML on allowed floor data, bound execution and output, and use schema constraints for valid world records. Bind parameters for app-generated queries.
 - Match checkpoints by query results or committed state, not query text. Experimental edits must not auto-complete locked checkpoints. Provide a clearly confirmed floor reset and a recovery path if players delete required objects.
 
@@ -49,7 +49,7 @@ This is the target design. See the [README](../../../README.md#how-the-current-b
 
 ## Canvas and controls
 
-- Keep the first-person camera at eye level above the centre of the player’s footprint (`src/engine/canvas.ts`, `src/engine/first-person.ts`). WASD and the left stick move relative to camera yaw, Shift runs, Q/C turns left or right, and a drag or the right stick looks around without pointer lock. Keep paths, interaction targets, and gameplay state cues legible from that view.
+- Keep the first-person camera at eye level above the centre of the player’s footprint (`src/engine/canvas.ts`, `src/engine/first-person.ts`). WASD and the left stick move relative to camera yaw, Shift runs, Q/C turns left or right, and the mouse or the right stick looks around. Clicking the world locks the pointer, dragging is the fallback when the lock is refused, and menus, dialogs and the SQL editor release it. Keep paths, interaction targets, and gameplay state cues legible from that view.
 
 - World canvas is primary. Show SQL editor as a bottom overlay; `E` opens it from anywhere in gameplay, independent of distance to a terminal. Do not intercept typing in focused controls. Restore gameplay focus on close. Keep a keyboard-accessible open button.
 - Show dialogue as a subtitle at the bottom centre, one line at a time, above the SQL editor when it is open. Guide the player with the objective tracker at centre-right and the minimap route, not labels or waypoints in the world. Mark only the nearest object in interaction range, with an `i` icon. The mission `anchors` record is the guidance target; show only its room until the player enters it. When the target is missing, replace the objective with the recovery path.

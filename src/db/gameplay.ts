@@ -94,8 +94,8 @@ async function loadRows(floorId: string) {
   }
 }
 
-export async function loadGuidance(floorId: string): Promise<Guidance[]> {
-  return (await loadRows(floorId)).map((row) => ({
+function guidanceOf(row: Row): Guidance {
+  return {
     id: row.id,
     mission: row.mission,
     title: row.title,
@@ -106,15 +106,10 @@ export async function loadGuidance(floorId: string): Promise<Guidance[]> {
     sql: row.suggested_sql ?? undefined,
     playerParameter: row.requires_player_parameter,
     liftRange: row.requires_lift_range,
-  }))
+  }
 }
 
-export async function loadCriterion(
-  floorId: string,
-  missionId: string,
-): Promise<Criterion | undefined> {
-  const row = (await loadRows(floorId)).find((item) => item.id === missionId)
-  if (!row) return undefined
+function criterionOf(row: Row): Criterion {
   return {
     id: row.id,
     kind: row.kind as Criterion['kind'],
@@ -123,4 +118,9 @@ export async function loadCriterion(
     playerParameter: row.requires_player_parameter,
     liftRange: row.requires_lift_range,
   }
+}
+
+export async function loadGameplay(floorId: string) {
+  const rows = await loadRows(floorId)
+  return { guidance: rows.map(guidanceOf), criteria: rows.map(criterionOf) }
 }
