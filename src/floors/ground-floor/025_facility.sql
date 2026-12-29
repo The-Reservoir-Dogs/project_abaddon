@@ -201,9 +201,9 @@ BEGIN
     FOREACH source IN ARRAY ARRAY[
         'mains', 'power_backups', 'pdus', 'sectors', 'devices', 'servers', 'cooling_units'
     ] LOOP
-        EXECUTE format('CREATE TRIGGER causes_before BEFORE UPDATE OR DELETE ON ground_floor.%I
+        EXECUTE format('CREATE TRIGGER causes_before BEFORE INSERT OR UPDATE OR DELETE ON ground_floor.%I
             FOR EACH STATEMENT EXECUTE FUNCTION ground_floor.sound_alarms()', source);
-        EXECUTE format('CREATE TRIGGER causes_after AFTER UPDATE OR DELETE ON ground_floor.%I
+        EXECUTE format('CREATE TRIGGER causes_after AFTER INSERT OR UPDATE OR DELETE ON ground_floor.%I
             FOR EACH STATEMENT EXECUTE FUNCTION ground_floor.sound_alarms()', source);
     END LOOP;
 END
@@ -309,5 +309,16 @@ GRANT UPDATE (x, y, width, height, layer) ON ground_floor.backup_placements,
 GRANT UPDATE (x, y, width, height, layer, rotation) ON ground_floor.camera_placements,
     ground_floor.alarm_placements TO abaddon_player;
 
+CREATE FUNCTION ground_floor.is_clear(left_x integer, top_y integer, wide integer, deep integer)
+RETURNS boolean LANGUAGE sql STABLE AS $$
+    SELECT NOT EXISTS (
+        SELECT 1 FROM world.scene_objects
+        WHERE (solid OR kind = 'player')
+            AND x < left_x + wide AND x + width > left_x
+            AND y < top_y + deep AND y + height > top_y
+    )
+$$;
+
 UPDATE ground_floor.elevator_placements SET x = 1266, y = 184, height = 72
-WHERE elevator_id = 'lift1' AND x = 1288 AND y = 680 AND width = 100 AND height = 123;
+WHERE elevator_id = 'lift1' AND x = 1288 AND y = 680 AND width = 100 AND height = 123
+    AND ground_floor.is_clear(1266, 184, 100, 72);
