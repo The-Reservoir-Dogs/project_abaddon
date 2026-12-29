@@ -4,6 +4,12 @@ const loudest = 0.04
 export function createSiren() {
   let context: AudioContext | undefined
   let volume: GainNode | undefined
+  const listeners = new AbortController()
+  const resume = () => {
+    if (context?.state === 'suspended') context.resume().catch(() => {})
+  }
+  for (const input of ['pointerdown', 'keydown'])
+    window.addEventListener(input, resume, { signal: listeners.signal })
   return {
     update(distance: number) {
       const level =
@@ -29,6 +35,7 @@ export function createSiren() {
       volume?.gain.setTargetAtTime(level, context.currentTime, 0.1)
     },
     destroy() {
+      listeners.abort()
       void context?.close()
     },
   }

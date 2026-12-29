@@ -179,6 +179,8 @@ export async function restoreFloor(db: PGlite, state: FloorState) {
     await tx.exec(
       `TRUNCATE ${[...tables.map(quoted), 'abaddon_internal.departure'].join(', ')} CASCADE`,
     )
+    for (const name of tables)
+      await tx.exec(`ALTER TABLE ${quoted(name)} DISABLE TRIGGER USER`)
     let pending = tables.filter((name) => floor.tables[name]?.length)
     while (pending.length) {
       const failed: string[] = []
@@ -198,6 +200,8 @@ export async function restoreFloor(db: PGlite, state: FloorState) {
       if (failed.length === pending.length) corrupt()
       pending = failed
     }
+    for (const name of tables)
+      await tx.exec(`ALTER TABLE ${quoted(name)} ENABLE TRIGGER USER`)
     for (const name of tables) {
       const { rows } = await tx.query<{ count: number }>(
         `SELECT count(*)::int AS count FROM ${quoted(name)}`,
