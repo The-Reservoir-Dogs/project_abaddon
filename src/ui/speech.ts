@@ -1,10 +1,13 @@
 const charactersPerSecond = 45
 
 export function createSpeech(lines: HTMLElement, call: HTMLElement) {
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const still = matchMedia(
+    '(prefers-reduced-motion: reduce), (forced-colors: active)',
+  )
   const highlights = globalThis.CSS?.highlights
   const subtitle = lines.parentElement!
-  let startedAt = 0
+  let elapsed = 0
+  let updatedAt = 0
   let speaking = false
 
   function finish() {
@@ -17,13 +20,15 @@ export function createSpeech(lines: HTMLElement, call: HTMLElement) {
     return interrupted
   }
 
-  function update() {
+  function update(paused: boolean) {
     const text = lines.firstChild
     if (!speaking || !(text instanceof Text)) return false
-    const spoken = Math.floor(
-      ((performance.now() - startedAt) / 1000) * charactersPerSecond,
-    )
-    if (spoken >= text.length) {
+    const now = performance.now()
+    if (!paused) elapsed += now - updatedAt
+    updatedAt = now
+    call.dataset.speaking = String(!paused)
+    const spoken = Math.floor((elapsed / 1000) * charactersPerSecond)
+    if (still.matches || spoken >= text.length) {
       finish()
       return false
     }
@@ -53,8 +58,9 @@ export function createSpeech(lines: HTMLElement, call: HTMLElement) {
       finish()
       lines.textContent = line
       call.hidden = !line
-      speaking = Boolean(line) && !reducedMotion.matches
-      startedAt = performance.now()
+      speaking = Boolean(line && highlights) && !still.matches
+      elapsed = 0
+      updatedAt = performance.now()
       call.dataset.speaking = String(speaking)
     },
     update,

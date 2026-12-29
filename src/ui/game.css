@@ -397,6 +397,7 @@ kbd {
 
 #hud:has(#call:not([hidden])) #status {
   left: 15.5rem;
+  max-width: min(38vw, calc(100vw - 35rem));
 }
 
 #caller {
@@ -884,15 +885,27 @@ dialog p {
   #hud[data-editor='open'] #call {
     display: none;
   }
+
+  #hud[data-editor='open']:has(#call) #status {
+    left: 1rem;
+  }
 }
 
 @media (max-width: 700px), (max-height: 560px) {
   #call {
+    top: calc(1rem / 0.65);
+    left: calc(1.25rem / 0.65);
     zoom: 0.65;
   }
 
+  #status,
   #hud:has(#call:not([hidden])) #status {
-    left: 11rem;
+    max-width: calc(100vw - 17.5rem);
+  }
+
+  #hud:not([data-editor='open']):has(#call:not([hidden])) #status {
+    top: 12rem;
+    left: 1rem;
   }
 
   #navigation {

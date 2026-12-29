@@ -7,6 +7,7 @@ export async function startGame(page: Page) {
 
 export async function closeCutscene(page: Page) {
   await page
+    .getByRole('dialog', { name: 'The Revelation' })
     .getByRole('button', { name: 'Skip', exact: true })
     .click({ timeout: 30_000 })
 }
