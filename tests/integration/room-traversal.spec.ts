@@ -102,7 +102,7 @@ test('Ground Floor clearance upgrades preserve edited lift, rack and staff place
     return results
   })
   expect(placements).toEqual([
-    { x: 1288, y: 680, width: 100, staff_y: 604, rack_x: 540 },
+    { x: 1266, y: 184, width: 100, staff_y: 604, rack_x: 540 },
     { x: 1090, y: 708, width: 96, staff_y: 597, rack_x: 370 },
   ])
 })

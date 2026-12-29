@@ -69,6 +69,7 @@ import {
   walkNpc,
   type NpcMotion,
 } from './wander.ts'
+import { createSiren } from './siren.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
 import { passageCorrection } from './passage.ts'
 import { routeField, traceRoute, type RouteField } from './route.ts'
@@ -131,6 +132,8 @@ export function createCanvas(
   scene.add(light)
   const accents = new Group()
   scene.add(accents)
+  const siren = createSiren()
+  let blackout = false
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const props = createProps(loader)
   const characters = createCharacters(loader)
@@ -265,6 +268,8 @@ export function createCanvas(
     | undefined
 
   function usePlan(next: FloorPlan) {
+    blackout = false
+    for (const { userData } of [skylight, key, scene]) delete userData.full
     Object.assign(cameraMotion, createCameraMotion())
     const isGround = next.shell?.asset === 'ground-floor-shell'
     const shaded = isGround && !software
@@ -334,6 +339,26 @@ export function createCanvas(
     )
   }
   usePlan(initialPlan)
+
+  function dimLights() {
+    const level = blackout ? 0.18 : 1
+    const scale = (item: {
+      intensity: number
+      userData: Record<string, unknown>
+    }) => {
+      item.userData.full ??= item.intensity
+      item.intensity = Number(item.userData.full) * level
+    }
+    for (const lamp of [skylight, key, ...accents.children])
+      scale(lamp as PointLight)
+    scene.userData.full ??= scene.environmentIntensity
+    scene.environmentIntensity = scene.userData.full * level
+    ceiling?.root.traverse((node) => {
+      if (!(node instanceof Mesh)) return
+      node.material.userData.full ??= node.material.emissiveIntensity
+      node.material.emissiveIntensity = node.material.userData.full * level
+    })
+  }
 
   function distanceBetween(a: Footprint, b: Footprint) {
     return Math.hypot(
@@ -662,6 +687,7 @@ export function createCanvas(
           : handle.opening +
             Math.max(-step, Math.min(step, open - handle.opening))
       }
+      visual.look(grid)
       visual.root.visible =
         object.kind !== 'npc' &&
         visual.root.position.distanceToSquared(camera.position) < 1100 ** 2
@@ -674,6 +700,16 @@ export function createCanvas(
         [0, -Math.PI / 2, Math.PI / 2, Math.PI][npc?.direction ?? 0],
       )
     }
+    siren.update(
+      Math.min(
+        ...previous
+          .filter(
+            ({ attrs }) =>
+              attrs && 'status' in attrs && attrs.status === 'triggered',
+          )
+          .map((object) => distanceToPlayer(object, object)),
+      ),
+    )
     if (!satin && shell && !software) satin = satinShell(shell.root)
     if (!canvas.hidden) renderer.render(scene, camera)
     onFrame(pad)
@@ -687,6 +723,17 @@ export function createCanvas(
     apply(objects: readonly SceneObject[], nextPlan = plan) {
       initialized = true
       if (nextPlan !== plan) usePlan(nextPlan)
+      const dark = objects.some(
+        ({ assetKey, attrs }) =>
+          assetKey === 'power-distribution-unit' &&
+          attrs &&
+          'powerState' in attrs &&
+          attrs.powerState === 'off',
+      )
+      if (dark !== blackout) {
+        blackout = dark
+        dimLights()
+      }
       const { removed, updated, added } = diffScene(previous, objects)
       for (const object of removed) {
         const key = objectKey(object)
@@ -883,6 +930,7 @@ export function createCanvas(
       key.shadow.dispose()
       scene.environment?.dispose()
       props.dispose()
+      siren.destroy()
       hero.dispose()
       for (const body of staff.values()) body.dispose()
       characters.dispose()

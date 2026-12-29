@@ -12,7 +12,7 @@ test('nearby lift tokens build runnable SQL with click and drag', async ({
   await open.click()
   for (const statement of [
     "DELETE FROM ground_floor.staff WHERE staff_id = 'npc2'",
-    "UPDATE ground_floor.prop_placements SET x = 1312, y = 816 WHERE prop_id = 'player'",
+    "UPDATE ground_floor.prop_placements SET x = 1300, y = 264 WHERE prop_id = 'player'",
   ]) {
     await sql.fill(statement)
     await page.getByRole('button', { name: 'Run SQL' }).click()

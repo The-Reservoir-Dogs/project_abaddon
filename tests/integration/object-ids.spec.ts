@@ -42,7 +42,7 @@ test('players get short sequential IDs when they insert without one', async ({
       ),
     }
   })
-  expect(outcome.seeded).toHaveLength(21)
+  expect(outcome.seeded).toHaveLength(31)
   for (const id of outcome.seeded!) expect(id).toMatch(/^(player|[a-z]+\d+)$/)
   expect(outcome.npcs).toEqual(['npc6', 'Ada', 'npc7', 'Bo'])
   expect(outcome.objects).toEqual(['obj1'])
@@ -112,7 +112,11 @@ test('saves with old IDs are renamed without losing edits, links or player rows'
     ],
     rack: [{ workload: 7 }],
     desk: [{ desktop_id: 'desk1' }],
-    sectors: [{ sector_id: 'sector1' }, { sector_id: 'sector2' }],
+    sectors: [
+      { sector_id: 'sector1' },
+      { sector_id: 'sector2' },
+      { sector_id: 'sector3' },
+    ],
     old: [],
     arrival: [{ id: 'player' }, { id: 'sign1' }],
   })

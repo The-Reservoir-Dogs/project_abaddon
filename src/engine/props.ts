@@ -1,21 +1,28 @@
 import {
+  AdditiveBlending,
   AnimationMixer,
   Box3,
   BoxGeometry,
+  BufferGeometry,
   CylinderGeometry,
   Group,
   InstancedMesh,
+  Float32BufferAttribute,
+  DoubleSide,
   Matrix4,
   Mesh,
-  type BufferGeometry,
+  MeshBasicMaterial,
   type Material,
   MeshStandardMaterial,
+  type Object3D,
   Vector3,
 } from 'three'
 import type { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import type { SceneObject } from './world.ts'
 import { tierMaterial } from './render-tier.ts'
 import { mergeModel } from './merge-model.ts'
+import type { ShellGrid } from './shell-grid.ts'
+import { sightEdge } from './sight.ts'
 
 const iron = 0x1c2630
 const steel = 0x4c5f6f
@@ -28,7 +35,7 @@ const worldModels: Record<string, [string, number]> = {
   'server-rack': ['server-rack', 112],
   desktop: ['desktop-workstation', 72],
   'console-terminal': ['console-terminal', 74],
-  'cooling-unit': ['cooling-unit', 82],
+  'cooling-unit': ['cooling-unit', 58],
   'storage-tank': ['storage-tank', 120],
   generator: ['generator', 92],
   'reactor-core': ['reactor-core', 150],
@@ -48,7 +55,42 @@ const worldModels: Record<string, [string, number]> = {
   'crew-bed': ['crew-bed', 50],
   'floor-grate': ['floor-grate', 4],
   'holo-door-arch': ['holo-door-arch', 150],
+  'surveillance-camera': ['surveillance-camera', 98],
+  alarm: ['alarm', 101],
   default: ['supply-crate', 34],
+}
+
+const wallMounted = new Set(['surveillance-camera', 'alarm'])
+const mountScale = 46
+const mountDepth = 0.44
+const movingParts: Record<string, string[]> = {
+  'cooling-unit': ['FanHub', 'FanBladeA', 'FanBladeB'],
+  'surveillance-camera': ['Body', 'Hood', 'Lens', 'StatusLight'],
+}
+const lampParts: Record<string, string[]> = {
+  'cooling-unit': ['StatusLight'],
+  generator: ['StatusLight'],
+  'power-distribution-unit': ['StatusLight'],
+  'surveillance-camera': ['StatusLight'],
+  alarm: ['StatusLight', 'Beacon'],
+}
+const lampGreen = 0x52e08a
+const lampAmber = 0xffa74d
+const lampRed = 0xff4d4d
+const lampOff = 0x2a1416
+
+function lampFor(asset: string, part: string, state: Record<string, unknown>) {
+  if (asset === 'alarm') {
+    if (state.status === 'triggered') return [lampRed, 3]
+    return part === 'Beacon' ? [lampOff, 0] : [lampGreen, 1]
+  }
+  if (asset === 'generator') {
+    if (state.state === 'fault') return [lampRed, 3]
+    return state.state === 'running' ? [lampGreen, 1] : [lampAmber, 1]
+  }
+  const off = state.powerState === 'off'
+  if (asset === 'surveillance-camera') return off ? [lampOff, 0] : [lampRed, 1]
+  return off ? [lampRed, 1] : [lampGreen, 1]
 }
 
 const glowing = new Set([
@@ -82,9 +124,9 @@ const equipmentFinishes = new Map<string, Record<string, FixtureFinish>>([
 ])
 
 const heat = [
-  [30, 0x4d9dff],
-  [45, 0x52e08a],
-  [70, 0xffa74d],
+  [25, 0x4d9dff],
+  [35, 0x52e08a],
+  [45, 0xffa74d],
   [Infinity, 0xff4d4d],
 ] as const
 
@@ -93,6 +135,15 @@ export function createProps(loader: GLTFLoader) {
   const cylinder = new CylinderGeometry(0.5, 0.5, 1, 12)
   const materials = new Map<string, MeshStandardMaterial>()
   const signals = new Set<MeshStandardMaterial>()
+  const flashes = new Set<MeshStandardMaterial>()
+  const sightMaterial = new MeshBasicMaterial({
+    color: lampRed,
+    transparent: true,
+    opacity: 0.16,
+    blending: AdditiveBlending,
+    depthWrite: false,
+    side: DoubleSide,
+  })
   const models = new Map<string, { gltf: GLTF; bounds: Box3; height: number }>()
   let disposed = false
   const root = new Group()
@@ -198,11 +249,38 @@ export function createProps(loader: GLTFLoader) {
             }
           })
         if (!gltf.animations.length) {
+          const names = new Set([
+            ...(movingParts[asset] ?? []),
+            ...(lampParts[asset] ?? []),
+          ])
+          const parts = gltf.scene.getObjectsByProperty('type', 'Mesh')
+          const loose = parts.filter(({ name }) => names.has(name)) as Mesh[]
+          for (const part of loose) {
+            part.updateWorldMatrix(true, false)
+            part.geometry = part.geometry.clone().applyMatrix4(part.matrixWorld)
+            part.removeFromParent()
+            part.position.set(0, 0, 0)
+            part.quaternion.identity()
+            part.scale.set(1, 1, 1)
+            part.material = tierMaterial(part.material as Material)
+          }
           const merged = mergeModel(gltf.scene)
           if (merged !== gltf.scene) {
             disposeGeometries(gltf.scene)
             gltf.scene = merged
           }
+          const pivot = new Group()
+          pivot.name = 'pivot'
+          const hub = loose.find(({ name }) => name === 'FanHub')
+          if (hub) new Box3().setFromObject(hub).getCenter(pivot.position)
+          for (const part of loose) {
+            if (!movingParts[asset]?.includes(part.name)) gltf.scene.add(part)
+            else {
+              part.position.copy(pivot.position).negate()
+              pivot.add(part)
+            }
+          }
+          if (pivot.children.length) gltf.scene.add(pivot)
         }
         models.set(asset, {
           gltf,
@@ -213,18 +291,7 @@ export function createProps(loader: GLTFLoader) {
     ),
   ).then(() => undefined)
 
-  function block(
-    parent: Group,
-    color: number,
-    x: number,
-    y: number,
-    z: number,
-    width: number,
-    height: number,
-    depth: number,
-    round = false,
-    signal = 0,
-  ) {
+  function paint(color: number, signal: number) {
     const key = `${color}:${signal}`
     let material = materials.get(key)
     if (!material) {
@@ -238,8 +305,24 @@ export function createProps(loader: GLTFLoader) {
       )
       materials.set(key, material)
       if (signal === 2) signals.add(material)
+      if (signal === 3) flashes.add(material)
     }
-    const mesh = new Mesh(round ? cylinder : cube, material)
+    return material
+  }
+
+  function block(
+    parent: Group,
+    color: number,
+    x: number,
+    y: number,
+    z: number,
+    width: number,
+    height: number,
+    depth: number,
+    round = false,
+    signal = 0,
+  ) {
+    const mesh = new Mesh(round ? cylinder : cube, paint(color, signal))
     mesh.scale.set(width, height, depth)
     mesh.position.set(x, y, z)
     parent.add(mesh)
@@ -297,6 +380,13 @@ export function createProps(loader: GLTFLoader) {
     let doors: (Mesh | Group)[] | undefined
     let limbs: Mesh[] | undefined
     let mixer: AnimationMixer | undefined
+    let pivot: Object3D | undefined
+    let sight: Mesh | undefined
+    let sightGrid: ShellGrid | undefined
+    const state = (attrs ?? {}) as Record<string, unknown>
+    const spin =
+      state.powerState === 'off' ? 0 : Number(state.fanRpm ?? 0) / 180
+    const running = state.state === 'running'
     const key = object.assetKey ?? object.kind
     const entry =
       key === 'elevator' || key === 'npc' || key === 'command-table'
@@ -304,6 +394,7 @@ export function createProps(loader: GLTFLoader) {
         : (worldModels[key] ?? worldModels.default)
     const loaded = entry && models.get(entry[0])
     const machine = loaded && { ...loaded, height: entry[1] }
+    const mounted = Boolean(machine && wallMounted.has(key))
     if (machine) {
       const { gltf, bounds, height } = machine
       const model = gltf.scene.clone()
@@ -315,13 +406,17 @@ export function createProps(loader: GLTFLoader) {
         -bounds.min.y * model.scale.y,
         -center.z * model.scale.z,
       )
+      if (mounted) {
+        const depth = Number(state.rotation ?? 0) % 180 ? w : d
+        model.scale.setScalar(mountScale)
+        model.position.set(0, 0, depth / 2 - mountDepth * mountScale)
+      }
       body.add(model)
       if (gltf.animations.length) {
         mixer = new AnimationMixer(model)
         mixer.clipAction(gltf.animations[0]).play()
       }
       top = height
-      const state = (attrs ?? {}) as Record<string, unknown>
       const temperature = state.temperatureC ?? state.temperature_c
       const power = state.powerState ?? state.power_state
       if (power === 'off')
@@ -341,7 +436,32 @@ export function createProps(loader: GLTFLoader) {
         const color = heat.find(([limit]) => temperature < limit)![1]
         for (const side of [-1, 1])
           for (let y = 20; y < height - 8; y += 18)
-            box(color, -0.3, y, side * 0.5, 0.2, 2.5, 0.02, false, 2)
+            box(
+              color,
+              -0.3,
+              y,
+              side * 0.5,
+              0.2,
+              2.5,
+              0.02,
+              false,
+              color === lampRed ? 3 : 2,
+            )
+      }
+      for (const part of lampParts[key] ?? []) {
+        const lamp = model.getObjectByName(part)
+        const [color, signal] = lampFor(key, part, state)
+        if (lamp instanceof Mesh) lamp.material = paint(color, signal)
+      }
+      pivot = model.getObjectByName('pivot')
+      if (key === 'surveillance-camera' && pivot) {
+        const { angle = 0, rotation = 0 } = state
+        pivot.rotation.y = ((Number(rotation) - Number(angle)) * Math.PI) / 180
+        if (power !== 'off') {
+          sight = new Mesh(new BufferGeometry(), sightMaterial)
+          sight.frustumCulled = false
+          root.add(sight)
+        }
       }
     } else
       switch (key) {
@@ -404,14 +524,24 @@ export function createProps(loader: GLTFLoader) {
             box(steel, 0, 17, 0, 1, 34, 1)
       }
     const bounds = new Box3().setFromObject(body)
-    body.scale.x = Math.min(1, w / (2 * Math.max(-bounds.min.x, bounds.max.x)))
-    body.scale.z = Math.min(1, d / (2 * Math.max(-bounds.min.z, bounds.max.z)))
+    if (!mounted) {
+      body.scale.x = Math.min(
+        1,
+        w / (2 * Math.max(-bounds.min.x, bounds.max.x)),
+      )
+      body.scale.z = Math.min(
+        1,
+        d / (2 * Math.max(-bounds.min.z, bounds.max.z)),
+      )
+    }
     if (attrs && 'rotation' in attrs && attrs.rotation)
       body.rotation.y = (-attrs.rotation * Math.PI) / 180
     if (
       !doors &&
       !limbs &&
       !mixer &&
+      !pivot &&
+      !running &&
       !object.ctaKey &&
       key !== 'desktop' &&
       key !== 'console-terminal'
@@ -436,6 +566,21 @@ export function createProps(loader: GLTFLoader) {
           entry.dirty = true
         }
         held = []
+        sight?.geometry.dispose()
+      },
+      look(grid: ShellGrid | undefined) {
+        if (!sight || !grid || grid === sightGrid) return
+        sightGrid = grid
+        const from = { x: object.x + w / 2, y: object.y + d / 2 }
+        const edge = sightEdge(grid, from, Number(state.angle ?? 0))
+        const points = edge
+          .slice(1)
+          .flatMap((point, index) => [from, edge[index], point])
+          .flatMap(({ x, y }) => [x - from.x, 7, y - from.y])
+        sight.geometry.setAttribute(
+          'position',
+          new Float32BufferAttribute(points, 3),
+        )
       },
       animate(
         time: number,
@@ -445,6 +590,8 @@ export function createProps(loader: GLTFLoader) {
         facing: number,
       ) {
         mixer?.update(dt)
+        if (pivot && spin) pivot.rotation.z += spin * dt
+        if (running) body.position.y = Math.abs(Math.sin(time * 40)) * 0.5
         doors?.forEach((door, index) => {
           door.position.x = (index ? 1 : -1) * w * (0.199 + 0.197 * open)
           door.scale.x =
@@ -468,9 +615,10 @@ export function createProps(loader: GLTFLoader) {
     sync,
     build,
     pulse(time: number) {
-      if (!signals.size) return
       for (const signal of signals)
         signal.emissiveIntensity = 0.9 + 0.45 * Math.sin(time * 3)
+      for (const flash of flashes)
+        flash.emissiveIntensity = Math.sin(time * 8) >= 0 ? 1.8 : 0.1
     },
     dispose() {
       disposed = true
@@ -482,6 +630,7 @@ export function createProps(loader: GLTFLoader) {
       models.clear()
       cube.dispose()
       cylinder.dispose()
+      sightMaterial.dispose()
       for (const material of materials.values()) material.dispose()
     },
   }

@@ -22,7 +22,7 @@ test('moving staff and props onto the floor keeps the scene and player edits', a
         typeof import('./ground-floor-v24.ts'),
       ]
     const scene =
-      'SELECT id, kind, x, y, width, height, layer, label, solid, "assetKey", "ctaKey", attrs FROM world.scene_objects ORDER BY kind, id'
+      "SELECT id, kind, x, y, width, height, layer, label, solid, \"assetKey\", \"ctaKey\", attrs FROM world.scene_objects WHERE source IN ('props', 'objects', 'staff', 'npcs', 'desktops') ORDER BY kind, id"
     const previous = await openVersionTwentyFour('staff-props')
     const authored = (await previous.query(scene)).rows
     await previous.exec(`UPDATE world.npcs SET x = 77, name = 'Edited' WHERE id = 'npc3';

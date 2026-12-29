@@ -26,7 +26,7 @@ The person assigned to the desk. `NULL` if empty. Unique, so a name finds one de
 ## Rules
 
 - A `main` mission has no parent. A `sub` mission must have one.
-- `desktop_id` must exist in `devices` and uses the same ID, such as `desk1`. See [Object IDs](../plan.md#object-ids).
+- `desktop_id` must exist in `devices` and uses the same ID, such as `desk1`.
 - `operator_name` is unique.
 
 ## Tables

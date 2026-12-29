@@ -84,7 +84,7 @@ test('tutorials follow Episode 1 from the first message to the lift', async ({
   await expect(page.getByText('Go near the elevator')).toBeVisible({
     timeout: 15_000,
   })
-  await placePlayer(page, 1312, 816)
+  await placePlayer(page, 1300, 264)
   await expect(card(page, 'The world is data')).toBeVisible()
   await page.keyboard.press('f')
   await expect(card(page, 'Change the lift')).toBeVisible()

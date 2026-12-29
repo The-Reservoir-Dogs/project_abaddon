@@ -38,6 +38,8 @@ import singleLiftAndRackAisles from '../floors/ground-floor/021_single_lift_and_
 import idDefaults from '../floors/ground-floor/022_id_defaults.sql?raw'
 import shortIds from '../floors/ground-floor/023_short_ids.sql?raw'
 import staffAndProps from '../floors/ground-floor/024_staff_and_props.sql?raw'
+import facility from '../floors/ground-floor/025_facility.sql?raw'
+import facilitySeed from '../floors/ground-floor/seed-facility.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -66,6 +68,7 @@ const groundUpgrades: Migration[] = [
   { sql: singleLiftAndRackAisles },
   { sql: `${objectIds}\n${idDefaults}`, upgradeSeed: shortIds },
   { sql: staffAndProps },
+  { sql: facility, upgradeSeed: facilitySeed },
 ]
 
 const arrivalId =
@@ -104,7 +107,7 @@ async function seedLegacyGroundDesks(tx: Transaction) {
 }
 
 async function seedAuthoredGround(tx: Transaction) {
-  await tx.exec(authoredGround)
+  await tx.exec(`${authoredGround}\n${facilitySeed}`)
   await tx.query(
     `INSERT INTO ground_floor.desktops
     (desktop_id, label, solid, cta_key, operator_name, mission_id)
@@ -136,7 +139,7 @@ async function seedNewFloor(tx: Transaction, floorId: string) {
 export async function resetFloor(tx: Transaction, floorId: string) {
   const tables =
     floorId === groundFloor
-      ? 'ground_floor.desktops, ground_floor.elevators, ground_floor.staff, ground_floor.props, ground_floor.servers, ground_floor.devices, ground_floor.sectors, ground_floor.pdus, ground_floor.missions'
+      ? 'ground_floor.desktops, ground_floor.elevators, ground_floor.staff, ground_floor.props, ground_floor.servers, ground_floor.devices, ground_floor.sectors, ground_floor.pdus, ground_floor.mains, ground_floor.missions'
       : 'world.objects'
   await tx.exec(`TRUNCATE ${tables}, abaddon_internal.departure CASCADE`)
   await seedNewFloor(tx, floorId)

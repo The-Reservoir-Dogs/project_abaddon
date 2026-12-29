@@ -42,12 +42,25 @@ export type DeviceAttributes = {
   temperatureC?: number
   workload?: number
   aisle?: 'hot' | 'cold'
+  fanRpm?: number
+  angle?: number
+  state?: 'standby' | 'running' | 'fault'
+  status?: 'normal' | 'triggered'
 }
 
 function isDeviceAttributes(attrs: unknown): attrs is DeviceAttributes {
   if (!attrs || typeof attrs !== 'object') return false
-  const { powerState, temperatureC, workload, aisle, rotation } =
-    attrs as Record<string, unknown>
+  const {
+    powerState,
+    temperatureC,
+    workload,
+    aisle,
+    rotation,
+    fanRpm,
+    angle,
+    state,
+    status,
+  } = attrs as Record<string, unknown>
   return (
     (powerState === undefined || powerState === 'on' || powerState === 'off') &&
     (rotation === undefined ||
@@ -56,7 +69,14 @@ function isDeviceAttributes(attrs: unknown): attrs is DeviceAttributes {
         Number(rotation) < 360)) &&
     (temperatureC === undefined || Number.isInteger(temperatureC)) &&
     (workload === undefined || Number.isInteger(workload)) &&
-    (aisle === undefined || aisle === 'hot' || aisle === 'cold')
+    (aisle === undefined || aisle === 'hot' || aisle === 'cold') &&
+    (fanRpm === undefined || Number.isInteger(fanRpm)) &&
+    (angle === undefined || Number.isInteger(angle)) &&
+    (state === undefined ||
+      state === 'standby' ||
+      state === 'running' ||
+      state === 'fault') &&
+    (status === undefined || status === 'normal' || status === 'triggered')
   )
 }
 

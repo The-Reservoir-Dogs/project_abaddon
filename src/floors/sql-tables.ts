@@ -57,6 +57,41 @@ export const objectTables = {
       cta_key: "NULL 'operate-lift'",
     },
   },
+  pdus: {
+    name: 'ground_floor.pdus',
+    key: 'pdu_id',
+    columns: 'pdu_id label power_state',
+    choices: power,
+  },
+  cooling_units: {
+    name: 'ground_floor.cooling_units',
+    key: 'unit_id',
+    columns: 'unit_id fan_rpm',
+    choices: { fan_rpm: '0 600 1200 2400 3000' },
+  },
+  power_backups: {
+    name: 'ground_floor.power_backups',
+    key: 'backup_id',
+    columns: 'backup_id mains_id state fuel_percent',
+    choices: { state: "'standby' 'running' 'fault'" },
+  },
+  cameras: {
+    name: 'ground_floor.cameras',
+    key: 'camera_id',
+    columns: 'camera_id angle',
+    choices: { angle: '0 45 90 135 180 225 270 315' },
+  },
+  alarms: {
+    name: 'ground_floor.alarms',
+    key: 'alarm_id',
+    columns:
+      'alarm_id label trigger_type device_id sector_id status last_triggered_at',
+    choices: {
+      status: "'normal'",
+      trigger_type:
+        "'gate-open' 'chip-disconnect' 'camera-lost' 'overheat' 'power-loss'",
+    },
+  },
 }
 
 export const arrivalTables: FloorTable[] = [objectTables.objects]
@@ -84,12 +119,17 @@ export const groundTables: FloorTable[] = [
     columns: 'sector_id pdu_id name power_state',
     choices: power,
   },
+  objectTables.pdus,
   {
-    name: 'ground_floor.pdus',
-    key: 'pdu_id',
-    columns: 'pdu_id label power_state',
-    choices: power,
+    name: 'ground_floor.mains',
+    key: 'mains_id',
+    columns: 'mains_id state',
+    choices: { state: "'live' 'cut'" },
   },
+  objectTables.power_backups,
+  objectTables.cooling_units,
+  objectTables.cameras,
+  objectTables.alarms,
   {
     name: 'ground_floor.missions',
     key: 'mission_id',
@@ -120,6 +160,25 @@ export const groundTables: FloorTable[] = [
     columns: 'prop_id x y width height layer rotation',
     choices: { rotation: '0 45 90 135 180 225 270 315' },
   },
+  ...[
+    ['backup_placements', 'backup_id'],
+    ['pdu_placements', 'pdu_id'],
+    ['cooling_placements', 'unit_id'],
+  ].map(([table, key]) => ({
+    name: `ground_floor.${table}`,
+    key,
+    columns: `${key} x y width height layer`,
+    choices: {},
+  })),
+  ...[
+    ['camera_placements', 'camera_id'],
+    ['alarm_placements', 'alarm_id'],
+  ].map(([table, key]) => ({
+    name: `ground_floor.${table}`,
+    key,
+    columns: `${key} x y width height layer rotation`,
+    choices: { rotation: '0 90 180 270' },
+  })),
 ]
 
 export function sqlLiteral(value: string) {
