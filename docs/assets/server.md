@@ -33,7 +33,7 @@ Which aisle the server's front faces. `cold` is correct. `hot` means it is turne
 
 - Temperature is `10` to `90`.
 - Workload is `0` to `100`, and `20` or less when overheating.
-- `server_id` must exist in `devices` and uses the same ID, such as `server1` or `rack1`. See [Object IDs](../plan.md#object-ids).
+- `server_id` must exist in `devices` and uses the same ID, such as `server1` or `rack1`.
 
 ## Table
 

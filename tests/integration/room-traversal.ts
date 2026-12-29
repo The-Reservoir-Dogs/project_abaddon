@@ -85,7 +85,7 @@ export function traceRooms(
     ),
     crossing,
     wallBlocked: !stand(1216, 864),
-    liftBlocked: !stand(1312, 720),
+    liftBlocked: !stand(1300, 200),
     bakedFurnitureClear:
       furnitureOverlap(grid, { x: 568, y: 240, width, height }) === 0,
     outsideBlocked: !stand(64, 1000),

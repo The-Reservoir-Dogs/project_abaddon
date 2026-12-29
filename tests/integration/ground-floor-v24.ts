@@ -57,6 +57,9 @@ export async function openVersionTwentyFour(saveId: string) {
   await db.exec(
     authored.slice(0, authored.indexOf('INSERT INTO ground_floor.props')),
   )
+  await db.exec(
+    'UPDATE ground_floor.elevator_placements SET x = 1288, y = 680, height = 123',
+  )
   await db.exec(worldRows)
   await db.exec(
     'INSERT INTO abaddon_internal.schema_migrations SELECT generate_series(1, 24)',
