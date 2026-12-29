@@ -1,7 +1,6 @@
 import type { createCanvas } from '../engine/canvas.ts'
 import { wallSections, type FloorPlan } from '../engine/floor-plan.ts'
 import { cellSize, wallAt, type ShellGrid } from '../engine/shell-grid.ts'
-import type { SceneObject } from '../engine/world.ts'
 
 type Engine = ReturnType<typeof createCanvas>
 type View = NonNullable<ReturnType<Engine['view']>>
@@ -15,11 +14,17 @@ const edge = 12
 const cyan = '#5ef6ff'
 const yellow = '#fcee0a'
 const red = '#ff5a52'
-const icons: Partial<Record<SceneObject['kind'], string>> = {
+const icons: Record<string, string> = {
   terminal: 'M-4-4H4V4H-4Z',
   desktop: 'M-4-3H4V2H-4ZM-2 4H2',
   elevator: 'M0-5L4-1H-4ZM0 5L4 1H-4Z',
   npc: 'M3 0A3 3 0 1 1-3 0A3 3 0 1 1 3 0Z',
+  'server-rack': 'M-3-5H3V5H-3ZM-3-2H3M-3 1H3',
+  'cooling-unit': 'M5 0A5 5 0 1 1-5 0A5 5 0 1 1 5 0ZM-3-3L3 3M3-3L-3 3',
+  generator: 'M1-6L-4 1H-1L-2 6L4-1H1Z',
+  'power-distribution-unit': 'M-4-2H4V1L2 4H-2L-4 1ZM-2-2V-6M2-2V-6M0 4V6',
+  'surveillance-camera': 'M-6-3H2V3H-6ZM2-1L6-3V3L2 1Z',
+  alarm: 'M-5 3L-3 1V-2L-1-5H1L3-2V1L5 3ZM-1 5H1',
 }
 const iconPaths = new Map(
   Object.entries(icons).map(([kind, path]) => [kind, new Path2D(path)]),
@@ -150,7 +155,8 @@ export function createMinimap(canvas: HTMLCanvasElement, compass: HTMLElement) {
       context.restore()
 
       for (const { object, at } of view.objects) {
-        const path = iconPaths.get(object.kind)
+        const path =
+          iconPaths.get(object.assetKey ?? '') ?? iconPaths.get(object.kind)
         if (path)
           stamp(
             path,
