@@ -99,3 +99,9 @@ test('losing a mission object does not finish the hint on screen', () => {
   for (const { id, until } of tutorials)
     assert.ok(!until?.({ ...idle, missing: true }), id)
 })
+
+test('the action hint waits until the caller stops speaking', () => {
+  const beat = 'desktop-message'
+  assert.equal(next({ beat, speaking: true }, ['dialogue']), undefined)
+  assert.equal(next({ beat }, ['dialogue']), 'action')
+})
