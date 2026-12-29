@@ -52,11 +52,20 @@
             <span>Menu</span><kbd data-prompt="menu">Esc</kbd>
           </button>
         </div>
+        <div id="call" aria-hidden="true" hidden>
+          <div class="call-screen">
+            <img src="/assets/characters/zolom/zolom.svg" alt="" />
+            <div class="call-voice">
+              <i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+            </div>
+          </div>
+          <strong id="caller"></strong>
+        </div>
         <section id="dialogue" aria-labelledby="speaker" hidden>
           <div class="choices">
             <button id="next-line" type="button" hidden>
               <kbd aria-hidden="true" data-prompt="interact">F</kbd
-              ><span>Next</span>
+              ><span id="next-label">Next</span>
             </button>
             <button id="story-action" type="button" hidden>
               <kbd aria-hidden="true" data-prompt="interact">F</kbd

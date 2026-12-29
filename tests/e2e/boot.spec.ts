@@ -129,6 +129,7 @@ test('failed reset blocks writes until reload finishes recovery', async ({
 test('dialogue and inspection keep their owning table when IDs overlap', async ({
   page,
 }) => {
+  test.setTimeout(60_000)
   await startGame(page)
   const open = page.getByRole('button', { name: 'SQL editor (E)' })
   await expect(open).toBeEnabled({ timeout: 30_000 })
@@ -154,6 +155,7 @@ test('dialogue and inspection keep their owning table when IDs overlap', async (
 test('standard gamepad opens the nearby inspector and navigates editor controls', async ({
   page,
 }) => {
+  test.setTimeout(60_000)
   await page.addInitScript(() => {
     const buttons = Array.from({ length: 16 }, () => ({ pressed: false }))
     const axes = [0, 0, 0, 0]

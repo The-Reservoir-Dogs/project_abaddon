@@ -23,6 +23,7 @@ import { activeSlot, bindSaveButtons } from './game/save-transfer.ts'
 import { createCutscene } from './ui/cutscene.ts'
 import { createMinimap } from './ui/minimap.ts'
 import { element, showResult } from './ui/overlays.ts'
+import { createSpeech } from './ui/speech.ts'
 import { createTutorial, showPrompts } from './ui/tutorial.ts'
 import './ui/game.css'
 
@@ -35,7 +36,9 @@ const roomName = element('room-name')
 const roomHint = element('room-hint')
 const dialogue = element('dialogue')
 const speaker = element('speaker')
-const lines = element('lines')
+const speech = createSpeech(element('lines'), element('call'))
+const caller = element('caller')
+const nextLabel = element('next-label')
 const nextLine = element<HTMLButtonElement>('next-line')
 const storyLabel = element('story-label')
 const worldLabel = element('world-label')
@@ -311,13 +314,9 @@ function updateDialogue(
   if (lineKey !== lastLine) {
     lastLine = lineKey
     speaker.textContent = current?.speaker ?? 'Zolom'
-    lines.textContent = line
+    caller.textContent = speaker.textContent
+    speech.say(line)
     dialogue.hidden = !line
-    const more = lineIndex < text.length - 1
-    const label = missing ? 'Reset floor' : current?.action
-    nextLine.hidden = !more
-    storyAction.hidden = more || !label
-    storyLabel.textContent = label ?? ''
     objective.hidden = !line
     objective.dataset.alert = String(Boolean(missing))
     minimapFrame.dataset.alert = String(Boolean(missing))
@@ -326,6 +325,15 @@ function updateDialogue(
       ? `${labels.get(missing.id) ?? missing.id} missing`
       : (current?.title ?? '')
   }
+  const speaking = speech.update()
+  const more = lineIndex < text.length - 1
+  const label = missing ? 'Reset floor' : current?.action
+  const nextText = speaking ? 'Skip' : 'Next'
+  if (nextLabel.textContent !== nextText) nextLabel.textContent = nextText
+  nextLine.hidden = !more && !(speaking && label)
+  storyAction.hidden = !nextLine.hidden || !label
+  if (storyLabel.textContent !== (label ?? ''))
+    storyLabel.textContent = label ?? ''
 }
 
 function updateOverlays() {
@@ -632,7 +640,7 @@ menu.onpointermove = ({ target }) => {
   if (target instanceof HTMLButtonElement) target.focus()
 }
 nextLine.onclick = () => {
-  lineIndex++
+  if (!speech.finish()) lineIndex++
   if (editor.hidden) canvas.focus()
   else sql.focus()
 }

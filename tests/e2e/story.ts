@@ -24,10 +24,13 @@ export async function answerZolom(page: Page) {
   await page
     .getByRole('button', { name: 'Run', exact: true })
     .click({ timeout: 30_000 })
-  const next = page.getByRole('button', { name: 'Next', exact: true })
-  await next.click()
-  await next.click()
-  await page.getByRole('button', { name: 'Help Zolom' }).click()
+  const next = page.getByRole('button', { name: /^(Next|Skip)$/ })
+  const help = page.getByRole('button', { name: 'Help Zolom' })
+  await expect(async () => {
+    if (!(await help.isVisible())) await next.click({ timeout: 1_000 })
+    await expect(help).toBeVisible({ timeout: 500 })
+  }).toPass({ timeout: 30_000 })
+  await help.click()
 }
 
 export async function openMenu(page: Page) {
