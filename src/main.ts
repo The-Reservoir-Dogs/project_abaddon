@@ -95,6 +95,7 @@ let action:
 let lastDialogue = ''
 let lastLine = ''
 let lineIndex = 0
+let speaking = false
 let disposed = false
 let prompts = promptLabels()
 let travel = { beat: '', x: 0, y: 0, yaw: 0, moved: false, turned: false }
@@ -214,6 +215,7 @@ function updateTutorial(
       : {
           beat,
           missing,
+          speaking,
           editorOpen: !editor.hidden,
           inspecting: !editor.hidden && !inspector.hidden,
           atServer: action?.key === 'server' && !worldAction.hidden,
@@ -325,15 +327,22 @@ function updateDialogue(
       ? `${labels.get(missing.id) ?? missing.id} missing`
       : (current?.title ?? '')
   }
-  const speaking = speech.update()
+  speaking = speech.update(Boolean(openDialog()) && !tutorial.isOpen())
+  const skipFocused = document.activeElement === nextLine
   const more = lineIndex < text.length - 1
   const label = missing ? 'Reset floor' : current?.action
   const nextText = speaking ? 'Skip' : 'Next'
   if (nextLabel.textContent !== nextText) nextLabel.textContent = nextText
-  nextLine.hidden = !more && !(speaking && label)
+  nextLine.hidden = !more && !speaking
   storyAction.hidden = !nextLine.hidden || !label
   if (storyLabel.textContent !== (label ?? ''))
     storyLabel.textContent = label ?? ''
+  if (skipFocused && nextLine.hidden) {
+    if (!storyAction.hidden) storyAction.focus()
+    else if (editor.hidden) canvas.focus()
+    else sql.focus()
+  }
+  return more || Boolean(label)
 }
 
 function updateOverlays() {
@@ -346,7 +355,7 @@ function updateOverlays() {
   roomHint.hidden = !hint || !editor.hidden
   const missing = missingAnchor()
   const current = missing ? undefined : beat()
-  updateDialogue(missing, current)
+  const needsReply = updateDialogue(missing, current)
   const lift =
     current?.liftRange && engine.nearest('operate-lift', liftAnchor())
   const terminal =
@@ -363,7 +372,7 @@ function updateOverlays() {
         : `Inspect ${action.label || action.id}`
     if (worldLabel.textContent !== label) worldLabel.textContent = label
   }
-  const waiting = Boolean(dialogueChoice()) && !missing
+  const waiting = needsReply && Boolean(dialogueChoice()) && !missing
   worldAction.hidden = !action || !editor.hidden || waitingForLift || waiting
   dialogue.dataset.focused = String(
     editor.hidden && (waiting || worldAction.hidden),

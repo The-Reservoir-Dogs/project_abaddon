@@ -82,3 +82,42 @@ test('the caller box speaks while a line streams and Skip reveals it first', asy
   await page.setViewportSize({ width: 1000, height: 720 })
   await expect(call).toBeHidden()
 })
+
+test('speech pauses behind the menu, hands focus on and respects display settings', async ({
+  page,
+}) => {
+  test.setTimeout(60_000)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await startGame(page)
+  const call = page.locator('#call')
+  const skip = page.getByRole('button', { name: 'Skip', exact: true })
+  const next = page.getByRole('button', { name: 'Next', exact: true })
+  const unspoken = () =>
+    page.evaluate(() => CSS.highlights.get('unspoken')?.size ?? 0)
+  await page.getByRole('button', { name: 'Run', exact: true }).click()
+  await expect(next).toBeVisible()
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await next.click()
+  await expect(skip).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(call).toHaveAttribute('data-speaking', 'false')
+  await page.waitForTimeout(6_000)
+  expect(await unspoken()).toBe(1)
+  await page.getByRole('button', { name: 'Resume' }).click()
+  await expect(call).toHaveAttribute('data-speaking', 'true')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await expect(next).toBeVisible()
+  expect(await unspoken()).toBe(0)
+
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await next.click()
+  await skip.focus()
+  const help = page.getByRole('button', { name: 'Help Zolom' })
+  await expect(help).toBeFocused()
+  await help.click()
+  await expect(skip).toBeVisible()
+  await page.emulateMedia({ forcedColors: 'active' })
+  await expect(skip).toBeHidden()
+  expect(await unspoken()).toBe(0)
+})

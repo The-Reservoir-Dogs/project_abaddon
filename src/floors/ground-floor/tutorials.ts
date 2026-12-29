@@ -1,6 +1,7 @@
 export type TutorialState = {
   beat?: string
   missing: boolean
+  speaking: boolean
   editorOpen: boolean
   inspecting: boolean
   atServer: boolean
@@ -42,7 +43,8 @@ export const tutorials: Tutorial[] = [
   },
   {
     id: 'action',
-    when: ({ beat, editorOpen }) => beat === 'desktop-message' && !editorOpen,
+    when: ({ beat, editorOpen, speaking }) =>
+      beat === 'desktop-message' && !editorOpen && !speaking,
     until: ({ beat, missing }) => !missing && beat !== 'desktop-message',
     steps: [
       {

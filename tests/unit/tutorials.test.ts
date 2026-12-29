@@ -8,6 +8,7 @@ import {
 
 const idle: TutorialState = {
   missing: false,
+  speaking: false,
   editorOpen: false,
   inspecting: false,
   atServer: false,
