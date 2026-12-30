@@ -648,6 +648,8 @@ export function createFloorShell(source: FloorPlan) {
           }
           resources.add(node.geometry)
           const materialForTier = (material: Material) => {
+            if (/^(wallIn|wallOut|sentWall)$/.test(material.name))
+              material.side = DoubleSide
             if (
               source.shell?.asset === 'ground-floor-shell' &&
               material instanceof MeshStandardMaterial
