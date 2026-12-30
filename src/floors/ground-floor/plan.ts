@@ -104,6 +104,7 @@ export const groundPlan: FloorPlan = {
       { x: 1221, y: 800, width: 19, height: 64 },
     ],
     infillWalls: [
+      { x: 208, y: 321, width: 116, height: 20 },
       { x: 808, y: 160, width: 408, height: 16 },
       { x: 480, y: 483, width: 154, height: 15 },
       { x: 952, y: 952, width: 272, height: 13 },
