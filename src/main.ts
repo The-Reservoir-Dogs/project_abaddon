@@ -90,6 +90,7 @@ let ready = false
 let busy = false
 let recoveryRequired = false
 let waitingForLift = false
+let boarded = false
 let action:
   { id: string; label: string; key: string; source: string } | undefined
 let lastDialogue = ''
@@ -129,6 +130,15 @@ const missingAnchor = () => {
     )
 }
 const liftAnchor = () => guidanceAnchor('operate-lift')
+const liftAway = () =>
+  beat()?.liftRange &&
+  scene.some(
+    ({ id, attrs }) =>
+      id === liftAnchor()?.id &&
+      attrs &&
+      'currentFloor' in attrs &&
+      attrs.currentFloor !== 0,
+  )
 const serverAnchor = () => guidanceAnchor('inspect-database')
 const request = (
   data:
@@ -147,7 +157,12 @@ const menuArrows: Partial<Record<string, readonly [number, number]>> = {
 const openDialog = () =>
   document.querySelector<HTMLDialogElement>('dialog:modal') ?? undefined
 const gameplayActive = () =>
-  ready && !disposed && !waitingForLift && editor.hidden && !openDialog()
+  ready &&
+  !disposed &&
+  !waitingForLift &&
+  !boarded &&
+  editor.hidden &&
+  !openDialog()
 const engine = (() => {
   try {
     return createCanvas(
@@ -356,8 +371,7 @@ function updateOverlays() {
   const missing = missingAnchor()
   const current = missing ? undefined : beat()
   const needsReply = updateDialogue(missing, current)
-  const lift =
-    current?.liftRange && engine.nearest('operate-lift', liftAnchor())
+  const lift = current?.liftRange && engine.aboard(liftAnchor())
   const terminal =
     current?.id === 'find-server' &&
     engine.nearest('open-db-editor', serverAnchor())
@@ -535,7 +549,7 @@ function inspectQuery(query: string) {
       type: 'run',
       sql: query,
       checkpoint: '',
-      nearLift: false,
+      aboard: false,
     })
     if (reply.query) showResult(results, reply.query)
     queryStatus.textContent = ''
@@ -573,15 +587,18 @@ editor.onsubmit = (event) => {
   void perform(async () => {
     queryStatus.textContent = 'Running…'
     const current = beat()
+    boarded = Boolean(engine.aboard(liftAnchor()))
     const reply = await request({
       type: 'run',
       sql: sql.value,
       checkpoint: current?.id ?? '',
-      nearLift: Boolean(engine.nearest('operate-lift', liftAnchor())),
+      aboard: boarded,
+    }).finally(() => {
+      boarded = false
     })
     if (reply.query) showResult(results, reply.query)
     if (reply.departed) {
-      const delay = engine.closeLift()
+      const delay = engine.rideLift()
       if (reply.objects) show(reply.objects)
       waitingForLift = true
       closeEditor()
@@ -611,7 +628,10 @@ editor.onsubmit = (event) => {
       recoveryRequired = true
       status.textContent = 'Write committed. Reload to refresh the floor.'
       queryStatus.textContent = status.textContent
-    } else queryStatus.textContent = ''
+    } else
+      queryStatus.textContent = liftAway()
+        ? 'The lift left without you. Set current_floor to 0 to call it back.'
+        : ''
   }, queryStatus)
 }
 
@@ -742,11 +762,7 @@ window.addEventListener(
       )
     ) {
       event.preventDefault()
-      showEditor(
-        Boolean(
-          beat()?.liftRange && engine.nearest('operate-lift', liftAnchor()),
-        ),
-      )
+      showEditor(Boolean(beat()?.liftRange && engine.aboard(liftAnchor())))
     }
   },
   { signal: listeners.signal },

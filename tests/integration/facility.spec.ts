@@ -20,7 +20,7 @@ test('facility updates reach the scene, servers and alarms', async ({
         ...target,
         sql,
         checkpoint: '',
-        nearLift: false,
+        aboard: false,
       })
       return Object.fromEntries(
         (objects ?? []).map(({ id, attrs }) => [
@@ -174,7 +174,7 @@ test('existing saves gain facility devices without losing edits', async ({
   })
   expect(outcome).toEqual({
     ids: ['alarm1', 'alarm2', 'backup1', 'cam1', 'cam2', 'cool1', 'pdu1'],
-    lift: [{ x: 1266, y: 184, width: 100, height: 72 }],
+    lift: [{ x: 1240, y: 184, width: 152, height: 128 }],
     rack: 44,
     roundTrip: true,
   })
@@ -293,4 +293,54 @@ test('upgrades keep player devices, wiring and placements that clash', async ({
     placedBackups: [],
     lift: ['1288,680'],
   })
+})
+
+test('the larger lift moves a player standing in its walls into the cabin', async ({
+  page,
+}) => {
+  test.setTimeout(90_000)
+  await page.route('**/facility-test', (route) =>
+    route.fulfill({ contentType: 'text/html', body: '<!doctype html>' }),
+  )
+  await page.goto('./facility-test')
+  const placements = await page.evaluate(async () => {
+    const paths = [
+      '/src/db/floor-store.ts',
+      '/tests/integration/ground-floor-v24.ts',
+    ]
+    const [{ openFloorStore }, { openVersionTwentyFour }] = (await Promise.all(
+      paths.map((path) => import(path)),
+    )) as [
+      typeof import('../../src/db/floor-store.ts'),
+      typeof import('./ground-floor-v24.ts'),
+    ]
+    const found = []
+    for (const [saveId, y] of [
+      ['lift-occupied', 264],
+      ['lift-clear', 400],
+    ] as const) {
+      const previous = await openVersionTwentyFour(saveId)
+      await previous.query(
+        "UPDATE world.objects SET x = 1244, y = $1 WHERE id = 'player'",
+        [y],
+      )
+      await previous.close()
+      const db = await openFloorStore(saveId, 'ground-floor')
+      try {
+        const { rows } = await db.query(
+          `SELECT player.x, player.y, lift.width AS lift_width
+           FROM ground_floor.prop_placements AS player, ground_floor.elevator_placements AS lift
+           WHERE player.prop_id = 'player' AND lift.elevator_id = 'lift1'`,
+        )
+        found.push(rows[0])
+      } finally {
+        await db.close()
+      }
+    }
+    return found
+  })
+  expect(placements).toEqual([
+    { x: 1300, y: 232, lift_width: 152 },
+    { x: 1244, y: 400, lift_width: 152 },
+  ])
 })

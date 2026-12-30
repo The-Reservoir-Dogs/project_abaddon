@@ -71,6 +71,7 @@ import {
 } from './wander.ts'
 import { createSiren } from './siren.ts'
 import { objectKey, type ObjectRef, type SceneObject } from './world.ts'
+import { insideCabin, liftDoorway, solidParts } from './lift.ts'
 import { passageCorrection } from './passage.ts'
 import { routeField, traceRoute, type RouteField } from './route.ts'
 
@@ -257,6 +258,7 @@ export function createCanvas(
   let viewWalls: Box3[] = []
   let grid: ShellGrid | undefined
   let running = false
+  let riding = false
   let guidance:
     | {
         scene: readonly SceneObject[]
@@ -269,6 +271,7 @@ export function createCanvas(
 
   function usePlan(next: FloorPlan) {
     blackout = false
+    riding = false
     for (const { userData } of [skylight, key, scene]) delete userData.full
     Object.assign(cameraMotion, createCameraMotion())
     const isGround = next.shell?.asset === 'ground-floor-shell'
@@ -386,6 +389,21 @@ export function createCanvas(
     )
   }
 
+  function objectsBlock(
+    object: SceneObject,
+    footprint: Footprint,
+    before: Footprint,
+  ) {
+    return previous.some(
+      (prop) =>
+        prop !== object &&
+        prop.solid &&
+        solidParts(prop).some(
+          (part) => overlap(footprint, part) > overlap(before, part),
+        ),
+    )
+  }
+
   function canMove(
     object: SceneObject,
     at: { x: number; y: number },
@@ -405,12 +423,7 @@ export function createCanvas(
         const blocked = furnitureOverlap(grid, footprint)
         if (blocked && blocked > furnitureOverlap(grid, before)) return false
       }
-      return !previous.some(
-        (prop) =>
-          prop !== object &&
-          prop.solid &&
-          overlap(footprint, prop) > overlap(before, prop),
-      )
+      return !objectsBlock(object, footprint, before)
     }
     if (!inRooms(plan, footprint)) {
       if (inRooms(plan, before)) return false
@@ -431,12 +444,7 @@ export function createCanvas(
     }
     return (
       !walls.some((wall) => overlap(footprint, wall) > overlap(before, wall)) &&
-      !previous.some(
-        (prop) =>
-          prop !== object &&
-          prop.solid &&
-          overlap(footprint, prop) > overlap(before, prop),
-      ) &&
+      !objectsBlock(object, footprint, before) &&
       bodyClear(centre(object, at), centre(object, { x, y }), bodies(object))
     )
   }
@@ -478,10 +486,14 @@ export function createCanvas(
       position[axis] = next[axis]
       return
     }
-    if (!blockedByShell || !plan.shell) return
+    const liftDoors = previous
+      .filter(({ kind }) => kind === 'elevator')
+      .map(liftDoorway)
+      .filter((door) => overlap(area, door))
+    if (!plan.shell || !(blockedByShell || liftDoors.length)) return
     const correction = passageCorrection(
       area,
-      plan.shell.doors,
+      [...plan.shell.doors, ...liftDoors],
       axis,
       Math.abs(amount),
     )
@@ -588,6 +600,16 @@ export function createCanvas(
       if (look.x || look.y)
         viewAngle = lookAround(viewAngle, look.x * dt * 300, look.y * dt * 300)
     }
+    if (riding)
+      viewAngle = {
+        yaw: turnToward(
+          viewAngle.yaw,
+          Math.PI,
+          reducedMotion.matches ? 1 : dt,
+          reducedMotion.matches ? 100 : 6,
+        ),
+        pitch: 0,
+      }
     const move = cameraRelative(
       floorMovement(movementKeys, active ? pad : undefined),
       viewAngle.yaw,
@@ -877,13 +899,15 @@ export function createCanvas(
             grid &&
             routeField(
               grid,
-              previous.filter((item) => item.solid),
+              previous.filter((item) => item.solid).flatMap(solidParts),
               body,
               (area) =>
                 room
                   ? roomAt(centre(area, area)) === room
-                  : distanceBetween(area, object) <= interactionRadius &&
-                    !wallBetween(grid!, centre(area, area), goal),
+                  : object.kind === 'elevator'
+                    ? insideCabin(object, area)
+                    : distanceBetween(area, object) <= interactionRadius &&
+                      !wallBetween(grid!, centre(area, area), goal),
             ),
         }
       return {
@@ -915,8 +939,19 @@ export function createCanvas(
         y: box.top + ((1 - point.y) * box.height) / 2,
       }
     },
-    closeLift() {
-      return reducedMotion.matches ? 0 : 560
+    aboard(target: ObjectRef | undefined) {
+      if (!player || !target) return undefined
+      const { width, height } = player
+      const lift = previous.find(
+        (object) => objectKey(object) === objectKey(target),
+      )
+      return lift && insideCabin(lift, { ...position, width, height })
+        ? lift
+        : undefined
+    },
+    rideLift() {
+      riding = true
+      return reducedMotion.matches ? 600 : 2400
     },
     destroy() {
       if (destroyed) return

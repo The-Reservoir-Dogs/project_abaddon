@@ -35,7 +35,7 @@ test('a round trip keeps deletions and resumes the active mission', async ({
       floorId: 'ground-floor',
       sql: "DELETE FROM ground_floor.desktops WHERE desktop_id = 'desk6'",
       checkpoint: '',
-      nearLift: false,
+      aboard: false,
     })
     const store = await progressModule.openProgress(saveId)
     const saved = {
@@ -65,7 +65,7 @@ test('a round trip keeps deletions and resumes the active mission', async ({
       floorId: 'ground-floor',
       sql: 'SELECT desktop_id FROM ground_floor.desktops ORDER BY desktop_id',
       checkpoint: '',
-      nearLift: false,
+      aboard: false,
     })
     const guidance = await client.loadMissionGuidance('ground-floor')
     return {

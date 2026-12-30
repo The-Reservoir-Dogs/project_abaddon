@@ -24,7 +24,7 @@ test('players get short sequential IDs when they insert without one', async ({
           floorId: 'ground-floor',
           sql,
           checkpoint: '',
-          nearLift: false,
+          aboard: false,
         })
       ).query?.rows.flat()
     const seeded = await run(`SELECT id FROM world.scene_objects ORDER BY id`)
@@ -148,7 +148,7 @@ test('running a checkpoint reuses the loaded gameplay rules', async ({
             floorId: 'ground-floor',
             sql: 'SELECT * FROM ground_floor.desktops',
             checkpoint: 'list-desktops',
-            nearLift: false,
+            aboard: false,
           })
         ).matched,
       )

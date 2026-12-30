@@ -20,7 +20,7 @@ test('authored Ground Floor rooms are connected from the saved spawn', async ({
     const db = await openFloorStore('room-traversal', 'ground-floor')
     try {
       const { rows } = await db.query<Parameters<typeof traceRooms>[0][number]>(
-        "SELECT id, kind, x, y, width, height, solid FROM world.scene_objects WHERE solid OR kind = 'player'",
+        "SELECT id, kind, x, y, width, height, solid, attrs FROM world.scene_objects WHERE solid OR kind = 'player'",
       )
       const buffer = await fetch('./assets/world/ground-floor-shell.glb').then(
         (r) => r.arrayBuffer(),
@@ -37,7 +37,8 @@ test('authored Ground Floor rooms are connected from the saved spawn', async ({
     opsAisleClear: true,
     crossing: true,
     wallBlocked: true,
-    liftBlocked: true,
+    liftBoards: true,
+    liftWallBlocked: true,
     bakedFurnitureClear: true,
     outsideBlocked: true,
   })
@@ -102,7 +103,7 @@ test('Ground Floor clearance upgrades preserve edited lift, rack and staff place
     return results
   })
   expect(placements).toEqual([
-    { x: 1266, y: 184, width: 100, staff_y: 604, rack_x: 540 },
+    { x: 1240, y: 184, width: 152, staff_y: 604, rack_x: 540 },
     { x: 1090, y: 708, width: 96, staff_y: 597, rack_x: 370 },
   ])
 })

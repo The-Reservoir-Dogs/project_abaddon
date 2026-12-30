@@ -4,7 +4,9 @@ import {
   planShellGrid,
   shellBlocks,
 } from '../../src/engine/shell-grid.ts'
-import { overlap, type Footprint } from '../../src/engine/floor-plan.ts'
+import { overlap } from '../../src/engine/floor-plan.ts'
+import { solidParts } from '../../src/engine/lift.ts'
+import type { SceneObject } from '../../src/engine/world.ts'
 
 // In-room standing positions, not door thresholds or labels' nearest tile.
 const interiors = [
@@ -19,15 +21,14 @@ const interiors = [
   [704, 944],
 ] as const
 
-export function traceRooms(
-  rows: (Footprint & { id: string; kind: string; solid: boolean })[],
-  buffer: ArrayBuffer,
-) {
+export function traceRooms(rows: SceneObject[], buffer: ArrayBuffer) {
   const { doors } = groundPlan.shell!
   const grid = planShellGrid(buffer, groundPlan.shell!)
   const player = rows.find(({ kind }) => kind === 'player')!
   const { x, y, width, height } = player
-  const props = rows.filter((object) => object.solid && object !== player)
+  const props = rows
+    .filter((object) => object.solid && object !== player)
+    .flatMap(solidParts)
   const stand = (x: number, y: number) => {
     const area = { x, y, width, height }
     return (
@@ -85,7 +86,8 @@ export function traceRooms(
     ),
     crossing,
     wallBlocked: !stand(1216, 864),
-    liftBlocked: !stand(1300, 200),
+    liftBoards: seen.has('1300,232'),
+    liftWallBlocked: !stand(1236, 232),
     bakedFurnitureClear:
       furnitureOverlap(grid, { x: 568, y: 240, width, height }) === 0,
     outsideBlocked: !stand(64, 1000),

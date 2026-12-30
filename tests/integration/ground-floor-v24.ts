@@ -58,7 +58,7 @@ export async function openVersionTwentyFour(saveId: string) {
     authored.slice(0, authored.indexOf('INSERT INTO ground_floor.props')),
   )
   await db.exec(
-    'UPDATE ground_floor.elevator_placements SET x = 1288, y = 680, height = 123',
+    'UPDATE ground_floor.elevator_placements SET x = 1288, y = 680, width = 100, height = 123',
   )
   await db.exec(worldRows)
   await db.exec(

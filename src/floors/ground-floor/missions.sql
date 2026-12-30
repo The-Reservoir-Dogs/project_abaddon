@@ -8,7 +8,7 @@ INSERT INTO missions (mission_id, floor_id, title, mission_type, parent_mission_
 ('find-own-desktop', 'ground-floor', 'Find your desktop', 'sub', 'the-revelation', 6),
 ('list-tables', 'ground-floor', 'List the floor tables', 'sub', 'the-revelation', 7),
 ('inspect-elevators', 'ground-floor', 'Read the elevators table', 'sub', 'the-revelation', 8),
-('operate-lift', 'ground-floor', 'Send the lift to Floor 1', 'sub', 'the-revelation', 9);
+('operate-lift', 'ground-floor', 'Take the lift to Floor 1', 'sub', 'the-revelation', 9);
 
 INSERT INTO dialogue (mission_id, sort_order, speaker, text) VALUES
 ('desktop-message', 1, 'Anonymous', 'Anonymous message: Run this script.'),
@@ -21,7 +21,7 @@ INSERT INTO dialogue (mission_id, sort_order, speaker, text) VALUES
 ('find-own-desktop', 1, 'Zolom', 'That is every desktop on the Ground Floor. Let’s find your desktop alone. For that, we need a WHERE clause. $1 is your name:'),
 ('list-tables', 1, 'Zolom', 'Ok, let’s explore more about this floor. Could you run this query to list every table?'),
 ('inspect-elevators', 1, 'Zolom', 'Hey, I found an elevators table. Could you query it and find all the columns it has? Write this one yourself.'),
-('operate-lift', 1, 'Zolom', 'There is one elevator, here on the Ground Floor. Go near the elevator and run this command, which I’ll explain to you later.');
+('operate-lift', 1, 'Zolom', 'There is one elevator, here on the Ground Floor. Step inside and run this command, which I’ll explain to you later.');
 
 INSERT INTO checkpoints (mission_id, kind, action_label, suggested_sql, expected_sql, precondition_sql, requires_player_parameter, requires_lift_range) VALUES
 ('desktop-message', 'action', 'Run', NULL, NULL, NULL, false, false),
@@ -56,8 +56,8 @@ HAVING count(*) = 1',
  false, false),
 ('operate-lift', 'state', NULL,
  'UPDATE ground_floor.elevators
-SET door_state = ''closed'', current_floor = 1
-WHERE elevator_id = ''lift1'' AND door_state = ''open'' AND current_floor = 0',
+SET current_floor = 1
+WHERE elevator_id = ''lift1''',
  NULL, NULL, false, true);
 
 INSERT INTO anchors (mission_id, source, asset_id) VALUES

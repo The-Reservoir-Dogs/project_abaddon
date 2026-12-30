@@ -23,8 +23,8 @@ The player selects **Help Zolom**.
 | 3 | List every desktop on the floor | `SELECT *` |
 | 4 | Find the player's own desktop by name | Choose columns and use `WHERE =` |
 | 5 | Zolom spots an elevators table | List tables |
-| 6 | The player inspects the elevators table's columns and reads its records on their own. One lift is on Floor 3, the other on the ground floor. | Inspect columns and `SELECT` without a template |
-| 7 | At the lift, Zolom gives a command to close the doors and move to Floor 1 | Guided `UPDATE` (preview, not graded) |
+| 6 | The player inspects the elevators table's columns and reads its records on their own. There is one lift, on the Ground Floor. | Inspect columns and `SELECT` without a template |
+| 7 | Inside the lift, Zolom gives a command to change its floor to 1. The doors close and the lift takes the player there | Guided `UPDATE` (preview, not graded) |
 
 ## Expected outcome
 
