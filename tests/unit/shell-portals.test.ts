@@ -65,11 +65,46 @@ test('authored passages have real openings and keep the adjoining walls', async 
     frames.children.length,
     doors.filter((door) => door.frame !== false).length,
   )
-  assert.deepEqual(
-    doors.filter((door) => door.frame === false),
-    [{ x: 664, y: 848, width: 96, height: 64, axis: 'x', frame: false }],
-    'every cut wall opening has a gate frame',
-  )
+  scene.updateMatrixWorld(true)
+  const beside = new Raycaster()
+  const wallBeside = (door: (typeof doors)[number], along: number) => {
+    const horizontal = door.axis === 'x'
+    const start = horizontal ? door.y : door.x
+    const depth = horizontal ? door.height : door.width
+    beside.set(
+      new Vector3(
+        horizontal ? along : start - 8,
+        70,
+        horizontal ? start - 8 : along,
+      ),
+      new Vector3(horizontal ? 0 : 1, 0, horizontal ? 1 : 0),
+    )
+    beside.far = depth + 16
+    const point = horizontal
+      ? { x: along, y: start + depth / 2 }
+      : { x: start + depth / 2, y: along }
+    return (
+      beside.intersectObject(scene).length > 0 ||
+      groundPlan.shell!.infillWalls!.some(
+        (wall) =>
+          point.x >= wall.x &&
+          point.x <= wall.x + wall.width &&
+          point.y >= wall.y &&
+          point.y <= wall.y + wall.height,
+      )
+    )
+  }
+  for (const door of doors) {
+    const edge = door.axis === 'x' ? door.x : door.y
+    const span = door.axis === 'x' ? door.width : door.height
+    const walled =
+      wallBeside(door, edge - 10) && wallBeside(door, edge + span + 10)
+    assert.equal(
+      door.frame !== false,
+      walled,
+      `frame matches wall at ${door.x},${door.y}`,
+    )
+  }
   scene.updateMatrixWorld(true)
   const ray = new Raycaster()
   for (const { x, y, width, height, axis } of doors) {

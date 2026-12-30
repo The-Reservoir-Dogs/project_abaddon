@@ -7,6 +7,9 @@ import {
   MeshBasicMaterial,
   MeshStandardMaterial,
   type Object3D,
+  DoubleSide,
+  Raycaster,
+  Vector3,
 } from 'three'
 import type { ShellDoor } from './floor-plan.ts'
 import { tierMaterial } from './render-tier.ts'
@@ -151,7 +154,45 @@ export function cutShellGeometry(
   return result
 }
 
+function wallBand(meshes: Mesh[], door: ShellDoor) {
+  const horizontal = door.axis === 'x'
+  const start = horizontal ? door.y : door.x
+  const depth = horizontal ? door.height : door.width
+  const across = horizontal ? door.x : door.y
+  const span = horizontal ? door.width : door.height
+  const ray = new Raycaster()
+  let low = Infinity
+  let high = -Infinity
+  for (const along of [across - 6, across + span + 6])
+    for (const [from, sign] of [
+      [start - 8, 1],
+      [start + depth + 8, -1],
+    ]) {
+      ray.set(
+        new Vector3(horizontal ? along : from, 70, horizontal ? from : along),
+        new Vector3(horizontal ? 0 : sign, 0, horizontal ? sign : 0),
+      )
+      ray.far = depth + 16
+      const hit = ray.intersectObjects(meshes)[0]
+      if (!hit) continue
+      const at = from + sign * hit.distance
+      low = Math.min(low, at)
+      high = Math.max(high, at)
+    }
+  if (high - low < 4) return { centre: start + depth / 2, depth: 20 }
+  return { centre: (low + high) / 2, depth: high - low + 4 }
+}
+
 export function openShellPortals(shell: Object3D, doors: readonly ShellDoor[]) {
+  shell.updateMatrixWorld(true)
+  const walls: Mesh[] = []
+  shell.traverse((node) => {
+    if (node instanceof Mesh && /wall/i.test(node.material.name)) {
+      node.material.side = DoubleSide
+      walls.push(node)
+    }
+  })
+  const bands = new Map(doors.map((door) => [door, wallBand(walls, door)]))
   const replaced = new Set<BufferGeometry>()
   shell.traverse((node) => {
     if (!(node instanceof Mesh)) return
@@ -180,9 +221,13 @@ export function openShellPortals(shell: Object3D, doors: readonly ShellDoor[]) {
     if (door.frame === false) continue
     const horizontal = door.axis === 'x'
     const span = horizontal ? door.width : door.height
-    const depth = horizontal ? door.height : door.width
+    const { centre, depth } = bands.get(door)!
     const group = new Group()
-    group.position.set(door.x + door.width / 2, 0, door.y + door.height / 2)
+    group.position.set(
+      horizontal ? door.x + door.width / 2 : centre,
+      0,
+      horizontal ? centre : door.y + door.height / 2,
+    )
     if (!horizontal) group.rotation.y = Math.PI / 2
     frames.add(group)
     const add = (
