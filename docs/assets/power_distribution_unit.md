@@ -6,7 +6,7 @@ A PDU splits one power supply into many lines. Each floor has one PDU. The floor
 
 ```text
 PDU
-├── Sector: Intake Hall   → camera, desktop
+├── Sector: Intake Hall   → camera, desktop, door
 ├── Sector: Server Bay    → servers, camera
 └── Sector: Cooling Plant → cooling units
 ```
@@ -55,7 +55,7 @@ CREATE TABLE sectors (
 CREATE TABLE devices (
     device_id   text PRIMARY KEY,
     label       text NOT NULL,
-    device_type text NOT NULL CHECK (device_type IN ('server', 'camera', 'desktop', 'cooling')),
+    device_type text NOT NULL CHECK (device_type IN ('server', 'camera', 'desktop', 'cooling', 'door')),
     sector_id   text NOT NULL REFERENCES sectors (sector_id) ON DELETE RESTRICT,
     power_state text NOT NULL DEFAULT 'on' CHECK (power_state IN ('on', 'off'))
 );
