@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import {
   openShellPortals,
   removeGroundFloorSlab,
+  removeSealedArch,
 } from '../../src/engine/shell-portals.ts'
 import { groundPlan } from '../../src/floors/ground-floor/plan.ts'
 
@@ -58,6 +59,19 @@ test('authored passages have real openings and keep the adjoining walls', async 
     overhead.intersectObject(scene).length,
     0,
     'diagonal extension does not cover the walkway',
+  )
+  const arch = new Raycaster(
+    new Vector3(340, 70, 300),
+    new Vector3(0, 0, 1),
+    0,
+    40,
+  )
+  assert(arch.intersectObject(scene)[0].distance < 20, 'sealed arch post')
+  removeSealedArch(scene)
+  scene.updateMatrixWorld(true)
+  assert(
+    arch.intersectObject(scene)[0].distance > 22,
+    'sealed arch beside Crew Quarters door is gone',
   )
   openShellPortals(scene, doors)
   const frames = scene.getObjectByName('Open passage frames')!

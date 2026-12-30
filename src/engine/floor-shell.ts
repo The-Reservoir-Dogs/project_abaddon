@@ -25,7 +25,11 @@ import { createShellSurfaces } from './shell-surfaces.ts'
 import { mergeModel } from './merge-model.ts'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { ceilingHeight, wallSections, type FloorPlan } from './floor-plan.ts'
-import { openShellPortals, removeGroundFloorSlab } from './shell-portals.ts'
+import {
+  openShellPortals,
+  removeGroundFloorSlab,
+  removeSealedArch,
+} from './shell-portals.ts'
 
 function chunks(matrices: Matrix4[]) {
   const groups = new Map<string, Matrix4[]>()
@@ -626,8 +630,10 @@ export function createFloorShell(source: FloorPlan) {
       .then((buffer) => loader.parseAsync(buffer, ''))
       .then((gltf) => {
         const resources = new Set<BufferGeometry | Material>()
-        if (authoredShell.asset === 'ground-floor-shell')
+        if (authoredShell.asset === 'ground-floor-shell') {
           removeGroundFloorSlab(gltf.scene)
+          removeSealedArch(gltf.scene)
+        }
         for (const resource of openShellPortals(
           gltf.scene,
           authoredShell.doors,

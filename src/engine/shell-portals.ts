@@ -57,6 +57,33 @@ export function removeGroundFloorSlab(shell: Object3D) {
   })
 }
 
+export function removeSealedArch(shell: Object3D) {
+  shell.traverse((node) => {
+    if (!(node instanceof Mesh) || !/^(wallIn|capIn)$/.test(node.material.name))
+      return
+    const geometry = node.geometry as BufferGeometry
+    const indices = geometry.index
+    if (!indices) return
+    const points = geometry.getAttribute('position')
+    const keep: number[] = []
+    for (let i = 0; i < indices.count; i += 3) {
+      const triangle = [
+        indices.getX(i),
+        indices.getX(i + 1),
+        indices.getX(i + 2),
+      ]
+      const arch =
+        triangle.every((j) => {
+          const x = points.getX(j)
+          const z = points.getZ(j)
+          return x >= 178 && x <= 352 && z >= 314 && z <= 356
+        }) && triangle.some((j) => points.getZ(j) < 322 || points.getZ(j) > 340)
+      if (!arch) keep.push(...triangle)
+    }
+    if (keep.length !== indices.count) geometry.setIndex(keep)
+  })
+}
+
 type Vertex = number[]
 type Plane = { axis: number; edge: number; sign: number }
 
