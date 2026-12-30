@@ -65,9 +65,10 @@ test('authored passages have real openings and keep the adjoining walls', async 
     frames.children.length,
     doors.filter((door) => door.frame !== false).length,
   )
-  assert(
-    !frames.children.some((frame) => frame.position.z > 848),
-    'server room has no passage frame',
+  assert.deepEqual(
+    doors.filter((door) => door.frame === false),
+    [{ x: 664, y: 848, width: 96, height: 64, axis: 'x', frame: false }],
+    'every cut wall opening has a gate frame',
   )
   scene.updateMatrixWorld(true)
   const ray = new Raycaster()
