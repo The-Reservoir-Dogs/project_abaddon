@@ -22,7 +22,7 @@ test('Episode 1 follows the story order and checks results, not query text', asy
     )) as typeof import('../../src/db/floor-client.ts')
     const floor = { saveId: 'gameplay-check', floorId: 'ground-floor' }
     const run = (sql: string, checkpoint: string) =>
-      requestFloor({ ...floor, type: 'run', sql, checkpoint, nearLift: false })
+      requestFloor({ ...floor, type: 'run', sql, checkpoint, aboard: false })
     const guidance = await loadMissionGuidance('ground-floor')
     const equivalent = await run(
       'SELECT operator_name, label, desktop_id FROM ground_floor.desktops',

@@ -40,6 +40,7 @@ import shortIds from '../floors/ground-floor/023_short_ids.sql?raw'
 import staffAndProps from '../floors/ground-floor/024_staff_and_props.sql?raw'
 import facility from '../floors/ground-floor/025_facility.sql?raw'
 import facilitySeed from '../floors/ground-floor/seed-facility.sql?raw'
+import walkInLift from '../floors/ground-floor/026_walk_in_lift.sql?raw'
 import authoredGround from '../floors/ground-floor/authored.sql?raw'
 
 type Floor = (typeof floorCatalog)[keyof typeof floorCatalog]
@@ -69,6 +70,7 @@ const groundUpgrades: Migration[] = [
   { sql: `${objectIds}\n${idDefaults}`, upgradeSeed: shortIds },
   { sql: staffAndProps },
   { sql: facility, upgradeSeed: facilitySeed },
+  { sql: walkInLift },
 ]
 
 const arrivalId =

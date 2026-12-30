@@ -174,7 +174,7 @@ export const tutorials: Tutorial[] = [
       },
       {
         title: 'Change the lift',
-        text: 'This lift has a row too. Zolom’s command changes its door and its floor, so running it makes the lift move.',
+        text: 'This lift has a row too. Zolom’s command changes its floor number, so running it closes the doors and takes you there.',
         target: 'world-action',
       },
     ],

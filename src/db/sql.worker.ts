@@ -4,7 +4,7 @@ import { loadModule } from 'libpg-query'
 import parserWasm from '../../node_modules/libpg-query/wasm/libpg-query.wasm?url'
 import { isSceneObject } from '../engine/world.ts'
 import { floorCatalog, playerName } from '../floors/catalog.ts'
-import { liftDeparted, matchesResult } from './expectations.ts'
+import { matchesResult } from './expectations.ts'
 import { loadGameplay } from './gameplay.ts'
 import { openFloorStore, resetFloor } from './floor-store.ts'
 import type { QueryResult, RunnerReply, RunnerRequest } from './protocol.ts'
@@ -68,7 +68,12 @@ async function query(
   }
 }
 
-const liftRows = 'SELECT * FROM ground_floor.elevators ORDER BY elevator_id'
+async function liftFloor(tx: Transaction) {
+  const { rows } = await tx.query<{ current_floor: number }>(
+    "SELECT current_floor FROM ground_floor.elevators WHERE elevator_id = 'lift1'",
+  )
+  return rows[0]?.current_floor
+}
 
 const boundRead = (sql: string) =>
   `SELECT * FROM (\n${sql}\n) AS floor_result LIMIT 201`
@@ -121,15 +126,8 @@ worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
         if (!statement || data.type !== 'run')
           return { type: 'result', objects: await snapshot(tx), departed }
 
-        const departing =
-          !departed &&
-          statement.write &&
-          criterion?.kind === 'state' &&
-          criterion.liftRange &&
-          data.nearLift === true
-        const before = departing
-          ? (await tx.query<Record<string, unknown>>(liftRows)).rows
-          : []
+        const riding = !departed && statement.write && data.aboard === true
+        const from = riding ? await liftFloor(tx) : undefined
         await tx.exec(
           "SET LOCAL statement_timeout = '2s'; SET LOCAL search_path = pg_catalog; SET LOCAL ROLE abaddon_player",
         )
@@ -160,13 +158,10 @@ worker.onmessage = async ({ data }: MessageEvent<RunnerRequest>) => {
         if (!statement.write)
           return { type: 'result', query: result, matched, departed }
         await snapshot(tx)
-        if (
-          departing &&
-          liftDeparted(
-            before,
-            (await tx.query<Record<string, unknown>>(liftRows)).rows,
-          )
-        ) {
+        const to = riding ? await liftFloor(tx) : undefined
+        if (to && to !== from) {
+          if (to !== 1 || criterion?.kind !== 'state' || !criterion.liftRange)
+            throw new Error(`The lift can’t take you to Floor ${to} yet.`)
           await tx.exec('INSERT INTO abaddon_internal.departure DEFAULT VALUES')
           departed = true
         }

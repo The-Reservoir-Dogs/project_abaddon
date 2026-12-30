@@ -23,21 +23,3 @@ export function matchesResult(
     actual.rows.map((row) => indexes.map((index) => row[index])),
   ).every((row, i) => row === want[i])
 }
-
-export function liftDeparted(
-  before: Record<string, unknown>[],
-  after: Record<string, unknown>[],
-): boolean {
-  const lift = before.find((row) => row.elevator_id === 'lift1')
-  if (
-    lift?.door_state !== 'open' ||
-    lift.current_floor !== 0 ||
-    before.length !== after.length
-  )
-    return false
-  return before.every((row, index) => {
-    const expected =
-      row === lift ? { ...row, door_state: 'closed', current_floor: 1 } : row
-    return JSON.stringify(expected) === JSON.stringify(after[index])
-  })
-}

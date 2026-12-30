@@ -19,7 +19,7 @@ test('Reset Ground Floor is available after departure and returns to the opening
       saveId: 'default',
       floorId: 'ground-floor',
       checkpoint: 'operate-lift',
-      nearLift: true,
+      aboard: true,
       sql: "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift1'",
     })
   })

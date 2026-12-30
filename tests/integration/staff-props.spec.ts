@@ -69,7 +69,7 @@ test('players place, move and remove staff and props through floor tables', asyn
           floorId: 'ground-floor',
           sql,
           checkpoint: '',
-          nearLift: false,
+          aboard: false,
         })
       ).objects
         ?.filter((object) => object.id === id)

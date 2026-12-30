@@ -81,10 +81,10 @@ test('tutorials follow Episode 1 from the first message to the lift', async ({
     timeout: 15_000,
   })
   await runSql(page, 'SELECT * FROM ground_floor.elevators')
-  await expect(page.getByText('Go near the elevator')).toBeVisible({
+  await expect(page.getByText('Step inside')).toBeVisible({
     timeout: 15_000,
   })
-  await placePlayer(page, 1300, 264)
+  await placePlayer(page, 1300, 232)
   await expect(card(page, 'The world is data')).toBeVisible()
   await page.keyboard.press('f')
   await expect(card(page, 'Change the lift')).toBeVisible()

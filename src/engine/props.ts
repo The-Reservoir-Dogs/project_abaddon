@@ -4,6 +4,7 @@ import {
   Box3,
   BoxGeometry,
   BufferGeometry,
+  CanvasTexture,
   CylinderGeometry,
   Group,
   InstancedMesh,
@@ -15,6 +16,8 @@ import {
   type Material,
   MeshStandardMaterial,
   type Object3D,
+  PlaneGeometry,
+  SRGBColorSpace,
   Vector3,
 } from 'three'
 import type { GLTF, GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
@@ -57,6 +60,7 @@ const worldModels: Record<string, [string, number]> = {
   'holo-door-arch': ['holo-door-arch', 150],
   'surveillance-camera': ['surveillance-camera', 98],
   alarm: ['alarm', 101],
+  elevator: ['elevator', 128],
   default: ['supply-crate', 34],
 }
 
@@ -66,6 +70,9 @@ const mountDepth = 0.44
 const movingParts: Record<string, string[]> = {
   'cooling-unit': ['FanHub', 'FanBladeA', 'FanBladeB'],
   'surveillance-camera': ['Body', 'Hood', 'Lens', 'StatusLight'],
+  elevator: ['Left', 'Right'].flatMap((side) =>
+    ['', 'Inset', 'Edge', 'Band'].map((name) => `Door${side}${name}`),
+  ),
 }
 const lampParts: Record<string, string[]> = {
   'cooling-unit': ['StatusLight'],
@@ -73,16 +80,35 @@ const lampParts: Record<string, string[]> = {
   'power-distribution-unit': ['StatusLight'],
   'surveillance-camera': ['StatusLight'],
   alarm: ['StatusLight', 'Beacon'],
+  elevator: [
+    'CeilingLightL',
+    'CeilingLightR',
+    'CornerLightL',
+    'CornerLightR',
+    'StatusLight',
+  ],
 }
 const lampGreen = 0x52e08a
 const lampAmber = 0xffa74d
 const lampRed = 0xff4d4d
+const cabinLight = 0xeaf6ff
+const doorTravel = 37.5
+const floorDisplays = [
+  { x: 0, y: 91, z: -51.2, width: 50, turn: 0 },
+  { x: 0, y: 114, z: 50.3, width: 30, turn: Math.PI },
+  { x: 50, y: 73, z: 49.6, width: 14, turn: Math.PI },
+  { x: 0, y: 114, z: 63.6, width: 30, turn: 0 },
+]
 const lampOff = 0x2a1416
 
 function lampFor(asset: string, part: string, state: Record<string, unknown>) {
   if (asset === 'alarm') {
     if (state.status === 'triggered') return [lampRed, 3]
     return part === 'Beacon' ? [lampOff, 0] : [lampGreen, 1]
+  }
+  if (asset === 'elevator') {
+    if (part !== 'StatusLight') return [cabinLight, 1]
+    return [state.doorState === 'open' ? cyan : amber, 1]
   }
   if (asset === 'generator') {
     if (state.state === 'fault') return [lampRed, 3]
@@ -132,6 +158,8 @@ const heat = [
 
 export function createProps(loader: GLTFLoader) {
   const cube = new BoxGeometry()
+  const plane = new PlaneGeometry()
+  const displays = new Map<number, MeshBasicMaterial>()
   const cylinder = new CylinderGeometry(0.5, 0.5, 1, 12)
   const materials = new Map<string, MeshStandardMaterial>()
   const signals = new Set<MeshStandardMaterial>()
@@ -310,6 +338,28 @@ export function createProps(loader: GLTFLoader) {
     return material
   }
 
+  function floorDisplay(floor: number) {
+    let material = displays.get(floor)
+    if (!material) {
+      const canvas = document.createElement('canvas')
+      canvas.width = 256
+      canvas.height = 128
+      const context = canvas.getContext('2d')!
+      context.fillStyle = '#071018'
+      context.fillRect(0, 0, 256, 128)
+      context.fillStyle = '#5ef6ff'
+      context.textAlign = 'center'
+      context.textBaseline = 'middle'
+      context.font = '700 52px Rajdhani, sans-serif'
+      context.fillText(`FLOOR ${floor}`, 128, 68)
+      const map = new CanvasTexture(canvas)
+      map.colorSpace = SRGBColorSpace
+      material = new MeshBasicMaterial({ map, toneMapped: false })
+      displays.set(floor, material)
+    }
+    return material
+  }
+
   function block(
     parent: Group,
     color: number,
@@ -327,24 +377,6 @@ export function createProps(loader: GLTFLoader) {
     mesh.position.set(x, y, z)
     parent.add(mesh)
     return mesh
-  }
-
-  function fit(asset: string, width: number, height: number, depth: number) {
-    const loaded = models.get(asset)
-    if (!loaded) return undefined
-    const { gltf, bounds } = loaded
-    const size = bounds.getSize(new Vector3())
-    const center = bounds.getCenter(new Vector3())
-    const model = gltf.scene.clone()
-    model.scale.set(width / size.x, height / size.y, depth / size.z)
-    model.position.set(
-      -center.x * model.scale.x,
-      -bounds.min.y * model.scale.y,
-      -center.z * model.scale.z,
-    )
-    const holder = new Group()
-    holder.add(model)
-    return holder
   }
 
   function build(object: SceneObject) {
@@ -377,7 +409,7 @@ export function createProps(loader: GLTFLoader) {
         signal,
       )
     let top = 32
-    let doors: (Mesh | Group)[] | undefined
+    let doors: Object3D[] | undefined
     let limbs: Mesh[] | undefined
     let mixer: AnimationMixer | undefined
     let pivot: Object3D | undefined
@@ -389,7 +421,7 @@ export function createProps(loader: GLTFLoader) {
     const running = state.state === 'running'
     const key = object.assetKey ?? object.kind
     const entry =
-      key === 'elevator' || key === 'npc' || key === 'command-table'
+      key === 'npc' || key === 'command-table'
         ? undefined
         : (worldModels[key] ?? worldModels.default)
     const loaded = entry && models.get(entry[0])
@@ -454,6 +486,19 @@ export function createProps(loader: GLTFLoader) {
         if (lamp instanceof Mesh) lamp.material = paint(color, signal)
       }
       pivot = model.getObjectByName('pivot')
+      if (key === 'elevator') {
+        doors = pivot?.children
+        for (const { x, y, z, width, turn } of floorDisplays) {
+          const display = new Mesh(
+            plane,
+            floorDisplay(Number(state.currentFloor)),
+          )
+          display.position.set(x * model.scale.x, y, z * model.scale.z)
+          display.rotation.y = turn
+          display.scale.set(width * model.scale.x, width / 2, 1)
+          body.add(display)
+        }
+      }
       if (key === 'surveillance-camera' && pivot) {
         const { angle = 0, rotation = 0 } = state
         pivot.rotation.y = ((Number(rotation) - Number(angle)) * Math.PI) / 180
@@ -465,37 +510,6 @@ export function createProps(loader: GLTFLoader) {
       }
     } else
       switch (key) {
-        case 'elevator': {
-          top = 150
-          const frame = fit('door-frame', w, 150, d * 0.5)
-          const leaves = [-1, 1].map((side) => {
-            const leaf = fit('door-sliding', w * 0.396, 128, d * 0.12)
-            leaf?.position.set(side * w * 0.199, 0, d * 0.3)
-            return leaf
-          })
-          if (frame && leaves.every(Boolean)) {
-            frame.position.z = -d * 0.15
-            body.add(frame, ...(leaves as Group[]))
-            doors = leaves as Group[]
-          } else
-            doors = [-1, 1].map((side) =>
-              box(0x596a7a, side * 0.199, 66, 0.44, 0.396, 119, 0.1),
-            )
-          box(
-            attrs && 'doorState' in attrs && attrs.doorState === 'open'
-              ? cyan
-              : amber,
-            0,
-            142,
-            0.4,
-            0.24,
-            4,
-            0.04,
-            false,
-            1,
-          )
-          break
-        }
         case 'command-table': {
           top = 30
           box(0x3a1016, 0, 11, 0, 1, 22, 1)
@@ -592,10 +606,9 @@ export function createProps(loader: GLTFLoader) {
         mixer?.update(dt)
         if (pivot && spin) pivot.rotation.z += spin * dt
         if (running) body.position.y = Math.abs(Math.sin(time * 40)) * 0.5
-        doors?.forEach((door, index) => {
-          door.position.x = (index ? 1 : -1) * w * (0.199 + 0.197 * open)
-          door.scale.x =
-            door instanceof Group ? 1 - 0.9 * open : w * (0.396 - 0.36 * open)
+        doors?.forEach((door) => {
+          const side = door.name.startsWith('DoorLeft') ? -1 : 1
+          door.position.x = side * doorTravel * open
         })
         if (limbs) {
           root.rotation.y = facing
@@ -630,6 +643,11 @@ export function createProps(loader: GLTFLoader) {
       models.clear()
       cube.dispose()
       cylinder.dispose()
+      plane.dispose()
+      for (const material of displays.values()) {
+        material.map?.dispose()
+        material.dispose()
+      }
       sightMaterial.dispose()
       for (const material of materials.values()) material.dispose()
     },

@@ -43,7 +43,7 @@ INSERT INTO ground_floor.elevators (elevator_id, label, solid, cta_key, door_sta
 ('lift1', 'Other Lift', true, 'operate-lift', 'open', 0);
 
 INSERT INTO ground_floor.elevator_placements (elevator_id, x, y, width, height, layer) VALUES
-('lift1', 1266, 184, 100, 72, 10);
+('lift1', 1240, 184, 152, 128, 10);
 
 INSERT INTO ground_floor.props (prop_id, kind, label, solid, asset_key, cta_key) VALUES
 ('board1', 'prop', 'Meeting in Progress', true, 'wall-light-panel', 'inspect-prop'),

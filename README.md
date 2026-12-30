@@ -2,7 +2,7 @@
 
 Project Abaddon is a story-driven first-person exploration game where SQL changes the world. Players move on a 2D floor plane while Three.js renders the 3D world from eye level. In 2045, AI Sentinels use implants to control people and erase their identities. A faulty update frees the player without revoking their database access. Guided by Zolom, the player explores a five-floor data centre to recover lost memories and shut Abaddon down.
 
-The loop: **explore → find a clue → query the floor database → see the room change**. Ground Floor is playable, with SQL lessons, wandering staff, and a working lift to the Second Floor arrival room. Later floors are planned. [Published build](https://the-reservoir-dogs.github.io/project_abaddon/).
+The loop: **explore → find a clue → query the floor database → see the room change**. Ground Floor is playable, with SQL lessons, wandering staff, and a walk-in lift to the Floor 1 arrival room. Later floors are planned. [Published build](https://the-reservoir-dogs.github.io/project_abaddon/).
 
 ## How the current build works
 

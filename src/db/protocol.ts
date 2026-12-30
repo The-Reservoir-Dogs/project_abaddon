@@ -10,7 +10,7 @@ export type RunnerRequest =
   | (FloorRequest &
       (
         | { type: 'snapshot' | 'reset' }
-        | { type: 'run'; sql: string; criterion?: Criterion; nearLift: boolean }
+        | { type: 'run'; sql: string; criterion?: Criterion; aboard: boolean }
       ))
 
 export type QueryResult = {

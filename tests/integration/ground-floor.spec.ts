@@ -13,12 +13,12 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
       path
     )) as typeof import('../../src/db/floor-client.ts')
     const floor = { saveId: 'ground-integration', floorId: 'ground-floor' }
-    const run = (sql: string, checkpoint = '', nearLift = false) =>
-      requestFloor({ ...floor, type: 'run', sql, checkpoint, nearLift })
+    const run = (sql: string, checkpoint = '', aboard = false) =>
+      requestFloor({ ...floor, type: 'run', sql, checkpoint, aboard })
     const call = (type: 'snapshot' | 'reset') =>
       requestFloor({ ...floor, type })
     const update =
-      "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift1'"
+      "UPDATE ground_floor.elevators SET current_floor = 1 WHERE elevator_id = 'lift1'"
     const seed = await call('snapshot')
     const lookup = await run(
       'SELECT label, desktop_id FROM ground_floor.desktops WHERE operator_name = $1',
@@ -35,6 +35,18 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
       "UPDATE ground_floor.staff SET behavior = 'idle', job = 'Operator' WHERE staff_id = 'npc3'",
     )
     const distant = await run(update, 'operate-lift')
+    const called = await run(
+      "UPDATE ground_floor.elevators SET current_floor = 0 WHERE elevator_id = 'lift1'",
+    )
+    const refuse = (sql: string, checkpoint: string) =>
+      run(sql, checkpoint, true).then(
+        () => '',
+        (error: Error) => error.message,
+      )
+    const locked = [
+      await refuse(update, 'list-tables'),
+      await refuse(update.replace('= 1', '= 3'), 'operate-lift'),
+    ]
     const reset = await call('reset')
     const nearby = await run(update, 'operate-lift', true)
     const reopened = await call('snapshot')
@@ -54,6 +66,9 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
       label: edit.objects?.find((object) => object.id === 'board1')?.label,
       blocked,
       distant: distant.departed,
+      left: distant.objects?.find((object) => object.id === 'lift1')?.attrs,
+      called: called.objects?.find((object) => object.id === 'lift1')?.attrs,
+      locked,
       reset: reset.objects?.find((object) => object.id === 'board1')?.label,
       nearby: nearby.departed,
       npc: npcUpdate.objects?.find((object) => object.id === 'npc3')?.attrs,
@@ -91,6 +106,12 @@ test('Ground Floor SQL edits are committed and only a nearby scripted write reco
     label: 'Open Meeting',
     blocked: true,
     distant: false,
+    left: { currentFloor: 1, doorState: 'closed' },
+    called: { currentFloor: 0, doorState: 'open' },
+    locked: [
+      'The lift can’t take you to Floor 1 yet.',
+      'The lift can’t take you to Floor 3 yet.',
+    ],
     reset: 'Meeting in Progress',
     nearby: true,
     npc: {

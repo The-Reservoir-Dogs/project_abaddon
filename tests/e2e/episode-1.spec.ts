@@ -69,7 +69,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await advance('I found an elevators table')
   await expect(sql).toHaveValue('')
   await runSql(page, 'SELECT * FROM ground_floor.elevators')
-  await expect(zolom).toContainText('Go near the elevator', {
+  await expect(zolom).toContainText('Step inside', {
     timeout: 15_000,
   })
 
@@ -77,7 +77,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'SQL editor (E)' }).click()
   await runSql(
     page,
-    "UPDATE ground_floor.prop_placements SET x = 1300, y = 264 WHERE prop_id = 'player'",
+    "UPDATE ground_floor.prop_placements SET x = 1300, y = 232 WHERE prop_id = 'player'",
   )
   await expect(page.getByText('1 row(s) affected.')).toBeVisible({
     timeout: 15_000,
@@ -90,7 +90,7 @@ test('Episode 1 runs from the desk to the lift and arrives on Floor 1', async ({
   await page.getByRole('button', { name: 'Open Lift Command' }).click()
   await runSql(
     page,
-    "UPDATE ground_floor.elevators SET door_state = 'closed', current_floor = 1 WHERE elevator_id = 'lift1' AND door_state = 'open' AND current_floor = 0",
+    "UPDATE ground_floor.elevators SET current_floor = 1 WHERE elevator_id = 'lift1'",
   )
   await expect(
     page.getByRole('status').filter({ hasText: 'Floor 1' }),
